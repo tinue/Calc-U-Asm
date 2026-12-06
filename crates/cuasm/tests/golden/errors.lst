@@ -1,0 +1,24 @@
+cuasm 0.1.0   errors.asm   cpu none
+
+  Line  Addr  Bytes        Source
+     1                     ; Each line below is wrong in a different way.
+     2                             .cpu    none
+     3                             ORG     $4000
+     4  4000                       .org    0x4000
+     5                     X       EQU     3
+     6                             .db     300, NOPE
+     7                             .db     >0x1234
+     8        =0001        A = 1
+     9        =0002        A = 2
+    10                             .org    LATER
+    11        =0010        LATER = 0x10
+    12                             .assert A == 1
+    13                             .db     'AB'
+
+Symbols by name
+  A      0001  const  errors.asm:8
+  LATER  0010  const  errors.asm:11
+
+Symbols by value
+  A      0001  const  errors.asm:8
+  LATER  0010  const  errors.asm:11

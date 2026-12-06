@@ -1,0 +1,258 @@
+//! `cuasm`: the command line. A file-system resolver around the library, plus argument parsing.
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use cuasm::{Assembly, Options, Resolver, SourceText, normalize_path};
+
+const USAGE: &str = "\
+usage: cuasm [options] SOURCE.asm
+       cuasm convert --from sc61|sdas|zasm IN.asm [-o OUT.asm]   (milestone M1)
+
+options:
+  --cpu NAME          the CPU when the source has no .cpu (none)
+  -I DIR              look for includes in DIR as well (after the including file's directory)
+  -D NAME=VALUE       set a `NAME ?= default` constant
+  -o FILE             the main output's file (default: SOURCE.bin beside the source)
+  -o BANK=FILE        the file of bank BANK (default: SOURCE-BANK.bin)
+  --list              also write SOURCE.lst
+  --sym               also write SOURCE.sym (`.SYMBOLS:` table)
+  --debug             also write SOURCE.dbg.json (calcu-asm-debug)
+  -W size             notes where a shorter instruction would do
+  -Wno-cross-bank     no warning for references between banks that share addresses
+  --max-errors N      stop reporting after N errors (100)
+  -h, --help          this text
+  -V, --version       the version
+
+Diagnostics go to stderr as file:line:col: error|warning|note: message. Exit code 1 on any error.";
+
+struct FsResolver {
+    include_dirs: Vec<PathBuf>,
+}
+
+fn slashes(p: &Path) -> String {
+    p.to_string_lossy().replace('\\', "/")
+}
+
+impl FsResolver {
+    fn find(&self, from: Option<&str>, path: &str) -> Result<String, String> {
+        let p = Path::new(path);
+        let mut candidates = Vec::new();
+        if p.is_absolute() {
+            candidates.push(p.to_path_buf());
+        } else {
+            match from {
+                Some(f) => {
+                    let dir = Path::new(f).parent().unwrap_or(Path::new(""));
+                    candidates.push(dir.join(p));
+                    candidates.extend(self.include_dirs.iter().map(|d| d.join(p)));
+                }
+                None => candidates.push(p.to_path_buf()),
+            }
+        }
+        for c in &candidates {
+            if c.is_file() {
+                return Ok(normalize_path(&slashes(c)));
+            }
+        }
+        let tried: Vec<String> = candidates.iter().map(|c| slashes(c)).collect();
+        Err(format!("not found (tried {})", tried.join(", ")))
+    }
+}
+
+impl Resolver for FsResolver {
+    fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
+        let found = self.find(from, path)?;
+        let bytes = std::fs::read(&found).map_err(|e| e.to_string())?;
+        let text = String::from_utf8(bytes).map_err(|_| format!("{found} is not UTF-8 text"))?;
+        Ok(SourceText { path: found, text })
+    }
+
+    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<Vec<u8>, String> {
+        let found = self.find(from, path)?;
+        std::fs::read(&found).map_err(|e| e.to_string())
+    }
+}
+
+struct Args {
+    opts: Options,
+    include_dirs: Vec<PathBuf>,
+    main_out: Option<String>,
+    bank_outs: Vec<(String, String)>,
+    list: bool,
+    sym: bool,
+    debug: bool,
+    source: String,
+}
+
+fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
+    let mut a = Args {
+        opts: Options::default(),
+        include_dirs: Vec::new(),
+        main_out: None,
+        bank_outs: Vec::new(),
+        list: false,
+        sym: false,
+        debug: false,
+        source: String::new(),
+    };
+    let mut source = None;
+    let mut i = 0;
+    // `-Xvalue` or `-X value`
+    let value = |i: &mut usize, flag: &str, attached: &str| -> Result<String, String> {
+        if !attached.is_empty() {
+            return Ok(attached.to_string());
+        }
+        *i += 1;
+        argv.get(*i).cloned().ok_or_else(|| format!("{flag} needs a value"))
+    };
+    while i < argv.len() {
+        let arg = argv[i].as_str();
+        match arg {
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return Ok(None);
+            }
+            "-V" | "--version" => {
+                println!("cuasm {}", cuasm::VERSION);
+                return Ok(None);
+            }
+            "--list" => a.list = true,
+            "--sym" => a.sym = true,
+            "--debug" => a.debug = true,
+            "--cpu" => a.opts.cpu = Some(value(&mut i, "--cpu", "")?),
+            "--max-errors" => {
+                let v = value(&mut i, "--max-errors", "")?;
+                a.opts.max_errors = v.parse().map_err(|_| format!("--max-errors: `{v}` is not a number"))?;
+            }
+            _ if arg.starts_with("--cpu=") => a.opts.cpu = Some(arg["--cpu=".len()..].to_string()),
+            _ if arg.starts_with("-I") => a.include_dirs.push(PathBuf::from(value(&mut i, "-I", &arg[2..])?)),
+            _ if arg.starts_with("-D") => {
+                let def = value(&mut i, "-D", &arg[2..])?;
+                let (name, v) = def.split_once('=').ok_or_else(|| format!("-D {def}: write -D NAME=VALUE"))?;
+                let n = cuasm::parse_value(v).map_err(|e| format!("-D {def}: {e}"))?;
+                a.opts.defines.push((name.trim().to_string(), n));
+            }
+            _ if arg.starts_with("-o") => {
+                let o = value(&mut i, "-o", &arg[2..])?;
+                match o.split_once('=') {
+                    Some((bank, file)) => a.bank_outs.push((bank.to_string(), file.to_string())),
+                    None => a.main_out = Some(o),
+                }
+            }
+            _ if arg.starts_with("-W") => {
+                let w = value(&mut i, "-W", &arg[2..])?;
+                match w.as_str() {
+                    "size" => a.opts.warnings.size = true,
+                    "no-size" => a.opts.warnings.size = false,
+                    "cross-bank" => a.opts.warnings.cross_bank = true,
+                    "no-cross-bank" => a.opts.warnings.cross_bank = false,
+                    _ => return Err(format!("unknown warning -W{w}; known: size, cross-bank (and no-…)")),
+                }
+            }
+            _ if arg.starts_with('-') && arg.len() > 1 => return Err(format!("unknown option {arg}")),
+            _ => {
+                if source.is_some() {
+                    return Err("one source file only".into());
+                }
+                source = Some(arg.to_string());
+            }
+        }
+        i += 1;
+    }
+    a.source = source.ok_or("no source file given")?;
+    Ok(Some(a))
+}
+
+/// `dir/stem` of the source, the base of every default file name.
+fn base_of(source: &str) -> (PathBuf, String) {
+    let p = Path::new(source);
+    let dir = p.parent().map(Path::to_path_buf).unwrap_or_default();
+    let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "out".into());
+    (dir, stem)
+}
+
+fn output_files(a: &Args, asm: &Assembly) -> Result<Vec<PathBuf>, String> {
+    let (dir, _) = base_of(&a.source);
+    for (bank, _) in &a.bank_outs {
+        if !asm.outputs.iter().any(|o| o.bank.as_deref() == Some(bank)) {
+            return Err(format!("-o {bank}=…: the source has no bank {bank} with bytes"));
+        }
+    }
+    Ok(asm
+        .outputs
+        .iter()
+        .enumerate()
+        .map(|(i, o)| {
+            let given = match &o.bank {
+                None => a.main_out.clone(),
+                Some(b) => a.bank_outs.iter().find(|(n, _)| n == b).map(|(_, f)| f.clone()),
+            };
+            given.map(PathBuf::from).unwrap_or_else(|| dir.join(asm.default_file_name(i)))
+        })
+        .collect())
+}
+
+fn write(path: &Path, data: &[u8]) -> Result<(), String> {
+    std::fs::write(path, data).map_err(|e| format!("cannot write {}: {e}", path.display()))
+}
+
+fn run(argv: &[String]) -> Result<ExitCode, String> {
+    if argv.first().map(String::as_str) == Some("convert") {
+        return Err("`cuasm convert` arrives with milestone M1".into());
+    }
+    let Some(a) = parse_args(argv)? else { return Ok(ExitCode::SUCCESS) };
+    let mut resolver = FsResolver { include_dirs: a.include_dirs.clone() };
+    let asm = cuasm::assemble(&a.source, &mut resolver, &a.opts);
+    eprint!("{}", asm.render_diagnostics());
+    if !asm.ok() {
+        let n = asm.error_count();
+        eprintln!("cuasm: {n} error{}; nothing written", if n == 1 { "" } else { "s" });
+        return Ok(ExitCode::FAILURE);
+    }
+    let files = output_files(&a, &asm)?;
+    if files.is_empty() {
+        eprintln!("cuasm: warning: the source produced no bytes; no binary written");
+    }
+    for (o, f) in asm.outputs.iter().zip(&files) {
+        write(f, &o.bytes)?;
+    }
+    // Side files go beside the main binary when -o names it, else beside the source.
+    let side_base = match &a.main_out {
+        Some(m) => {
+            let (d, s) = base_of(m);
+            d.join(s)
+        }
+        None => {
+            let (d, s) = base_of(&a.source);
+            d.join(s)
+        }
+    };
+    let side = |ext: &str| PathBuf::from(format!("{}{ext}", side_base.display()));
+    if a.list {
+        write(&side(".lst"), asm.listing().as_bytes())?;
+    }
+    if a.sym {
+        write(&side(".sym"), asm.sym_file().as_bytes())?;
+    }
+    if a.debug {
+        let names: Vec<String> =
+            files.iter().map(|f| f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).collect();
+        write(&side(".dbg.json"), asm.debug_json_with(&names).as_bytes())?;
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn main() -> ExitCode {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    match run(&argv) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("cuasm: error: {e}");
+            if e.contains("needs a value") || e.starts_with("unknown option") || e.starts_with("no source") {
+                eprintln!("{USAGE}");
+            }
+            ExitCode::from(2)
+        }
+    }
+}

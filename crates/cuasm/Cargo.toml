@@ -1,0 +1,10 @@
+[package]
+name = "cuasm"
+description = "One assembler for the Calc-U-SDK: SC61860, LH5801/LH5803, Z80"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]

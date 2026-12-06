@@ -1,0 +1,91 @@
+//! CPU back-ends. Each one knows its mnemonics, operand shapes and encodings; the core does the rest.
+//!
+//! The contract (PLAN §1, §5): `size` sees only the operand *shapes* (registers, parentheses, `#`), never a
+//! value, so pass 1 fixes every address; `encode` runs in pass 2 with every value known and must write
+//! exactly `size` bytes.
+
+use crate::diag::Span;
+use crate::expr::{Expr, Operand};
+
+#[cfg(test)]
+pub(crate) mod test8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Endian {
+    Little,
+    Big,
+}
+
+/// Why an instruction could not be sized or encoded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InsnError {
+    /// The CPU has no such mnemonic.
+    Unknown,
+    /// An error at `span` (or at the mnemonic when None).
+    At(Option<Span>, String),
+    /// Already reported through [`Env::eval`].
+    Reported,
+}
+
+/// What `encode` may ask of the core.
+pub trait Env {
+    /// The value of an expression; on failure the diagnostic is already recorded.
+    fn eval(&mut self, e: &Expr) -> Result<i64, InsnError>;
+    /// The run address of the instruction's first byte.
+    fn pc(&self) -> i64;
+}
+
+pub trait Cpu: Sync {
+    fn name(&self) -> &'static str;
+    /// Byte order of `.dw` and of word operands.
+    fn endian(&self) -> Endian;
+    /// Whether `ident` (any case) is a register or condition name, which cannot be a symbol.
+    fn is_register(&self, ident: &str) -> bool;
+    /// Size in bytes, from the mnemonic (lower case) and the operand shapes only.
+    fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError>;
+    /// Writes the instruction's bytes to `out`.
+    fn encode(&self, mnem: &str, ops: &[Operand], env: &mut dyn Env, out: &mut Vec<u8>) -> Result<(), InsnError>;
+}
+
+/// `none`: data directives only. Words are little-endian.
+pub struct NoCpu;
+
+impl Cpu for NoCpu {
+    fn name(&self) -> &'static str {
+        "none"
+    }
+    fn endian(&self) -> Endian {
+        Endian::Little
+    }
+    fn is_register(&self, _: &str) -> bool {
+        false
+    }
+    fn size(&self, _: &str, _: &[Operand]) -> Result<u32, InsnError> {
+        Err(InsnError::Unknown)
+    }
+    fn encode(&self, _: &str, _: &[Operand], _: &mut dyn Env, _: &mut Vec<u8>) -> Result<(), InsnError> {
+        Err(InsnError::Unknown)
+    }
+}
+
+static NONE: NoCpu = NoCpu;
+
+/// The CPUs this build knows, by `.cpu` name.
+pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
+    match name.to_ascii_lowercase().as_str() {
+        "none" => Some(&NONE),
+        #[cfg(test)]
+        "test8" => Some(&test8::TEST8),
+        _ => None,
+    }
+}
+
+/// CPU names the plan promises for later milestones, for a clearer error until they exist.
+pub fn planned(name: &str) -> Option<&'static str> {
+    match name.to_ascii_lowercase().as_str() {
+        "sc61860" => Some("M1"),
+        "lh5801" | "lh5803" => Some("M2"),
+        "z80" | "z80u" => Some("M3"),
+        _ => None,
+    }
+}

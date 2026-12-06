@@ -1,0 +1,52 @@
+cuasm 0.1.0   data.asm   cpu none
+
+  Line  Addr       Bytes        Source
+     1                          ; Data directives, includes, banks and a phase, with cpu none.
+     2                                  .cpu    none
+     3                                  .include "data.inc"
+                                ; ---- data.inc (included at line 3)
+     1                          ; An include with a constant
+     2             =0010        XREG = 0x10
+                                ; ---- back in data.asm
+     4
+     5  8030                            .org    0x8030
+     6  8030       10 41 43 4F  START:  .db     XREG, 'A', "COUNT\0"
+        8034       55 4E 54 00
+     7  8038       38 80 38 80  .loop:  .dw     START.loop, $
+     8  803C       48 45 4C 4C  TEXT:   .db     "HELLO"
+        8040       4F
+     9             =0005        TEXT_LEN = $ - TEXT
+    10                                  .assert TEXT_LEN == 5, "five letters"
+    11  8041       EE EE EE EE          .ds     6, 0xEE
+                   … 2 more
+    12
+    13  8050                            .org    0x8050
+    14  8050>7B00                       .phase  0x7B00          ; copied to RAM before it runs
+    15  8050>7B00  00 7B        RUN:    .db     lo(RUN), hi(RUN)
+    16  8052                            .dephase
+    17             =4008        B3RDSK = 0x4008 @ 3
+    18  8052       03                   .db     bank(B3RDSK)
+    19
+                                ; ==== bank ROM
+    20                                  .bank   ROM, size=0x10, base=0x4000, number=8, fill=0
+    21  4000       08 00 40     R1:     .db     bank(R1), lo(R1), hi(R1)
+
+Symbols by name
+  B3RDSK      3:4008  const  data.asm:17
+  R1          8:4000  label  data.asm:21
+  RUN           7B00  label  data.asm:15
+  START         8030  label  data.asm:6
+  START.loop    8038  local  data.asm:7
+  TEXT          803C  label  data.asm:8
+  TEXT_LEN      0005  const  data.asm:9
+  XREG          0010  const  data.inc:2
+
+Symbols by value
+  TEXT_LEN      0005  const  data.asm:9
+  XREG          0010  const  data.inc:2
+  RUN           7B00  label  data.asm:15
+  START         8030  label  data.asm:6
+  START.loop    8038  local  data.asm:7
+  TEXT          803C  label  data.asm:8
+  B3RDSK      3:4008  const  data.asm:17
+  R1          8:4000  label  data.asm:21

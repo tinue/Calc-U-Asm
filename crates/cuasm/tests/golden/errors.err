@@ -1,0 +1,30 @@
+errors.asm:3:17: error: hex is written 0x4000 here; `$` is the current address
+    3 |         ORG     $4000
+      |                 ^~~~~
+errors.asm:5:9: error: a constant is written `X = value`
+    5 | X       EQU     3
+      |         ^~~
+errors.asm:6:17: error: 300 (0x12C) does not fit in a byte (-128..255); write lo(x) or x & 0xFF to truncate
+    6 |         .db     300, NOPE
+      |                 ^~~
+errors.asm:6:22: error: undefined symbol `NOPE`
+    6 |         .db     300, NOPE
+      |                      ^~~~
+errors.asm:7:17: error: sdas `>x` is `hi(x)` here
+    7 |         .db     >0x1234
+      |                 ^
+errors.asm:9:1: error: `A` is redefined with another value (0x2, was 0x1)
+    9 | A = 2
+      | ^
+errors.asm:8:1: note: first defined here
+    8 | A = 1
+      | ^
+errors.asm:10:17: error: the value of `LATER` is needed in pass 1 but is defined later (line 11)
+   10 |         .org    LATER
+      |                 ^~~~~
+errors.asm:11:1: note: `LATER` is defined here
+   11 | LATER = 0x10
+      | ^~~~~
+errors.asm:13:17: error: a character literal holds one character: `'A'`; strings are `"…"`
+   13 |         .db     'AB'
+      |                 ^~

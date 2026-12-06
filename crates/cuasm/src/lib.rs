@@ -1,0 +1,322 @@
+//! cuasm: one assembler for the Calc-U-SDK.
+//!
+//! The library never touches the disk: sources come through a [`Resolver`], results come back as an
+//! [`Assembly`] (bytes per output, symbols, a line map, diagnostics) that can be written as a binary, a
+//! listing, a `.SYMBOLS:` file or `calcu-asm-debug` JSON. The syntax is in `docs/syntax.md`.
+
+mod asm;
+pub mod cpu;
+mod diag;
+mod expr;
+mod json;
+mod lexer;
+mod listing;
+mod md5;
+mod parser;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashMap;
+
+pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
+pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Highest address + 1 of every CPU so far (all are 16-bit).
+pub const ADDRESS_LIMIT: u32 = 0x1_0000;
+
+/// A source as the resolver delivers it. `path` names it in diagnostics, the listing and the debug info,
+/// and identifies it: a file included twice by the same path is read once.
+#[derive(Clone, Debug)]
+pub struct SourceText {
+    pub path: String,
+    pub text: String,
+}
+
+/// The virtual file system: the library itself never touches the disk.
+pub trait Resolver {
+    /// `from` is the path of the including file (None for the main source).
+    fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String>;
+    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<Vec<u8>, String>;
+}
+
+/// Files held in memory, looked up relative to the including file's directory first, then as given.
+#[derive(Default, Clone, Debug)]
+pub struct MemResolver {
+    pub files: HashMap<String, Vec<u8>>,
+}
+
+impl MemResolver {
+    pub fn new() -> MemResolver {
+        MemResolver::default()
+    }
+
+    pub fn add(&mut self, path: &str, content: impl Into<Vec<u8>>) -> &mut Self {
+        self.files.insert(path.to_string(), content.into());
+        self
+    }
+
+    fn find(&self, from: Option<&str>, path: &str) -> Result<(String, &Vec<u8>), String> {
+        let mut candidates = Vec::new();
+        if let Some(from) = from
+            && let Some(dir) = from.rfind('/').map(|i| &from[..i])
+        {
+            candidates.push(normalize_path(&format!("{dir}/{path}")));
+        }
+        candidates.push(normalize_path(path));
+        for c in candidates {
+            if let Some(v) = self.files.get(&c) {
+                return Ok((c, v));
+            }
+        }
+        Err(format!("file not found: {path}"))
+    }
+}
+
+impl Resolver for MemResolver {
+    fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
+        let (p, bytes) = self.find(from, path)?;
+        let text = String::from_utf8(bytes.clone()).map_err(|_| format!("{path} is not UTF-8 text"))?;
+        Ok(SourceText { path: p, text })
+    }
+
+    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<Vec<u8>, String> {
+        Ok(self.find(from, path)?.1.clone())
+    }
+}
+
+/// Removes `.` segments and folds `dir/..` with `/` separators; keeps leading `..`.
+pub fn normalize_path(p: &str) -> String {
+    let absolute = p.starts_with('/');
+    let mut parts: Vec<&str> = Vec::new();
+    for seg in p.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|l| *l != "..") => {
+                parts.pop();
+            }
+            _ => parts.push(seg),
+        }
+    }
+    let joined = parts.join("/");
+    if absolute { format!("/{joined}") } else { joined }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Warnings {
+    /// "`call X` could be `cal`" and the like (`-W size`). Off by default.
+    pub size: bool,
+    /// Code in one bank naming a label of another bank with an overlapping range (`-Wno-cross-bank`). On by default.
+    pub cross_bank: bool,
+}
+
+impl Default for Warnings {
+    fn default() -> Warnings {
+        Warnings { size: false, cross_bank: true }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Options {
+    /// The CPU when the source has no `.cpu`; when it has one, both must agree.
+    pub cpu: Option<String>,
+    /// `-D NAME=value`, for `NAME ?= default` constants.
+    pub defines: Vec<(String, i64)>,
+    pub max_errors: usize,
+    pub warnings: Warnings,
+}
+
+impl Default for Options {
+    fn default() -> Options {
+        Options { cpu: None, defines: Vec::new(), max_errors: 100, warnings: Warnings::default() }
+    }
+}
+
+/// One binary image: an output of its own address space (the main one, or a `.bank`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Output {
+    /// None for the main output, else the `.bank` name.
+    pub bank: Option<String>,
+    /// The `number=` of the bank, which `bank(label)` gives.
+    pub number: Option<i64>,
+    /// Address of the first byte.
+    pub start: u32,
+    pub bytes: Vec<u8>,
+    pub fill: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SymbolKind {
+    Label,
+    Local,
+    Const,
+}
+
+impl SymbolKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SymbolKind::Label => "label",
+            SymbolKind::Local => "local",
+            SymbolKind::Const => "const",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Symbol {
+    /// The full name (`COPY.loop` for a local).
+    pub name: String,
+    pub value: i64,
+    /// The bank number: a constant's `@ n`, or a label's `.bank …, number=n`.
+    pub bank: Option<i64>,
+    /// For labels: the output it was placed in (index into [`Assembly::outputs`]).
+    pub output: Option<usize>,
+    pub kind: SymbolKind,
+    pub defined_at: Span,
+}
+
+/// One source line that produced bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LineRecord {
+    pub output: usize,
+    /// Where the bytes are in the output's address space.
+    pub load: u32,
+    /// The address the code was assembled for (differs from `load` inside `.phase`).
+    pub run: u32,
+    pub len: u32,
+    /// The statement: its line and the column of its mnemonic or directive.
+    pub span: Span,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Phase {
+    pub output: usize,
+    pub load: u32,
+    pub run: u32,
+    pub size: u32,
+}
+
+#[derive(Clone, Debug)]
+pub struct SourceFile {
+    pub id: SourceId,
+    pub path: String,
+    pub text: String,
+    pub md5: String,
+}
+
+/// The listing's view of one source line.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Row {
+    pub src: SourceId,
+    pub line: u32,
+    /// A line printed before this one (`; ---- X.inc (included at line 3)`).
+    pub marker: Option<String>,
+    /// Output, load and run address, when the line has an address worth showing.
+    pub addr: Option<(usize, u32, u32)>,
+    /// The address only marks the output (a `.bank` line); the listing does not print it.
+    pub hide_addr: bool,
+    pub bytes: Vec<u8>,
+    /// Bytes beyond `bytes` that the listing leaves out (`.ds`).
+    pub elided: u32,
+    /// A constant's value.
+    pub value: Option<i64>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Assembly {
+    pub cpu: Option<String>,
+    pub outputs: Vec<Output>,
+    pub symbols: Vec<Symbol>,
+    pub lines: Vec<LineRecord>,
+    pub phases: Vec<Phase>,
+    pub sources: Vec<SourceFile>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub(crate) rows: Vec<Row>,
+}
+
+/// Assembles the source `main`, read through `resolver`.
+pub fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) -> Assembly {
+    asm::assemble(main, resolver, opts)
+}
+
+/// Parses a `-D` value: any constant expression (`0x7C01`, `-3`, `1 << 4`).
+pub fn parse_value(text: &str) -> Result<i64, String> {
+    let e = parser::parse_expr_text(text)?;
+    asm::eval_constant(&e)
+}
+
+impl Assembly {
+    /// No errors.
+    pub fn ok(&self) -> bool {
+        !self.diagnostics.iter().any(|d| d.severity == Severity::Error)
+    }
+
+    pub fn error_count(&self) -> usize {
+        self.diagnostics.iter().filter(|d| d.severity == Severity::Error).count()
+    }
+
+    /// Every diagnostic, rendered GCC style.
+    pub fn render_diagnostics(&self) -> String {
+        self.diagnostics.iter().map(|d| d.render(&self.sources)).collect()
+    }
+
+    /// The main source's file name without directory and extension: `COUNT` for `src/COUNT.asm`.
+    pub fn stem(&self) -> String {
+        let path = self.sources.first().map(|s| s.path.as_str()).unwrap_or("out");
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let name = name.rsplit('\\').next().unwrap_or(name);
+        match name.rfind('.') {
+            Some(i) if i > 0 => name[..i].to_string(),
+            _ => name.to_string(),
+        }
+    }
+
+    /// The default file name of an output: `X.bin`, or `X-BANK.bin` for a bank.
+    pub fn default_file_name(&self, output: usize) -> String {
+        match &self.outputs[output].bank {
+            None => format!("{}.bin", self.stem()),
+            Some(b) => format!("{}-{}.bin", self.stem(), b),
+        }
+    }
+
+    /// The readable listing.
+    pub fn listing(&self) -> String {
+        listing::listing(self)
+    }
+
+    /// `calcu-asm-debug` JSON, naming the outputs by their default file names.
+    pub fn debug_json(&self) -> String {
+        let files: Vec<String> = (0..self.outputs.len()).map(|i| self.default_file_name(i)).collect();
+        self.debug_json_with(&files)
+    }
+
+    /// `calcu-asm-debug` JSON with the given file name per output.
+    pub fn debug_json_with(&self, files: &[String]) -> String {
+        json::debug_json(self, files)
+    }
+
+    /// The `.SYMBOLS:` table Calc-U reads: `HHHH name` per line, sorted by address. Constants outside
+    /// 0..FFFF are left out.
+    pub fn sym_file(&self) -> String {
+        let mut syms: Vec<&Symbol> = self.symbols.iter().filter(|s| (0..=0xFFFF).contains(&s.value)).collect();
+        syms.sort_by(|a, b| a.value.cmp(&b.value).then(a.name.cmp(&b.name)));
+        let mut out = String::from(".SYMBOLS:\n");
+        for s in syms {
+            out.push_str(&format!("{:04X} {}\n", s.value, s.name));
+        }
+        out
+    }
+}
+
+/// `value` as the listing and messages show it: `7C01`, `-5`, `12345`.
+pub(crate) fn fmt_value(v: i64) -> String {
+    if (0..=0xFFFF).contains(&v) {
+        format!("{v:04X}")
+    } else if v >= 0 {
+        format!("{v:X}")
+    } else {
+        format!("-{:X}", v.unsigned_abs())
+    }
+}

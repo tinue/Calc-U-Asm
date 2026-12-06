@@ -1,0 +1,33 @@
+cuasm 0.1.0   code.asm   cpu test8
+
+  Line  Addr  Bytes        Source
+     1                     ; Instructions through the test CPU, local labels, and a cross-bank reference.
+     2                             .cpu    test8
+                           ; ==== bank B08
+     3                             .bank   B08, number=8
+     4  4000                       .org    0x4000
+     5  4000  00           PROMPT: nop
+     6  4001  02 06 40     .loop:  ld      a, (DATA)
+     7  4004  04 FB                jr      .loop
+     8  4006  01 40        DATA:   .dw     PROMPT.loop
+     9
+                           ; ==== bank B09
+    10                             .bank   B09, number=9
+    11  4000                       .org    0x4000
+    12  4000  03 00 40     MAIN:   jp      PROMPT          ; warns: B08 shares these addresses
+    13  4003  01 08                ld      a, bank(PROMPT) ; no warning inside bank()
+    14  4005  04 FE        .loop:  jr      .loop
+
+Symbols by name
+  DATA         8:4006  label  code.asm:8
+  MAIN         9:4000  label  code.asm:12
+  MAIN.loop    9:4005  local  code.asm:14
+  PROMPT       8:4000  label  code.asm:5
+  PROMPT.loop  8:4001  local  code.asm:6
+
+Symbols by value
+  PROMPT       8:4000  label  code.asm:5
+  PROMPT.loop  8:4001  local  code.asm:6
+  DATA         8:4006  label  code.asm:8
+  MAIN         9:4000  label  code.asm:12
+  MAIN.loop    9:4005  local  code.asm:14
