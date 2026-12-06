@@ -413,6 +413,35 @@ the machine loads, wrapped by **sharpdx**:
 - **Licence: settled** (2026-12-06). sharpdx moves to GPL-3.0 with its next release; cuasm pins that release or a
   later one, never 0.4.2 (Polyform Noncommercial).
 
+### 6.2 In memory, and edit and continue (decided 2026-12-06)
+
+The extension assembles through the library in WebAssembly (§7, §9), not through the `cuasm` program. Nothing is
+written to disk on that path:
+
+- **Sources come from the editor.** The extension's resolver hands the library the text of open editors, saved or
+  not, and reads the disk only for files no editor holds. The result (bytes, symbols, line map, diagnostics) stays
+  in memory as data.
+- **Diagnostics while typing.** The extension re-assembles shortly after each edit (debounced, about 200 ms) and
+  shows the errors in place. Templates and programs take milliseconds; a 16 KB ROM source well under a second.
+- **Load without files.** A debug session gets the program as data over DAP: a new request (working name
+  `calcu/loadProgram`: the outputs' bytes, start and bank, and the `calcu-asm-debug` record as JSON) that the
+  emulator writes into memory, replacing its line map and symbols. Defined in Calc-U's `docs/DAP.md` first, as the
+  SDK's rule requires. Loadable files (§6.1) are for sde and real machines; this path does not need them.
+
+**Edit and continue.** With a session running, the edited program goes into the calculator at once (on save by
+default; setting `liveApply: onSave | onEdit | manual`). Stopped at a breakpoint, it goes in **in place**:
+
+1. The emulator maps the PC to its source line through the *old* line map (file, line, offset into the line's
+   bytes), then to the same line's address through the *new* map, and moves the PC there. Breakpoints are bound again
+   by line.
+2. It refuses, keeping the old code, when the PC's line is gone or the instruction under the PC changed, and says why.
+3. **What cannot move:** return addresses on the stack and addresses stored in RAM (vectors, hooks, pointers) are not
+   rewritten. An edit that changes bytes but no label's address is always safe. When labels move, the emulator
+   lists the first moved label ("labels from COUNT (line 24) on moved by +2: return addresses on the stack may be
+   stale") and applies or refuses per setting. The library provides the comparison: `Assembly::moved_symbols(&old)`.
+4. Only outputs that land in RAM are written; an output over ROM (a ROM extension, a bus ROM) is refused unless the
+   emulator runs that ROM as writable.
+
 ---
 
 ## 7. Library API (Rust sketch)
@@ -452,7 +481,7 @@ impl Assembly {
 **Bindings.** Each binding is one JSON-in, JSON-out function, so the FFI surface stays small.
 
 - **C ABI** (`cuasm-ffi`, a cbindgen header, as with sharpdx): `cuasm_assemble(const char *request_json, cuasm_resolve_fn cb, void *ctx) → char *result_json`, plus `cuasm_free`. The result is `Assembly` serialized, with the bytes in base64. It never panics across the boundary (`catch_unwind`).
-- **WASM** (`cuasm-wasm`, `wasm32-unknown-unknown` with wasm-bindgen): `assemble(requestJson, resolve)`, where `resolve` is a synchronous JS callback (`fs.readFileSync`). The `.wasm` and its JS glue are build output that goes into the `.vsix` (`package_vscode_extension.py` needs the `.wasm` content type). The extension keeps "no build step" for its own JS.
+- **WASM** (`cuasm-wasm`, `wasm32-unknown-unknown` with wasm-bindgen): the extension's binding (decided, §6.2). `assemble(requestJson, resolve)`, where `resolve` is a synchronous JS callback that returns an open editor's text, else the file's (`fs.readFileSync`); the result is returned as data, nothing is written. The `.wasm` and its JS glue are build output that goes into the `.vsix` (`package_vscode_extension.py` needs the `.wasm` content type). The extension keeps "no build step" for its own JS.
 - **CLI** (`cuasm`) is a file-system resolver plus argument parsing:
 
   ```
@@ -555,7 +584,7 @@ crates/cuasm        the library: core + cpu/{sc61860,lh5801,z80} + tables/ (TOML
                     feature `loadable` (default) links sharpdx for §6.1
 crates/cuasm-cli    the binary `cuasm` (assemble, convert)
 crates/cuasm-ffi    staticlib + cbindgen header           (milestone 5, only if wanted)
-crates/cuasm-wasm   wasm-bindgen package for VS Code       (milestone 5)
+crates/cuasm-wasm   wasm-bindgen package for VS Code       (M1c)
 oracle/             sweep generators, corpus runner (finds the ROM-Dev and SDK checkouts beside it)
 ```
 
@@ -571,7 +600,7 @@ oracle/             sweep generators, corpus runner (finds the ROM-Dev and SDK c
 |---|---|
 | **sharpdx** | not a consumer but a dependency: cuasm pins a sharpdx tag for the loadable files (§6.1). |
 | **SDK** | `install.sh` pins a commit and runs `cargo build --release --locked` into `toolchain/bin/cuasm`. **Decided:** with cargo present it builds from the pinned commit (`cargo build --release --locked`); otherwise it downloads that version's release binary and checks its SHA-256 (as Calc-U does for sharpdx). So cuasm's release CI builds macOS arm64, Linux x86_64/arm64 and Windows x86_64/arm64 from M1 on. `tools/check` and the templates use it. |
-| **Extension** | Milestones 1–4: runs `cuasm … --debug` as a process task, with no shell, so it works on **Windows** natively, which today's awk/sed pipeline does not. It passes `listing: X.dbg.json`. Milestone 5 (optional): the WASM build, for assembly without an installed toolchain and for live diagnostics while typing. |
+| **Extension** | **The WASM build** (decided, §6.2): assembly in memory from the editor's text, diagnostics while typing, programs loaded over DAP, edit and continue. Only until M1c it runs `cuasm … --debug` as a process task (no shell, so Windows works) and passes `listing: X.dbg.json`; the program stays for builds from the command line, `tools/check` and scripts. |
 | **Emulators** | Read `.dbg.json` through a new entry in the `ListingFormats` table (C++, `DapJson` is there). From M4 (decided) they also **link the library** through its C ABI, vendored like sharpdx (static libraries per platform plus `wasm32-unknown-emscripten`), for in-app assembly: Open a `.asm`, a mini-assembler in the debugger console. |
 | **Test kit** | Calls the CLI, or loads `.bin` + `.dbg.json` that the user built. |
 | **ROM-Dev** | Its generators' `--verify` calls `cuasm` (from the SDK's `toolchain/bin` or `$CUASM`). |
@@ -617,12 +646,28 @@ Each milestone ends with a proof that can be shown.
   - **gate 3, 47/47 images IDENTICAL**;
   - gate 4, the template and the 5 Calc-U sc61 fixtures.
 - **Also:** `.machine pc1403` and `.tap` output (§6.1), the template's default output becomes `X.tap`, checked by loading it into Calc-U-1403.
-- **Then:** the `sc61860.py` cuasm emitter, `export-inc.py`, the SDK's pc1403 disasm, include and template, `tools/check`, the extension's c1403 build. Calc-U: the JSON listing reader and DAP.md.
+- **Then:** the `sc61860.py` cuasm emitter, `export-inc.py`, the SDK's pc1403 disasm, include and template, `tools/check`, the extension's c1403 build (still through the `cuasm` program). Calc-U: the JSON listing reader and DAP.md.
 
 **M1b: full names (right after M1, decided)**
 
 - `LABEL_MAX` and the hand-shortened `FAR_`/`JT_`/`FARJP_` labels go. The generator derives full names; `PC1403.inc` and the PC-1403-ROM-Dev sources are exported again; CHANGELOG lists the renamed include names.
 - **Proof:** 47/47 IDENTICAL again, `tools/check` includes, and the template still builds.
+
+**M1c: the library in the extension (right after M1b)**
+
+- `cuasm-wasm` (wasm-bindgen), packed into the `.vsix`; the extension assembles in memory from the editor's text,
+  shows diagnostics while typing, and stops calling the `cuasm` program. The CLI path of M1 is retired in the
+  extension; M2 and M3 then reach the extension with no change there.
+- **Proof:** the c1403 template and the Calc-U sc61 fixtures give byte-identical outputs and the same debug info
+  through WASM as through the CLI (a test in cuasm's CI runs both); the extension works with no `toolchain/bin/cuasm`.
+
+**M1d: load over DAP, edit and continue (after M1c; mostly Calc-U work)**
+
+- `calcu/loadProgram` in Calc-U's `docs/DAP.md`, then in the emulators; the extension loads over it; edit and
+  continue as in §6.2, with `Assembly::moved_symbols`.
+- **Proof:** in Calc-U-1403, stopped at a breakpoint in the template, an edit that changes a constant, one that adds
+  an instruction before the PC, and one that deletes the PC's line: applied, applied with the PC moved and the
+  moved-labels note, refused.
 
 **M2: LH5801/LH5803 (switches PC-1500 and the PC-1600's LH5803)**
 
@@ -641,7 +686,6 @@ Each milestone ends with a proof that can be shown.
 
 **M4: embedding and ROM debug files**
 
-- WASM in the extension: live diagnostics; an SDK that works without `install.sh` for assembling (optional, not yet decided).
 - The C ABI library (`cuasm-ffi`) vendored into Calc-U like sharpdx, with in-app assembly (decided).
 - `.dbg.json` beside each ROM source in `disasm/`, read by `RomSource.cpp` (decided).
 
@@ -687,8 +731,7 @@ Each milestone ends with a proof that can be shown.
 | 13b | sharpdx licence | GPL-3.0 from its next release; cuasm pins that release or later |
 | 13c | ROM images | outputs with `size=` (ROM extensions, bus ROMs, corpus) stay raw `.bin` |
 | 13d | PC-1600 LH5803 code | PC-1500 code, loaded through the CE-158: CE-158 header |
+| 14 | The extension's binding | the library in WebAssembly, in memory, with diagnostics while typing and edit and continue over DAP (M1c, M1d); the `cuasm` program only until M1c |
 
-**Still open:**
-
-- whether the extension uses the WASM build (M4) or keeps calling the CLI;
+**Still open:** nothing.
 
