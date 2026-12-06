@@ -583,7 +583,7 @@ zasm stays the Z80 assembler until milestone 4 is done, as you decided.
 crates/cuasm        the library: core + cpu/{sc61860,lh5801,z80} + tables/ (TOML → build.rs);
                     feature `loadable` (default) links sharpdx for §6.1
 crates/cuasm-cli    the binary `cuasm` (assemble, convert)
-crates/cuasm-ffi    staticlib + cbindgen header           (milestone 5, only if wanted)
+crates/cuasm-ffi    staticlib + cbindgen header           (M4)
 crates/cuasm-wasm   wasm-bindgen package for VS Code       (M1c)
 oracle/             sweep generators, corpus runner (finds the ROM-Dev and SDK checkouts beside it)
 ```
