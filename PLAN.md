@@ -16,6 +16,7 @@ These findings shape the plan. Paths are given so you can check them.
 | Z80 corpus | 14 sources (PC-1600 new/old × P0-B0, P1-B0, P1-B3, P1-B3B, P2-B6; CE-1600P new/old × B4, B5), 16 KB each, one `org`, `end`. Only `org`, `equ`, `defb` (strings mixed with bytes), `defw`. `NNNNH` hex. No undocumented instructions. `jr`/`jp` written explicitly. |
 | Hand-written code | 5 templates, about 40 user programs and fixtures. Needed: `include`, expressions, decimal, strings, several `.org`s with gaps, `ds`/`defs`, padding to a size (`#code ROM,4000H,4000H`). **Not needed:** `if`, macros, relocation. Two exceptions: memtest chooses its build by commenting lines in and out, and **the PC-1600 includes define about 2,500 far-call macros** (`rst 20H` / `defb bank` / `defw addr`), which AGENTS.md tells programs to use. |
 | Debugger | The extension **parses nothing**. It runs the assembler as a POSIX-shell task, then passes `bin` and `listing` paths to the emulator over DAP. **The emulator (C++20) parses the listings** (`library/debugger/Listing.hpp`, `ZasmListing.cpp`, `SdasListing.cpp`, `Sc61Listing.cpp`) into `ListingLine{addr, bytes, file, line}` plus `symbols`. Banks are a qualifier on a listing binding, not part of the address. It already reads a plain `HHHH name` symbol file. `library/dap/DapJson` gives it a JSON reader. |
+| Loadable files | sharpdx (Sharp-Data-Exchange, crate `sharpdx` 0.4.2, public repo) builds them all from a headerless `.bin`: `header::build_header(BuildHeader{device, file_type: Machine, name, payload_len, start_addr, run_addr})` for the **CE-158** header (27 bytes, 16-bit addresses, name ≤ 16 chars) and the **PC-1600** serial header (16 bytes, **24-bit addresses, bank in the top byte**); `pc1403::machine_tape(payload, name, start, None)` for the PC-1403 **`CSAVE M` `.tap`** (name ≤ 7 chars, **no run address**). sde's names: `prog.ce158.bin`, `prog.pc1600.bin`, `prog.tap`; run address `0xFFFF` = no auto-start. Built with `--no-default-features` its only dependency is `anyhow`. **Its licence is Polyform Noncommercial 1.0.0**, cuasm's is GPL-3.0 (§6.1). |
 | Embedding | Calc-U already links a **Rust library through a C ABI**: `vendor/sharpdx` (cbindgen header, a C++ wrapper, prebuilt static libraries for macOS and for `wasm32-unknown-emscripten` used by the Web build; Linux and Windows fetched by SHA-256; "no file I/O, never panics across FFI"). The extension is plain CommonJS with no build step. Rust 1.99 is installed here. |
 
 **Consequences.**
@@ -24,6 +25,8 @@ These findings shape the plan. Paths are given so you can check them.
 2. **The corpora are generated.** The final conversion path is a second emitter in each generator, not a one-off text conversion (§8).
 3. **The PC-1600 far calls are the one place where "no macros" bites**. Decided: constants that carry a bank, plus a built-in `farcall` (§3.3).
 4. **Rust is confirmed** (§10): the C-ABI and Emscripten-WASM route is already used by the emulators.
+5. **Loadable files come from sharpdx** (§6.1): cuasm links the crate directly (it is Rust), so no header format is
+   written twice.
 
 ---
 
@@ -237,7 +240,8 @@ MSG:    .db      "Hello\r", 0
 | Directive | Meaning | Why it is needed |
 |---|---|---|
 | `.cpu NAME` | `sc61860`, `lh5801`, `lh5803` (alias), `z80` (`z80u` later). Once, before the first instruction; the CLI's `--cpu` can stand in. | one syntax, several CPUs |
-| `.machine NAME` | Switches on a machine's fixed pseudo-instructions. Only `pc1600` for now: `farcall SYM` → `rst 0x20` / `.db bank(SYM)` / `.dw SYM`. They are built into the tool; users cannot define their own. | PC-1600 far calls without macros (§3.3) |
+| `.machine NAME` | The target machine: `pc1403` (with `sc61860`), `pc1500` (with `lh5801`), `pc1600` (with `z80`). It chooses the loadable file format (§6.1) and switches on the machine's fixed pseudo-instructions: under `pc1600`, `farcall SYM` → `rst 0x20` / `.db bank(SYM)` / `.dw SYM`. They are built into the tool; users cannot define their own. | PC-1600 far calls without macros (§3.3); loadable files (§6.1) |
+| `.entry EXPR` | The auto-start address written into the CE-158 or PC-1600 header. Without it: no auto-start (`0xFFFF`). An error under `pc1403`, whose tape has no run address. | loadable files (§6.1) |
 | `.case K, ADDR` | SC61860 only: one jump-table entry (byte K, big-endian word ADDR) | sc61 `DL` |
 | `.org ADDR` | Sets the location counter **and** the place in the current output. Moving forward leaves a gap that the output's fill byte fills; moving backward into bytes already written is an error. | every source |
 | `.bank NAME [, size=N] [, fill=B]` | Starts (or returns to) an output with its own address space (§4) | banked ROMs, bus ROMs with padding |
@@ -325,7 +329,8 @@ Two examples:
 
 | File | When | Content |
 |---|---|---|
-| `X.bin` (per bank) | always (CLI) | bytes from the image start, gaps filled |
+| `X.bin` (per bank) | always without `.machine`; with it, `--raw` | bytes from the image start, gaps filled |
+| `X.tap`, `X.ce158.bin`, `X.pc1600.bin` | default with `.machine` (§6.1) | the loadable file: header (and checksums) + the bytes |
 | `X.dbg.json` | `--debug` (the extension always passes it) | machine-readable, below |
 | `X.lst` | `--list` | readable listing, below |
 | `X.sym` | `--sym` | `HHHH name` per line, the format Calc-U already reads (`.SYMBOLS:`), for ROM symbol sets |
@@ -371,6 +376,44 @@ Phased lines show `load>run`, and a byte run longer than 4 bytes continues on th
 - Exit code 1 on any error. That replaces grepping sc61's output for "NO ERRORS FOUND".
 - Errors do not stop at the first one; up to 100 are reported.
 
+### 6.1 Loadable files (requested 2026-12-06)
+
+A `.bin` cannot be loaded into a machine as it is: the machine needs to know the load address, the length and the
+name. cuasm already knows them (the output's start from `.org`, its size, the source's name), so it writes the file
+the machine loads, wrapped by **sharpdx**:
+
+| `.machine` | File | sharpdx call | Header fields from |
+|---|---|---|---|
+| `pc1500` | `X.ce158.bin`: CE-158 header + bytes | `header::build_header`, `Device::Pc1500`, `FileType::Machine` | start = output start; run = `.entry` or `0xFFFF`; name |
+| `pc1600` | `X.pc1600.bin`: PC-1600 serial header + bytes | same, `Device::Pc1600` | start and run are **24-bit**: the bank number (`.bank …, number=`, or `bank()` of the `.entry` symbol) in the top byte |
+| `pc1403` | `X.tap`: `CSAVE M` tape image, header and checksums | `pc1403::machine_tape` | start = output start; no run address; name |
+
+- **For the CLI they are the default output.** With a `.machine`, `cuasm X.asm` writes the loadable file of each
+  output; `--raw` (or `-f bin`) writes the plain `.bin` as today, and `-f bin,load` both. Without `.machine` there is
+  nothing to wrap, so the `.bin` stays the default.
+- **The name** in the header is `--name`, else the source's stem, upper case. sharpdx cuts it to the format's length
+  (CE-158 16, tape 7 characters); cuasm warns when it cuts.
+- **Checks** come from sharpdx and become cuasm errors with the source position of `.org`/`.entry`: a PC-1403 file
+  past FFFF, a run address on a tape, a payload too long for the header's length field.
+- **ROM images are not loadable files.** An output with `size=` (the bus-ROM templates, the corpus) is an image for
+  an EPROM or an emulator and stays a raw `.bin`, unless `-f load` asks otherwise. (To confirm: §13, still open.)
+- **Debug info.** `outputs[]` gains `"loadable": {"file", "format", "header_len"}` beside the raw `file`. The
+  extension keeps passing the raw `.bin` to the emulator (it still writes one with `--debug`), until Calc-U's DAP
+  loads a loadable file directly (Calc-U links sharpdx already and can strip the header; `docs/DAP.md` first).
+- **Where it lives.** The library gets `Assembly::loadable(output, name) -> Result<Loadable { bytes, extension },
+  Diagnostic>` behind a Cargo feature `loadable` (default on), so the CLI, the WASM build and the C ABI all have
+  it; an embedder that already has sharpdx (the emulators) can switch it off. The dependency is
+  `sharpdx = { git = "…/Sharp-Data-Exchange", tag = "v0.4.2", default-features = false }`, pinned like every
+  other upstream. It adds `anyhow` and nothing else.
+- **Proof.** A round trip in cuasm's tests: `header::find` (CE-158, PC-1600) and the tape reader (`.tap`) give back
+  the payload, start and run of each test source. Then once per format on a real machine or in Calc-U: the
+  template's loadable file loads and runs (`LOAD M`/`CLOAD M` and `CALL`).
+- **The licence is the blocker.** sharpdx is Polyform Noncommercial 1.0.0; a GPL-3.0 binary that links it cannot
+  be distributed under the GPL's terms, because the GPL forbids the extra restriction. Both are your projects, so
+  the fix is yours to choose (§13, open): license sharpdx's core (or the `header`/`pc1403::tape` modules) under
+  GPL-3.0 as well (dual licence), or add a linking exception to cuasm. Calc-U, also GPL and already linking
+  sharpdx, has the same question.
+
 ---
 
 ## 7. Library API (Rust sketch)
@@ -414,7 +457,8 @@ impl Assembly {
 - **CLI** (`cuasm`) is a file-system resolver plus argument parsing:
 
   ```
-  cuasm [--cpu C] [-I dir]… [-D N=v]… [-o FILE | -o BANK=FILE]… [--list] [--sym] [--debug] [-W…] src.asm
+  cuasm [--cpu C] [-I dir]… [-D N=v]… [-o FILE | -o BANK=FILE]… [--raw | -f bin|load|bin,load] [--name N]
+        [--list] [--sym] [--debug] [-W…] src.asm
   cuasm convert --from sc61|sdas|zasm in.asm [-o out.asm]
   ```
 
@@ -508,7 +552,8 @@ zasm stays the Z80 assembler until milestone 4 is done, as you decided.
 **Decided: its own repository, `~/Development/calc-u/Calc-U-Asm`**, GPL-3.0 like the SDK's programs and Calc-U. It is a Cargo workspace:
 
 ```
-crates/cuasm        the library: core + cpu/{sc61860,lh5801,z80} + tables/ (TOML → build.rs)
+crates/cuasm        the library: core + cpu/{sc61860,lh5801,z80} + tables/ (TOML → build.rs);
+                    feature `loadable` (default) links sharpdx for §6.1
 crates/cuasm-cli    the binary `cuasm` (assemble, convert)
 crates/cuasm-ffi    staticlib + cbindgen header           (milestone 5, only if wanted)
 crates/cuasm-wasm   wasm-bindgen package for VS Code       (milestone 5)
@@ -525,6 +570,7 @@ oracle/             sweep generators, corpus runner (finds the ROM-Dev and SDK c
 
 | Consumer | How |
 |---|---|
+| **sharpdx** | not a consumer but a dependency: cuasm pins a sharpdx tag for the loadable files (§6.1). |
 | **SDK** | `install.sh` pins a commit and runs `cargo build --release --locked` into `toolchain/bin/cuasm`. **Decided:** with cargo present it builds from the pinned commit (`cargo build --release --locked`); otherwise it downloads that version's release binary and checks its SHA-256 (as Calc-U does for sharpdx). So cuasm's release CI builds macOS arm64, Linux x86_64/arm64 and Windows x86_64/arm64 from M1 on. `tools/check` and the templates use it. |
 | **Extension** | Milestones 1–4: runs `cuasm … --debug` as a process task, with no shell, so it works on **Windows** natively, which today's awk/sed pipeline does not. It passes `listing: X.dbg.json`. Milestone 5 (optional): the WASM build, for assembly without an installed toolchain and for live diagnostics while typing. |
 | **Emulators** | Read `.dbg.json` through a new entry in the `ListingFormats` table (C++, `DapJson` is there). From M4 (decided) they also **link the library** through its C ABI, vendored like sharpdx (static libraries per platform plus `wasm32-unknown-emscripten`), for in-app assembly: Open a `.asm`, a mini-assembler in the debugger console. |
@@ -571,6 +617,7 @@ Each milestone ends with a proof that can be shown.
   - gate 2, against the CSV;
   - **gate 3, 47/47 images IDENTICAL**;
   - gate 4, the template and the 5 Calc-U sc61 fixtures.
+- **Also:** `.machine pc1403` and `.tap` output (§6.1), the template's default output becomes `X.tap`, checked by loading it into Calc-U-1403.
 - **Then:** the `sc61860.py` cuasm emitter, `export-inc.py`, the SDK's pc1403 disasm, include and template, `tools/check`, the extension's c1403 build. Calc-U: the JSON listing reader and DAP.md.
 
 **M1b: full names (right after M1, decided)**
@@ -582,11 +629,13 @@ Each milestone ends with a proof that can be shown.
 
 - The table exported from `lh5801.py` (`lh5803` an alias); hooks for branch direction, `lop` and `vej`; the sdas converter.
 - **Proof:** gates 1–2 against sdaslh5801 and `lh5801.py`; **gate 3, 8/8 IDENTICAL**; gate 4 against the `.rst` maps of the 2 templates, memtest and the DAP fixture `pc1500-bus-rom/rom.asm`.
+- **Also:** `.machine pc1500`, `.entry` and `X.ce158.bin` output (§6.1), loaded into Calc-U-1600 (PC-1500 mode) or a real PC-1500 through sde.
 - **Then:** the `lh5801.py` emitter, the exports, the SDK's pc1500 and pc1600-LH5803 parts.
 
 **M3: Z80 (switches the PC-1600 Z80, retires zasm)**
 
 - The Z80 table written new, the prefix and displacement hook, the zasm converter, banked constants and `farcall` (`.machine pc1600`), with `export-inc-pc1600.py` writing the includes that way.
+- `X.pc1600.bin` output with 24-bit (bank) addresses (§6.1).
 - **Proof:** gate 1, an **exhaustive** sweep against zasm for every documented form; gate 2 with z80dasm; **gate 3, 14/14 IDENTICAL**; gate 4, the 2 templates, hostdrive.asm and the zasm fixtures.
 - **Then:** the `build.py` emitter, `export-asm-pc1600.py` and `export-inc-pc1600.py` (with `check-inc-z80.py` adapted), the SDK's pc1600 parts.
 - **The end of M3** retires the oracles to `--oracles` and updates the sharp skill completely.
@@ -609,6 +658,8 @@ Each milestone ends with a proof that can be shown.
 | A strict syntax (`$`, no truncation, colons) annoys people coming from sc61 or sdas | The converters do it mechanically; the diagnostics name the old form ("`<x` is `lo(x)` here"). |
 | Scope creep (macros, `if`, linker) | Out of scope by decision. `.assert`, `?=` and banked constants cover the known needs; anything else is a new decision. |
 | Generator emitters are tangled (`lh5801.py` `main()`) | Refactor first, behind the old dialect's own verify, before the second emitter. |
+| sharpdx's Polyform Noncommercial licence cannot be linked into a GPL-3.0 binary that others receive (§6.1) | Settle the licence before the first release that links it; until then the `loadable` feature stays off in release builds. |
+| sharpdx changes a header format or its API | Pinned tag; the round-trip tests fail on drift; one owner for both. |
 | Release binaries for five platforms must be kept working | cuasm CI builds and smoke-tests them on every tag; `install.sh` falls back to cargo. |
 
 ---
@@ -634,5 +685,11 @@ Each milestone ends with a proof that can be shown.
 | 10 | SC61860 gate | all 47 images |
 | 11 | LH5803 | an alias of `lh5801` |
 | 12 | Old syntax | converters only; the old assemblers stay as `--oracles` for one release after M3 |
+| 13 | Loadable files | `.tap` (PC-1403), CE-158 (PC-1500) and PC-1600 headers through sharpdx, the CLI's default output under `.machine`; added 2026-12-06 (§6.1) |
 
-**Still open:** whether the extension uses the WASM build (M4) or keeps calling the CLI.
+**Still open:**
+
+- whether the extension uses the WASM build (M4) or keeps calling the CLI;
+- **sharpdx's licence** for linking into GPL-3.0 cuasm (and Calc-U): dual-license its core under GPL-3.0, or a linking exception in cuasm (§6.1);
+- whether outputs with `size=` (ROM images) stay raw `.bin` by default under `.machine` (proposed: yes);
+- how the PC-1600's LH5803 code is loaded, and so which header `.cpu lh5803` with `.machine pc1600` writes.
