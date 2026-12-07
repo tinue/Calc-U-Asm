@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.0] - work in progress
+## [0.2.0] - 2026-12-07
 - **cuasm in WebAssembly:** `cuasm-wasm.tar.gz`, a new release asset, holds cuasm as a WebAssembly module with its
   Node.js glue, for the Calc-U-SDK's VS Code extension: it assembles in memory and gives the same files and
   diagnostics as the `cuasm` program. Its answer also lists the symbols and macros, every use of a name and every
