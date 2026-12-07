@@ -63,9 +63,10 @@ impl Resolver for FsResolver {
         Ok(SourceText { path: found, text })
     }
 
-    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<Vec<u8>, String> {
+    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<(String, Vec<u8>), String> {
         let found = self.find(from, path)?;
-        std::fs::read(&found).map_err(|e| e.to_string())
+        let bytes = std::fs::read(&found).map_err(|e| e.to_string())?;
+        Ok((found, bytes))
     }
 }
 

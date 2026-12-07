@@ -296,7 +296,9 @@ impl Asm<'_> {
             }
         }
         let mut symbols = Vec::new();
-        for d in &self.syms.defs {
+        // Index into `symbols` of each definition that has a value.
+        let mut sym_of = vec![None; self.syms.defs.len()];
+        for (i, d) in self.syms.defs.iter().enumerate() {
             let kind = d.kind;
             let cx = Ctx::at(0);
             let (value, bank, output) = match d.label {
@@ -308,6 +310,7 @@ impl Asm<'_> {
                 None => continue, // a label pass 1 never placed (its line failed)
             };
             let defined_at = self.place(d.span);
+            sym_of[i] = Some(symbols.len());
             symbols.push(Symbol { name: d.name.clone(), value, bank, output, kind, defined_at });
         }
         let phases =
@@ -348,6 +351,22 @@ impl Asm<'_> {
         for r in &mut records {
             r.span = self.place(r.span);
         }
+        let mut references: Vec<Reference> = std::mem::take(&mut self.refs)
+            .into_iter()
+            .filter_map(|(span, to)| {
+                let target = match to {
+                    RefTo::Known(t) => t,
+                    RefTo::Def(i) => Target::Symbol(sym_of[i]?),
+                    RefTo::Name(n) => match self.syms.index.get(&n) {
+                        Some(&i) => Target::Symbol(sym_of[i]?),
+                        None => Target::Macro(self.macros.get(&n)?.index),
+                    },
+                };
+                Some(Reference { span, target })
+            })
+            .collect();
+        references.sort_by_key(|r| (r.span.source, r.span.line, r.span.col));
+        references.dedup();
         Assembly {
             cpu: self.cpu.map(|c| c.name().to_string()),
             machine: self.machine.as_ref().map(|(m, _)| m.clone()),
@@ -357,6 +376,9 @@ impl Asm<'_> {
             phases,
             sources: self.sources,
             diagnostics,
+            macros: std::mem::take(&mut self.macro_list),
+            references,
+            includes: std::mem::take(&mut self.includes),
             rows,
         }
     }

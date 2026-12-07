@@ -1,0 +1,11 @@
+data.asm:6:17 XREG -> const XREG (data.inc:2:1)
+data.asm:7:17 START.loop -> local START.loop (data.asm:7:1)
+data.asm:9:16 TEXT -> label TEXT (data.asm:8:1)
+data.asm:10:17 TEXT_LEN -> const TEXT_LEN (data.asm:9:1)
+data.asm:15:20 RUN -> label RUN (data.asm:15:1)
+data.asm:15:29 RUN -> label RUN (data.asm:15:1)
+data.asm:18:22 B3RDSK -> const B3RDSK (data.asm:17:1)
+data.asm:21:22 R1 -> label R1 (data.asm:21:1)
+data.asm:21:30 R1 -> label R1 (data.asm:21:1)
+data.asm:21:38 R1 -> label R1 (data.asm:21:1)
+data.asm:3:18 "data.inc" -> include data.inc

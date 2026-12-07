@@ -1,6 +1,6 @@
 //! Tests of the passes, through the public API, with the `none` and `test8` CPUs.
 
-use crate::{Assembly, MemResolver, Options, Severity, SymbolKind, assemble};
+use crate::{Assembly, MemResolver, Options, Severity, Span, SymbolKind, Target, assemble};
 
 pub(crate) fn asm_with(files: &[(&str, &str)], opts: &Options) -> Assembly {
     let mut r = MemResolver::new();
@@ -608,10 +608,80 @@ fn farcall_as_a_macro() {
     assert_eq!(errs, ["assertion failed: farcall needs a constant with a bank: use call"]);
 }
 
+// ---------------------------------------------------------------- references (M1e; more in golden/refs.asm)
+
+#[test]
+fn references_of_incbin_nested_macros_and_skipped_lines() {
+    let src = "\
+.cpu test8
+.macro inner v
+.db v
+.endm
+.macro outer w
+inner w
+.endm
+X = 1
+outer X
+.if 0
+.db X
+.endif
+.incbin \"sub/f.bin\"
+";
+    let a = asm_with(&[("main.asm", src), ("sub/f.bin", "\u{1}")], &Options::default());
+    assert!(a.ok(), "{}", a.render_diagnostics());
+    let refs: Vec<(u32, u32, Target)> = a.references.iter().map(|r| (r.span.line, r.span.col, r.target)).collect();
+    let x = Target::Symbol(a.symbols.iter().position(|s| s.name == "X").unwrap());
+    assert_eq!(
+        refs,
+        [
+            (3, 5, Target::Param(0, 0)), // `v` in inner's body
+            (6, 1, Target::Macro(0)),    // `inner` called in outer's body
+            (6, 7, Target::Param(1, 0)), // `w` there
+            (9, 1, Target::Macro(1)),    // the call in the file
+            (9, 7, x),                   // its argument, once (not again from the expansions)
+        ]
+    );
+    assert_eq!((a.includes[0].path.as_str(), a.includes[0].binary, a.includes[0].span.line), ("sub/f.bin", true, 13));
+}
+
 // ---------------------------------------------------------------- golden files
 
+/// The references and includes, one per line: `file:line:col text -> what it stands for (where it is defined)`.
+fn refs_text(a: &Assembly) -> String {
+    let at = |s: Span| format!("{}:{}:{}", a.sources[s.source as usize].path, s.line, s.col);
+    let text = |s: Span| {
+        let line = a.sources[s.source as usize].text.lines().nth(s.line as usize - 1).unwrap_or("");
+        line.get(s.col as usize - 1..(s.col + s.len) as usize - 1).unwrap_or("?").to_string()
+    };
+    let mut out = String::new();
+    for r in &a.references {
+        let what = match r.target {
+            Target::Symbol(i) => {
+                let s = &a.symbols[i];
+                format!("{} {} ({})", s.kind.as_str(), s.name, at(s.defined_at))
+            }
+            Target::Macro(m) => format!("macro {} ({})", a.macros[m].name, at(a.macros[m].defined_at)),
+            Target::Param(m, k) => {
+                let (p, s) = &a.macros[m].params[k];
+                format!("param {p} of {} ({})", a.macros[m].name, at(*s))
+            }
+            Target::MacroLocal(m, k) => {
+                let (l, s) = &a.macros[m].locals[k];
+                format!("macro-local {l} of {} ({})", a.macros[m].name, at(*s))
+            }
+        };
+        out.push_str(&format!("{} {} -> {what}\n", at(r.span), text(r.span)));
+    }
+    for i in &a.includes {
+        let kind = if i.binary { "incbin" } else { "include" };
+        out.push_str(&format!("{} {} -> {kind} {}\n", at(i.span), text(i.span), i.path));
+    }
+    out
+}
+
 /// Each `tests/golden/X.asm` is assembled with the other files of the folder available; the listing, debug
-/// info, symbol file, diagnostics and bytes must equal `X.lst`, `X.dbg.json`, `X.sym`, `X.err`, `X.hex`.
+/// info, symbol file, diagnostics, bytes and references must equal `X.lst`, `X.dbg.json`, `X.sym`, `X.err`,
+/// `X.hex`, `X.refs`.
 /// `CUASM_BLESS=1 cargo test golden` rewrites them. The tool version appears as `cuasm {VERSION}`.
 #[test]
 fn golden() {
@@ -657,6 +727,7 @@ fn golden() {
             ("sym", a.sym_file()),
             ("err", a.render_diagnostics()),
             ("hex", hex),
+            ("refs", refs_text(&a)),
         ] {
             // The tool version is a placeholder so that a release bump does not touch every golden file.
             let got = got.replace(concat!("cuasm ", env!("CARGO_PKG_VERSION")), "cuasm {VERSION}");

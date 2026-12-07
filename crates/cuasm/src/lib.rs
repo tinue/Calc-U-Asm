@@ -47,7 +47,8 @@ pub struct SourceText {
 pub trait Resolver {
     /// `from` is the path of the including file (None for the main source).
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String>;
-    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<Vec<u8>, String>;
+    /// The path found (as [`SourceText::path`] names a source) and the bytes.
+    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<(String, Vec<u8>), String>;
 }
 
 /// Files held in memory, looked up relative to the including file's directory first, then as given.
@@ -90,8 +91,9 @@ impl Resolver for MemResolver {
         Ok(SourceText { path: p, text })
     }
 
-    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<Vec<u8>, String> {
-        Ok(self.find(from, path)?.1.clone())
+    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<(String, Vec<u8>), String> {
+        let (p, bytes) = self.find(from, path)?;
+        Ok((p, bytes.clone()))
     }
 }
 
@@ -242,6 +244,46 @@ pub struct Symbol {
     pub defined_at: Span,
 }
 
+/// A macro (syntax §11), for the editor: its parameters and the local labels of its body, each where it is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MacroInfo {
+    pub name: String,
+    /// The name on the `.macro` line.
+    pub defined_at: Span,
+    pub params: Vec<(String, Span)>,
+    /// The body's `.x:` labels: every expansion has its own (`NAME#N.x`), defined here.
+    pub locals: Vec<(String, Span)>,
+}
+
+/// What a name in the source stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// Index into [`Assembly::symbols`].
+    Symbol(usize),
+    /// Index into [`Assembly::macros`].
+    Macro(usize),
+    /// A parameter, used in its macro's body: the macro and the parameter's index.
+    Param(usize, usize),
+    /// A local label of a macro body, used in that body: the macro and the index into its `locals`.
+    MacroLocal(usize, usize),
+}
+
+/// A use of a name, where it is written in a source file: in a statement, in a macro call's arguments, or in a
+/// macro body (for every expansion at once). Definitions are not uses; names on lines not assembled have none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reference {
+    pub span: Span,
+    pub target: Target,
+}
+
+/// An `.include` or `.incbin`: its file name in the source, and the file the resolver found for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Include {
+    pub span: Span,
+    pub path: String,
+    pub binary: bool,
+}
+
 /// One source line that produced bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineRecord {
@@ -313,6 +355,11 @@ pub struct Assembly {
     pub phases: Vec<Phase>,
     pub sources: Vec<SourceFile>,
     pub diagnostics: Vec<Diagnostic>,
+    /// For the editor (go to definition, references, hover): the macros, every use of a name in source order, and
+    /// every include's file.
+    pub macros: Vec<MacroInfo>,
+    pub references: Vec<Reference>,
+    pub includes: Vec<Include>,
     pub(crate) rows: Vec<Row>,
 }
 

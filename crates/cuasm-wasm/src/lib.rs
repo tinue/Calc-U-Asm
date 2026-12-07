@@ -17,7 +17,17 @@
 //! Answer: `{"ok", "exit" (the CLI's exit code: 0, 1 errors, 2 a bad request), "error" (a bad request's message),
 //! "diagnostics": [{"severity", "file" (absolute), "line", "col", "len", "message", "notes": [{"file", "line",
 //! "col", "len", "message"}]}], "rendered" (what the CLI prints to stderr), "sources" (every file read, absolute,
-//! the main source first), "files": [{"path" (absolute), "base64"}]}`. Lines and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
+//! the main source first), "files": [{"path" (absolute), "base64"}], "symbols", "references", "includes"}`. Lines
+//! and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
+//!
+//! For the editor (PLAN §11 M1e), also after errors, from what was read. Their places name the file by `"source"`, an
+//! index into `sources` (a large ROM source has thousands of references). `"symbols": [{"name", "kind" (label,
+//! local, const, macro, param, macro-local), "value" and "bank" (null for the last three), "macro" (a param's or
+//! macro-local's macro), "params" (a macro's), "source", "line", "col", "len" (where it is defined)}]`; an
+//! expansion's own labels are defined at the call. `"references": [{"source", "line", "col", "len", "symbol" (index
+//! into symbols)}]`, every use of a name where it is written, in a statement, a macro call's arguments or a macro
+//! body. `"includes": [{"source", "line", "col", "len" (the file name in the source, quotes included), "path"
+//! (absolute, the file read), "binary" (an `.incbin`)}]`.
 
 use cuasm::{Diagnostic, FileOptions, FilesError, Options, Resolver, SourceText, join_path, normalize_path};
 use serde::Deserialize;
@@ -81,7 +91,8 @@ pub fn run(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Stri
 }
 
 fn bad_request(msg: String) -> Value {
-    json!({"ok": false, "exit": 2, "error": msg, "diagnostics": [], "rendered": format!("cuasm: error: {msg}\n"), "files": []})
+    json!({"ok": false, "exit": 2, "error": msg, "diagnostics": [], "rendered": format!("cuasm: error: {msg}\n"), "files": [],
+        "symbols": [], "references": [], "includes": []})
 }
 
 struct CallbackResolver<'a> {
@@ -109,8 +120,8 @@ impl Resolver for CallbackResolver<'_> {
         Ok(SourceText { path: found, text })
     }
 
-    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<Vec<u8>, String> {
-        Ok(self.find(from, path)?.1)
+    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<(String, Vec<u8>), String> {
+        self.find(from, path)
     }
 }
 
@@ -209,6 +220,17 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
             }
         }
     }
+    let (symbols, references) = editor_symbols(&asm);
+    let includes: Vec<Value> = asm
+        .includes
+        .iter()
+        .map(|i| {
+            let mut v = editor_place(i.span);
+            v["path"] = json!(normalize_path(&join_path(&cwd, &i.path)));
+            v["binary"] = json!(i.binary);
+            v
+        })
+        .collect();
     Ok(json!({
         "ok": exit == 0,
         "exit": exit,
@@ -217,7 +239,72 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
         "sources": (0..asm.sources.len() as u32).filter_map(absolute).collect::<Vec<_>>(),
         "rendered": rendered,
         "files": files,
+        "symbols": symbols,
+        "references": references,
+        "includes": includes,
     }))
+}
+
+/// A place in the editor fields: the file as an index into `sources`.
+fn editor_place(s: cuasm::Span) -> Value {
+    json!({"source": s.source, "line": s.line, "col": s.col, "len": s.len})
+}
+
+/// The answer's `symbols` (the assembly's, then the macros, their parameters and their bodies' locals) and
+/// `references` pointing into them.
+fn editor_symbols(asm: &cuasm::Assembly) -> (Vec<Value>, Vec<Value>) {
+    let entry = |name: &str, kind: &str, at: cuasm::Span| {
+        let mut v = editor_place(at);
+        v["name"] = json!(name);
+        v["kind"] = json!(kind);
+        v["value"] = Value::Null;
+        v["bank"] = Value::Null;
+        v
+    };
+    let mut symbols: Vec<Value> = asm
+        .symbols
+        .iter()
+        .map(|s| {
+            let mut v = entry(&s.name, s.kind.as_str(), s.defined_at);
+            v["value"] = json!(s.value);
+            v["bank"] = json!(s.bank);
+            v
+        })
+        .collect();
+    let macro_base = symbols.len();
+    for m in &asm.macros {
+        let mut v = entry(&m.name, "macro", m.defined_at);
+        v["params"] = m.params.iter().map(|(p, _)| p.as_str()).collect();
+        symbols.push(v);
+    }
+    // Where each macro's parameters, then its locals, start.
+    let mut inner = Vec::with_capacity(asm.macros.len());
+    for m in &asm.macros {
+        inner.push(symbols.len());
+        for (kind, names) in [("param", &m.params), ("macro-local", &m.locals)] {
+            for (n, at) in names {
+                let mut v = entry(n, kind, *at);
+                v["macro"] = json!(m.name);
+                symbols.push(v);
+            }
+        }
+    }
+    let references = asm
+        .references
+        .iter()
+        .map(|r| {
+            let index = match r.target {
+                cuasm::Target::Symbol(i) => i,
+                cuasm::Target::Macro(m) => macro_base + m,
+                cuasm::Target::Param(m, k) => inner[m] + k,
+                cuasm::Target::MacroLocal(m, k) => inner[m] + asm.macros[m].params.len() + k,
+            };
+            let mut v = editor_place(r.span);
+            v["symbol"] = json!(index);
+            v
+        })
+        .collect();
+    (symbols, references)
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -248,6 +335,50 @@ mod tests {
     fn capabilities_name_the_cpus_and_machines() {
         let c: Value = serde_json::from_str(&capabilities()).unwrap();
         assert_eq!((c["cpus"][1].as_str(), c["machines"][0].as_str()), (Some("sc61860"), Some("pc1403")));
+    }
+
+    #[test]
+    fn symbols_references_and_includes() {
+        let inc = "X = 0x41\n.macro put v\nlia v\n.endm\n";
+        let src = ".cpu sc61860\n.include \"x.inc\"\n.org 0x8030\nput X\nlia Y ; undefined\n";
+        let a = call(json!({"source": "/w/main.asm", "files": false}), &[("/w/main.asm", src), ("/w/x.inc", inc)]);
+        assert_eq!(a["exit"], 1, "{a}"); // the editor still gets what was found
+        let sym = |i: &Value| &a["symbols"][i.as_u64().unwrap() as usize];
+        let file = |v: &Value| a["sources"][v["source"].as_u64().unwrap() as usize].as_str().unwrap().to_string();
+        let refs: Vec<(String, i64, i64, String, String)> = a["references"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| {
+                let s = sym(&r["symbol"]);
+                let at = format!("{}:{}", file(s), s["line"]);
+                (
+                    file(r),
+                    r["line"].as_i64().unwrap(),
+                    r["col"].as_i64().unwrap(),
+                    format!("{} {}", s["kind"].as_str().unwrap(), s["name"].as_str().unwrap()),
+                    at,
+                )
+            })
+            .collect();
+        let r = |f: &str, l, c, what: &str, at: &str| (f.to_string(), l, c, what.to_string(), at.to_string());
+        assert_eq!(
+            refs,
+            [
+                r("/w/main.asm", 4, 1, "macro put", "/w/x.inc:2"),
+                r("/w/main.asm", 4, 5, "const X", "/w/x.inc:1"),
+                r("/w/x.inc", 3, 5, "param v", "/w/x.inc:2"),
+            ]
+        );
+        let x = a["symbols"].as_array().unwrap().iter().find(|s| s["name"] == "X").unwrap();
+        assert_eq!((x["value"].as_i64(), &x["bank"]), (Some(0x41), &Value::Null));
+        let put = a["symbols"].as_array().unwrap().iter().find(|s| s["name"] == "put").unwrap();
+        assert_eq!(put["params"], json!(["v"]));
+        let i = &a["includes"][0];
+        assert_eq!(
+            (file(i), i["line"].as_i64(), i["col"].as_i64(), i["len"].as_i64(), i["path"].as_str()),
+            ("/w/main.asm".to_string(), Some(2), Some(10), Some(7), Some("/w/x.inc"))
+        );
     }
 
     #[test]

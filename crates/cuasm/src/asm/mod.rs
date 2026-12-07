@@ -18,7 +18,8 @@ use crate::parser::{
     parse_endm, parse_line_ext, parse_macro_head,
 };
 use crate::{
-    ADDRESS_LIMIT, Assembly, LineRecord, Options, Output, Phase, Resolver, Row, SourceFile, Symbol, SymbolKind, machine,
+    ADDRESS_LIMIT, Assembly, Include, LineRecord, MacroInfo, Options, Output, Phase, Reference, Resolver, Row,
+    SourceFile, Symbol, SymbolKind, Target, machine,
 };
 
 mod load;
@@ -82,6 +83,15 @@ struct OutState {
     final_index: Option<usize>,
 }
 
+/// What a recorded use of a name stands for, until [`Asm::finish`] knows the symbols.
+enum RefTo {
+    /// Looked up at the end: a symbol, else a macro.
+    Name(String),
+    /// A symbol definition (index into `Symbols::defs`): a condition's name, which only counts if defined above it.
+    Def(usize),
+    Known(Target),
+}
+
 struct OpenPhase {
     load: u32,
     run: u32,
@@ -121,6 +131,10 @@ struct Asm<'a> {
     expanded_lines: usize,
     /// The expansion limit was reached: no more expansions.
     expansion_stopped: bool,
+    // for the editor
+    macro_list: Vec<MacroInfo>,
+    refs: Vec<(Span, RefTo)>,
+    includes: Vec<Include>,
 }
 
 pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) -> Assembly {
@@ -150,6 +164,9 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         exp_stack: Vec::new(),
         expanded_lines: 0,
         expansion_stopped: false,
+        macro_list: Vec::new(),
+        refs: Vec::new(),
+        includes: Vec::new(),
     };
     if let Some(name) = &opts.cpu {
         match cpu::by_name(name) {

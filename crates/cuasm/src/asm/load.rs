@@ -35,6 +35,8 @@ pub(super) struct Macro {
     pub(super) span: Span,
     /// Expansions so far: the N of `NAME#N.local`.
     pub(super) count: u32,
+    /// Index into `Asm::macro_list`.
+    pub(super) index: usize,
 }
 
 /// One expansion of a macro call. Its lines have the source id `VIRTUAL | index`.
@@ -217,6 +219,8 @@ impl Asm<'_> {
                         }
                         let child = self.add_source(t);
                         let child_path = self.sources[child as usize].path.clone();
+                        let link = Include { span: file_span, path: child_path.clone(), binary: false };
+                        self.includes.push(link);
                         self.pending_marker = Some(format!("; ---- {child_path} (included at line {line_no})"));
                         self.include_stack.push(child_path);
                         self.load_file(child, scope);
@@ -229,7 +233,12 @@ impl Asm<'_> {
             Dir::Incbin { path: file, path_span, .. } => {
                 let path = self.path_of(src, line_no);
                 match self.resolver.load_binary(Some(&path), &file) {
-                    Ok(bytes) => self.lines[idx].incbin = Some(bytes),
+                    Ok((found, bytes)) => {
+                        self.lines[idx].incbin = Some(bytes);
+                        if src < VIRTUAL {
+                            self.includes.push(Include { span: path_span, path: found, binary: true });
+                        }
+                    }
                     Err(e) => self.diags.error(path_span, format!("cannot read {file}: {e}")),
                 }
             }
@@ -340,15 +349,28 @@ impl Asm<'_> {
                 if !qualify_expr(scope, &mut e, &mut self.diags) {
                     return None;
                 }
+                if self.lines[idx].src < VIRTUAL {
+                    e.for_each_name(&mut |name, span| self.cond_ref(name, span));
+                }
                 let cx = Ctx { dollar: 0, limit: Some(idx), load: Some(opts.defines.as_slice()) };
                 self.diags.take(self.syms.eval(&e, cx)).map(|v| v != 0)
             }
             Cond::Ifdef(not, mut name, span) => {
                 self.diags.take(qualify(scope, &mut name, "name").map_err(|m| Diagnostic::error(Some(span), m)))?;
+                if self.lines[idx].src < VIRTUAL {
+                    self.cond_ref(&name, span);
+                }
                 let defined = self.syms.is_defined(&name, Some(opts.defines.as_slice()));
                 Some(defined != not)
             }
             Cond::Else | Cond::Endif => None,
+        }
+    }
+
+    /// A name in a condition refers to a symbol defined above it, if any (syntax §10).
+    fn cond_ref(&mut self, name: &str, span: Span) {
+        if let Some(&i) = self.syms.index.get(name) {
+            self.refs.push((span, RefTo::Def(i)));
         }
     }
 
@@ -421,9 +443,9 @@ impl Asm<'_> {
         if !ok {
             return;
         }
-        let params: Vec<String> = params.into_iter().map(|(p, _)| p).collect();
+        let names: Vec<String> = params.iter().map(|(p, _)| p.clone()).collect();
         if let Some(m) = self.macros.get(&name) {
-            let same = *m.params == *params
+            let same = *m.params == *names
                 && m.body.len() == d.body.len()
                 && m.body.iter().zip(&d.body).all(|(a, b)| a.0 == b.0);
             if !same {
@@ -435,7 +457,58 @@ impl Asm<'_> {
             }
             return;
         }
-        self.macros.insert(name, Macro { params: params.into(), body: d.body.into(), span: name_span, count: 0 });
+        let index = self.macro_list.len();
+        let locals = self.body_refs(index, &names, &d.body);
+        self.macro_list.push(MacroInfo { name: name.clone(), defined_at: name_span, params, locals });
+        let m = Macro { params: names.into(), body: d.body.into(), span: name_span, count: 0, index };
+        self.macros.insert(name, m);
+    }
+
+    /// Records the uses of names in a macro body, read as written (syntax §11): its parameters, its local labels,
+    /// and every other name, looked up at the end. Returns the body's `.x:` labels.
+    fn body_refs(&mut self, index: usize, params: &[String], body: &[(String, SourceId, u32)]) -> Vec<(String, Span)> {
+        use crate::lexer::P;
+        let lexed: Vec<(Vec<crate::lexer::Token>, SourceId, u32)> = body
+            .iter()
+            .filter_map(|(text, src, line)| Some((crate::lexer::lex_line(text).ok()?, *src, *line)))
+            .collect();
+        // The leading `name:` pairs of a line are its labels, as `Head::of` finds them.
+        let labels = |toks: &[crate::lexer::Token]| {
+            toks.chunks(2)
+                .take_while(|p| matches!(p, [a, b] if matches!(a.tok, Tok::Ident(_)) && b.tok == Tok::Punct(P::Colon)))
+                .count()
+                * 2
+        };
+        let mut locals: Vec<(String, Span)> = Vec::new();
+        for (toks, src, line) in &lexed {
+            for t in toks[..labels(toks)].iter().step_by(2) {
+                if let Tok::Ident(n) = &t.tok
+                    && n.starts_with('.')
+                    && !locals.iter().any(|(l, _)| l == n)
+                {
+                    locals.push((n.clone(), Span::new(*src, *line, t.col, t.len)));
+                }
+            }
+        }
+        for (toks, src, line) in &lexed {
+            let word = labels(toks);
+            let defines_const = matches!(toks.get(word + 1).map(|t| &t.tok), Some(Tok::Punct(P::Assign | P::QAssign)));
+            for (i, t) in toks.iter().enumerate().skip(word) {
+                let Tok::Ident(n) = &t.tok else { continue };
+                let span = Span::new(*src, *line, t.col, t.len);
+                let to = if let Some(k) = params.iter().position(|p| p == n) {
+                    RefTo::Known(Target::Param(index, k))
+                } else if let Some(k) = locals.iter().position(|(l, _)| l == n) {
+                    RefTo::Known(Target::MacroLocal(index, k))
+                } else if n.starts_with('.') || (i == word && defines_const) {
+                    continue;
+                } else {
+                    RefTo::Name(n.clone())
+                };
+                self.refs.push((span, to));
+            }
+        }
+        locals
     }
 
     /// A macro or parameter name may not be a mnemonic or register of the CPU.
@@ -460,6 +533,10 @@ impl Asm<'_> {
         let idx = self.push_line(src, line_no, parsed);
         self.lines[idx].call = true;
         self.register(idx, scope);
+        if src < VIRTUAL {
+            let index = self.macros[h.word()].index;
+            self.refs.push((h.word_span(src, line_no), RefTo::Known(Target::Macro(index))));
+        }
         self.expand(h, raw, src, line_no, scope);
     }
 
@@ -505,13 +582,18 @@ impl Asm<'_> {
                 let (a, b) = (t.col as usize - 1, (t.col + t.len) as usize - 1);
                 text.push_str(&raw[at..a]);
                 match &t.tok {
-                    Tok::Ident(n) if n.starts_with('.') && !is_directive(n) => {
+                    Tok::Ident(n) if !is_directive(n) => {
                         let mut n = n.clone();
                         if let Err(m) = qualify(scope, &mut n, "name") {
                             self.diags.error(Span::new(src, line_no, t.col, t.len), m);
                             return;
                         }
                         text.push_str(&n);
+                        // In an expansion the argument's names are recorded where they are written: the outer
+                        // call's arguments or the macro body.
+                        if src < VIRTUAL {
+                            self.refs.push((Span::new(src, line_no, t.col, t.len), RefTo::Name(n)));
+                        }
                     }
                     _ => text.push_str(&raw[a..b]),
                 }
@@ -650,6 +732,12 @@ impl Asm<'_> {
                 }
             }
         }
+        // A file's statement: its names are uses where they are written (a macro body's are recorded with its
+        // definition, an argument's at the call).
+        if self.lines[idx].src < VIRTUAL {
+            let refs = &mut self.refs;
+            line.for_each_expr(&mut |e| e.for_each_name(&mut |n, s| refs.push((s, RefTo::Name(n.to_string())))));
+        }
         self.lines[idx].parsed = Some(line);
     }
 
@@ -676,6 +764,9 @@ impl Asm<'_> {
                 && let Some(e) = expr
             {
                 d.dups.push((stmt, e, span));
+                if span.source < VIRTUAL {
+                    self.refs.push((span, RefTo::Def(i)));
+                }
                 return;
             }
             let first = d.span;

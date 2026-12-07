@@ -75,6 +75,29 @@ impl Line {
     pub fn empty() -> Line {
         Line { labels: Vec::new(), body: Body::Empty }
     }
+
+    /// Calls `f` on every expression of the statement.
+    pub fn for_each_expr(&self, f: &mut dyn FnMut(&Expr)) {
+        match &self.body {
+            Body::Empty => {}
+            Body::Const { expr, bank, .. } => std::iter::once(expr).chain(bank).for_each(f),
+            Body::Insn { ops, .. } => ops.iter().for_each(|o| o.for_each_expr(f)),
+            Body::Dir { dir, .. } => match dir {
+                Dir::Case(a, b) => [a, b].into_iter().for_each(f),
+                Dir::Org(e) | Dir::Phase(e) | Dir::Assert(e, _) => f(e),
+                Dir::Bank { opts, .. } => opts.iter().for_each(|o| f(&o.value)),
+                Dir::Incbin { offset, len, .. } => offset.iter().chain(len).for_each(f),
+                Dir::Db(items) => items.iter().for_each(|i| {
+                    if let DataItem::Expr(e) = i {
+                        f(e)
+                    }
+                }),
+                Dir::Dw(es) => es.iter().for_each(f),
+                Dir::Ds(n, fill) => std::iter::once(n).chain(fill).for_each(f),
+                Dir::Cpu(..) | Dir::Machine(..) | Dir::Dephase | Dir::Include(..) => {}
+            },
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

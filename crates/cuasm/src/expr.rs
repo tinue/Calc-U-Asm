@@ -128,6 +128,24 @@ impl Expr {
         }
     }
 
+    /// Calls `f` on every name in the expression, the names inside `bank(…)` and the like included.
+    pub fn for_each_name(&self, f: &mut dyn FnMut(&str, Span)) {
+        match &self.kind {
+            ExprKind::Sym(s) => f(s, self.span),
+            ExprKind::Num(_) | ExprKind::Char(_) | ExprKind::Dollar => {}
+            ExprKind::Unary(_, a) | ExprKind::Paren(a) | ExprKind::Call(_, a) => a.for_each_name(f),
+            ExprKind::Binary(_, a, b) => {
+                a.for_each_name(f);
+                b.for_each_name(f);
+            }
+            ExprKind::Cond(a, b, c) => {
+                a.for_each_name(f);
+                b.for_each_name(f);
+                c.for_each_name(f);
+            }
+        }
+    }
+
     /// Rewrites every name with `f` (used to make local names full).
     pub fn map_syms(&mut self, f: &mut dyn FnMut(&mut String, Span)) {
         let span = self.span;
