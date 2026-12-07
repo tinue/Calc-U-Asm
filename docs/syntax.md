@@ -3,10 +3,11 @@
 *Frozen 2026-12-07 after review. A change to what is written here is a decision of its own, recorded in PLAN.md
 §13. Features PLAN.md has already decided (the later CPUs, `.machine` and `.entry`, loadable files) are added here
 when they are built. Changed after the freeze (PLAN §13, 15b): conditional assembly (§10) and macros (§11),
-2026-12-07.*
+2026-12-07; clarifications after a review and `_` only between digits (§3), 2026-12-07.*
 
-One syntax for every CPU; only mnemonics and operand forms differ. Mnemonics, register names and directives are
-case-insensitive and written in lower case; symbols are case-sensitive.
+One syntax for every CPU; only mnemonics and operand forms differ. Mnemonics, register names, directives, `.bank`
+options (`size=` …) and CPU and machine names are case-insensitive (`.CPU SC61860` is accepted); lower case is the
+convention. Symbols and macro names are case-sensitive.
 
 ## 1. Lines
 
@@ -19,7 +20,8 @@ NAME ?= expression                     [; comment]
 - A **label** ends in a colon, so a mnemonic may start in column 0 and a label may stand alone.
 - A **comment** runs from `;` to the end of the line (a `;` inside a string or character literal is not one).
 - A **constant** cannot share its line with a label.
-- **Identifiers** are `[A-Za-z_][A-Za-z0-9_]*`, any length. A name that is a register of the current CPU, in any
+- **Identifiers** are `[A-Za-z_][A-Za-z0-9_]*`, any length, with one dot at most: in front for a local name
+  (`.loop`) or between a global and a local name (`COPY.loop`, §2). A name that is a register of the current CPU, in any
   case, cannot be defined as a symbol: with register `a`, neither `a` nor `A` can be a label or a constant.
 - **A name is defined once.** A label defined again, or a label and a constant of the same name, is an error; a
   constant may only be repeated with the same value (§5).
@@ -35,7 +37,7 @@ constant `Global.x`. A name holds at most one dot: `Global.local`.
 
 | Form | Example | |
 |---|---|---|
-| decimal | `23`, `1_000` | `_` may separate digits in every form |
+| decimal | `23`, `1_000` | `_` may stand between two digits in every form; `0x_FF`, `1__0` and `100_` are errors |
 | hex | `0x7C01` | the only hex form |
 | binary | `0b1010_0101` | the only binary form |
 | character | `'A'`, `'\n'`, `'\x1B'` | exactly one byte; its value 0..255 |
@@ -69,7 +71,8 @@ A string is a `.db` item of its own: `.db "AB", 0` is fine; `"A" + 1`, `.dw "AB"
 12. `c ? a : b`
 
 Functions: `lo(x)` = `x & 0xFF`, `hi(x)` = `(x >> 8) & 0xFF`, `bank(sym)` (§7); `hasbank(sym)` is 1 when
-`bank(sym)` has a value and 0 when the symbol has none (an undefined symbol is still an error); `defined(NAME)`,
+`bank(sym)` has a value and 0 when the symbol has none (an undefined symbol is still an error; like `bank()` it may
+name a symbol defined later, except in a value needed in pass 1, §6); `defined(NAME)`,
 only in conditions (§10).
 
 **No silent truncation.** A byte field takes −128..255, a word field −32768..65535; anything else is an error that
@@ -78,8 +81,9 @@ names the value and the field. Byte fields are `.db` items, the `.ds` fill, a CP
 otherwise have the range its encoding allows, given with the CPU: relative jumps (a distance, not a value), sc61860
 `lp` 0..63 and `cal` 0..0x1FFF, and so on. `lo()` and `hi()` always give 0..255.
 
-Any result outside the 64-bit range is an error: `<<` that loses bits (`1 << 63` included), `-` of the most
-negative value, and `+ - * /` that overflow. Division by zero is an error.
+Any result outside the 64-bit range is an error: `x << n` whose value is not x·2ⁿ (so `1 << 63` is an error, since
+2⁶³ does not fit, while `-1 << 63`, the most negative value, is fine), `-` of the most negative value, and
+`+ - * /` that overflow. Division by zero is an error.
 
 **Forward references** are allowed wherever a value is only needed in pass 2: instruction operands, `.db`, `.dw`,
 `.case`, `.assert` and constants. Values needed in pass 1 are the exception (§6).
@@ -91,12 +95,12 @@ defined: `LEN = $ - TEXT`.
 
 | Directive | Meaning |
 |---|---|
-| `.cpu NAME` | Once, before the first byte. `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian). Planned: `lh5801`, `lh5803` (M2), `z80` (M3). |
+| `.cpu NAME` | Once, before the first written byte (§6: `.org`, `.bank` and `.phase` may come before it). `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian). Planned: `lh5801`, `lh5803` (M2), `z80` (M3). |
 | `.machine NAME` | The target machine, once; it needs its CPU. It chooses the loadable file (§9) and the machine's fixed pseudo-instructions. This build: `pc1403` (with `.cpu sc61860`). Planned: `pc1500` (M2); `pc1600` (M3), which enables `farcall`. |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
 | `.bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]` | Starts or continues an output with its own address space (§6). |
 | `.phase ADDR` / `.dephase` | Assemble for run address ADDR while the bytes continue at the load position. No `.org` or `.bank` inside. |
-| `.include "file"` | Text include, nested; a cycle is an error. Looked up beside the including file, then in `-I` folders. |
+| `.include "file"` | Text include, nested. A file included again is read and assembled again (its constants may repeat, §5); a file that includes itself, directly or through others still open, is an error. Looked up beside the including file, then in `-I` folders. |
 | `.incbin "file" [, offset [, len]]` | The file's bytes. |
 | `.db` (`.byte`) | Bytes: a comma-separated list of at least one item; each an expression (a byte field) or a string. |
 | `.dw` (`.word`) | 16-bit words in the CPU's byte order: a comma-separated list of at least one expression. |
@@ -154,12 +158,13 @@ Listings show banked values as `3:4008`.
 
 `file:line:col: error|warning|note: message`, then the source line and a caret; notes follow the same way
 ("first defined here"). Errors do not stop the run; up to 100 are reported (`--max-errors`). They are sorted by
-their place in the source as assembled: an included file's lines stand where it is included (a file included again
-by the same path is read once, §5), and diagnostics without a place come last.
+their place in the source as assembled: an included file's lines stand where it is included (where it is included
+twice, its first place counts), and diagnostics without a place come last. The exit code is 1 on any error, and then
+nothing is written.
 
 **In a macro expansion** a diagnostic is placed at the call line, in the source as written (the caret under the
 call), with one note per level: `in macro NAME` at the body line, then `called from macro OUTER` for each enclosing
-call. Notes it has anyway ("first defined here") are placed the same way. It sorts by the call line. The exit code is 1 on any error, and then nothing is written.
+call. Notes it has anyway ("first defined here") are placed the same way. It sorts by the call line.
 
 ## 9. Output files
 
@@ -284,7 +289,8 @@ bytes column (blank when it was not evaluated).
 where the expansion starts. `NAME = …` is a constant, never a call.
 
 - **Arguments** are the text after the name up to the comment, split at the commas that are not inside `( )`, a
-  string or a character literal, each trimmed. There must be one per parameter; an empty argument is an error.
+  string or a character literal, each trimmed. There must be one per parameter; an empty argument is an error. A macro without parameters is called with
+  nothing after its name (`F`); `F ,` and `F a,` are errors.
 - **Local names in an argument** are made full at the call: `.loop`, passed in the scope of `COPY`, arrives as
   `COPY.loop`.
 

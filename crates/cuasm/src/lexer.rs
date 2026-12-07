@@ -264,7 +264,11 @@ fn lex_number(line: &str, start: usize) -> Result<(i64, usize), LexError> {
         (lower.clone(), 10)
     };
     let clean: String = digits.chars().filter(|&c| c != '_').collect();
-    let valid = !clean.is_empty() && !digits.starts_with('_') && clean.chars().all(|c| c.is_digit(radix));
+    let valid = !clean.is_empty() && clean.chars().all(|c| c.is_digit(radix));
+    // `_` only between two digits (syntax §3).
+    if valid && (digits.starts_with('_') || digits.ends_with('_') || digits.contains("__")) {
+        return err(start, end, format!("`_` goes between two digits: `1_000` (not `{word}`)"));
+    }
     if !valid {
         if radix == 10
             && let Some(h) = lower.strip_suffix('h')
@@ -372,6 +376,11 @@ mod tests {
         assert_eq!(lex_err("$7C01"), "hex is written 0x7C01 here; `$` is the current address");
         assert_eq!(lex_err("12AB"), "invalid number `12AB`");
         assert_eq!(lex_err("0x"), "invalid number `0x`");
+        // `_` only between two digits.
+        assert_eq!(toks("0xFF_FF 0b1_0 1_0_0"), vec![Tok::Num(0xFFFF), Tok::Num(2), Tok::Num(100)]);
+        for bad in ["0x_FF", "1__0", "100_", "0b1_", "0xF__F"] {
+            assert_eq!(lex_err(bad), format!("`_` goes between two digits: `1_000` (not `{bad}`)"));
+        }
         assert_eq!(lex_err("99999999999999999999"), "number `99999999999999999999` is too large");
     }
 
