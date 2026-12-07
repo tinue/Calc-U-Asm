@@ -259,10 +259,13 @@ fn includes_nest_and_detect_cycles() {
 
 #[test]
 fn cpu_selection() {
-    assert_eq!(first_error(".cpu pdp11"), "unknown cpu `pdp11`; known: none, sc61860, lh5801, lh5803 (z80 follows)");
     assert_eq!(
-        first_error(".cpu z80"),
-        "cpu `z80` is not available yet (milestone M3); this build knows `none`, `sc61860`, `lh5801`, `lh5803`"
+        first_error(".cpu pdp11"),
+        "unknown cpu `pdp11`; known: none, sc61860, lh5801, lh5803, z80 (z80u follows)"
+    );
+    assert_eq!(
+        first_error(".cpu z80u"),
+        "cpu `z80u` is not available yet (milestone M3); this build knows `none`, `sc61860`, `lh5801`, `lh5803`, `z80`"
     );
     assert_eq!(first_error(".cpu none\n.cpu none"), "`.cpu` is given twice");
     assert_eq!(first_error(".db 1\n.cpu none"), "`.cpu` must come before the first byte");
@@ -839,6 +842,15 @@ fn fuzz_no_panic() {
         "~",
         "!",
         "af'",
+        "z80",
+        "ix",
+        "iy",
+        "(ix",
+        "bit",
+        "rst",
+        "im",
+        "djnz",
+        "ex",
         "sc61860",
         "jrz",
         "jrnzm",

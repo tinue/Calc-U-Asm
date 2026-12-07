@@ -1,0 +1,1342 @@
+# zasm's answer per oracle/m3_sweep.py case (source line, TAB, bytes in hex or `refused`).
+# Written by m3_sweep.py --zasm PATH --write-expected; frozen at the PC-1600's switch to cuasm (PLAN §8.1).
+nop	00
+ld de, 0x0000	110000
+ld hl, 0xFFFF	21FFFF
+ld sp, 0x10000	refused
+ld a, (de)	1A
+ld (0xFFFF), a	32FFFF
+ld b, 0xFF	06FF
+ld c, 0xFF	0EFF
+ld d, 0xFF	16FF
+ld e, 0xFF	1EFF
+ld h, 0xFF	26FF
+ld l, 0xFF	2EFF
+ld (hl), 0xFF	36FF
+ld a, 0xFF	3EFF
+rra	1F
+djnz $ + 129	107F
+jr $ + 130	refused
+jr nz, $ + 1	20FF
+jr z, $ - 126	2880
+jr nc, $ - 127	refused
+ld b, b	40
+ld c, b	48
+ld d, b	50
+ld e, b	58
+ld h, b	60
+ld l, b	68
+ld (hl), b	70
+ld a, b	78
+add a, b	80
+add a, 0x00	C600
+adc a, d	8A
+adc a, 0x100	refused
+sub h	94
+sub -128	D680
+sbc a, (hl)	9E
+and b	A0
+and 0x00	E600
+xor d	AA
+xor 0x100	refused
+or h	B4
+or -128	F680
+cp (hl)	BE
+ret nz	C0
+call nz, -1	C4FFFF
+call z, 0x10000	refused
+call nc, 0xFFFF	D4FFFF
+call c, 0x0000	DC0000
+jp po, -1	E2FFFF
+jp pe, 0x10000	refused
+jp p, 0xFFFF	F2FFFF
+jp m, 0x0000	FA0000
+pop bc	C1
+jp 0x0000	C30000
+call -1	CDFFFF
+rst 0x38	FF
+rst 7	FF
+ex (sp), hl	E3
+rlc d	CB02
+rrc d	CB0A
+rl d	CB12
+rr d	CB1A
+sla d	CB22
+sra d	CB2A
+srl d	CB3A
+bit 2, b	CB50
+bit 1, c	CB49
+bit 0, d	CB42
+bit 8, d	refused
+bit 7, e	CB7B
+bit 6, h	CB74
+bit 5, l	CB6D
+bit 4, (hl)	CB66
+bit 3, a	CB5F
+res 2, b	CB90
+res 1, c	CB89
+res 0, d	CB82
+res 8, d	refused
+res 7, e	CBBB
+res 6, h	CBB4
+res 5, l	CBAD
+res 4, (hl)	CBA6
+res 3, a	CB9F
+set 2, b	CBD0
+set 1, c	CBC9
+set 0, d	CBC2
+set 8, d	refused
+set 7, e	CBFB
+set 6, h	CBF4
+set 5, l	CBED
+set 4, (hl)	CBE6
+set 3, a	CBDF
+in c, (c)	ED48
+in l, (c)	ED68
+ld (0x10000), bc	refused
+ld (0x10000), de	refused
+ld (0x0000), sp	ED730000
+reti	ED4D
+ld a, r	ED5F
+cpd	EDA9
+cpdr	EDB9
+ld (0xFFFF), ix	DD22FFFF
+add ix, de	DD19
+inc (ix - 129)	refused
+ld (ix + 0), 0x5A	DD36005A
+ld (ix + 0x12), -1	DD3612FF
+ld b, (ix - 129)	refused
+ld c, (ix + 0)	DD4E00
+ld (ix + 128), c	refused
+ld d, (ix - 129)	refused
+ld e, (ix + 0)	DD5E00
+ld (ix + 128), e	refused
+ld h, (ix - 129)	refused
+ld l, (ix + 0)	DD6E00
+ld (ix + 128), l	refused
+ld a, (ix - 129)	refused
+add a, (ix + 0)	DD8600
+adc a, (ix + 128)	refused
+sub (ix - 129)	refused
+and (ix + 0)	DDA600
+xor (ix + 128)	refused
+or (ix - 129)	refused
+push ix	DDE5
+rlc (ix - 128)	DDCB8006
+rl (ix)	DDCB0016
+rr (ix + 127)	DDCB7F1E
+sla (ix - 128)	DDCB8026
+srl (ix)	DDCB003E
+bit 2, (ix + 0x12)	DDCB1256
+bit 5, (ix + 0)	DDCB006E
+res 3, (ix + 0x12)	DDCB129E
+res 5, (ix + 127)	DDCB7FAE
+set 4, (ix + 0x12)	DDCB12E6
+set 5, (ix + 128)	refused
+ld (0xFFFF), iy	FD22FFFF
+add iy, de	FD19
+inc (iy - 129)	refused
+ld (iy + 0), 0x5A	FD36005A
+ld (iy + 0x12), -1	FD3612FF
+ld b, (iy - 129)	refused
+ld c, (iy + 0)	FD4E00
+ld (iy + 128), c	refused
+ld d, (iy - 129)	refused
+ld e, (iy + 0)	FD5E00
+ld (iy + 128), e	refused
+ld h, (iy - 129)	refused
+ld l, (iy + 0)	FD6E00
+ld (iy + 128), l	refused
+ld a, (iy - 129)	refused
+add a, (iy + 0)	FD8600
+adc a, (iy + 128)	refused
+sub (iy - 129)	refused
+and (iy + 0)	FDA600
+xor (iy + 128)	refused
+or (iy - 129)	refused
+push iy	FDE5
+rlc (iy - 128)	FDCB8006
+rl (iy)	FDCB0016
+rr (iy + 127)	FDCB7F1E
+sla (iy - 128)	FDCB8026
+srl (iy)	FDCB003E
+bit 2, (iy + 0x12)	FDCB1256
+bit 5, (iy + 0)	FDCB006E
+res 3, (iy + 0x12)	FDCB129E
+res 5, (iy + 127)	FDCB7FAE
+set 4, (iy + 0x12)	FDCB12E6
+set 5, (iy + 128)	refused
+ex hl, de	EB
+.db 0x00, 0xFF	00FF
+ld bc, 0x0000	010000
+ld de, 0xFFFF	11FFFF
+ld hl, 0x10000	refused
+ld sp, -1	31FFFF
+ld (0x0000), hl	220000
+ld (0x10000), a	refused
+ld b, 0x100	refused
+ld c, 0x100	refused
+ld d, 0x100	refused
+ld e, 0x100	refused
+ld h, 0x100	refused
+ld l, 0x100	refused
+ld (hl), 0x100	refused
+ld a, 0x100	refused
+daa	27
+djnz $ + 130	refused
+jr $ + 1	18FF
+jr nz, $ - 126	2080
+jr z, $ - 127	refused
+jr c, $ + 2	3800
+ld b, c	41
+ld c, c	49
+ld d, c	51
+ld e, c	59
+ld h, c	61
+ld l, c	69
+ld (hl), c	71
+ld a, c	79
+add a, c	81
+add a, 0xFF	C6FF
+adc a, e	8B
+adc a, -1	CEFF
+sub l	95
+sub -129	D67F
+sbc a, a	9F
+and c	A1
+and 0xFF	E6FF
+xor e	AB
+xor -1	EEFF
+or l	B5
+or -129	F67F
+cp a	BF
+jp nz, 0x0000	C20000
+ret z	C8
+call z, -1	CCFFFF
+call nc, 0x10000	refused
+call c, 0xFFFF	DCFFFF
+call po, 0x0000	E40000
+jp pe, -1	EAFFFF
+jp p, 0x10000	refused
+jp m, 0xFFFF	FAFFFF
+push bc	C5
+jp 0xFFFF	C3FFFF
+rst 0x00	C7
+rst 0x40	refused
+out (0x00), a	D300
+jp (hl)	E9
+rlc e	CB03
+rrc e	CB0B
+rl e	CB13
+rr e	CB1B
+sla e	CB23
+sra e	CB2B
+srl e	CB3B
+bit 3, b	CB58
+bit 2, c	CB51
+bit 1, d	CB4A
+bit 0, e	CB43
+bit 8, e	refused
+bit 7, h	CB7C
+bit 6, l	CB75
+bit 5, (hl)	CB6E
+bit 4, a	CB67
+res 3, b	CB98
+res 2, c	CB91
+res 1, d	CB8A
+res 0, e	CB83
+res 8, e	refused
+res 7, h	CBBC
+res 6, l	CBB5
+res 5, (hl)	CBAE
+res 4, a	CBA7
+set 3, b	CBD8
+set 2, c	CBD1
+set 1, d	CBCA
+set 0, e	CBC3
+set 8, e	refused
+set 7, h	CBFC
+set 6, l	CBF5
+set 5, (hl)	CBEE
+set 4, a	CBE7
+out (c), c	ED49
+out (c), l	ED69
+ld bc, (0x0000)	ED4B0000
+ld de, (0x0000)	ED5B0000
+ld (0xFFFF), sp	ED73FFFF
+im 0	ED46
+rrd	ED67
+ind	EDAA
+indr	EDBA
+ld (0x10000), ix	refused
+add ix, ix	DD29
+dec (ix)	DD3500
+ld (ix + 127), 0x5A	DD367F5A
+ld (ix + 0x12), -128	DD361280
+ld (ix), b	DD7000
+ld c, (ix + 127)	DD4E7F
+ld (ix - 128), c	DD7180
+ld (ix), d	DD7200
+ld e, (ix + 127)	DD5E7F
+ld (ix - 128), e	DD7380
+ld (ix), h	DD7400
+ld l, (ix + 127)	DD6E7F
+ld (ix - 128), l	DD7580
+ld (ix), a	DD7700
+add a, (ix + 127)	DD867F
+adc a, (ix - 128)	DD8E80
+sbc a, (ix)	DD9E00
+and (ix + 127)	DDA67F
+xor (ix - 128)	DDAE80
+cp (ix)	DDBE00
+ex (sp), ix	DDE3
+rlc (ix - 129)	refused
+rl (ix + 0)	DDCB0016
+rr (ix + 128)	refused
+sla (ix - 129)	refused
+srl (ix + 0)	DDCB003E
+bit 3, (ix + 0x12)	DDCB125E
+bit 5, (ix + 127)	DDCB7F6E
+res 4, (ix + 0x12)	DDCB12A6
+res 5, (ix + 128)	refused
+set 5, (ix + 0x12)	DDCB12EE
+set 5, (ix - 128)	DDCB80EE
+ld (0x10000), iy	refused
+add iy, iy	FD29
+dec (iy)	FD3500
+ld (iy + 127), 0x5A	FD367F5A
+ld (iy + 0x12), -128	FD361280
+ld (iy), b	FD7000
+ld c, (iy + 127)	FD4E7F
+ld (iy - 128), c	FD7180
+ld (iy), d	FD7200
+ld e, (iy + 127)	FD5E7F
+ld (iy - 128), e	FD7380
+ld (iy), h	FD7400
+ld l, (iy + 127)	FD6E7F
+ld (iy - 128), l	FD7580
+ld (iy), a	FD7700
+add a, (iy + 127)	FD867F
+adc a, (iy - 128)	FD8E80
+sbc a, (iy)	FD9E00
+and (iy + 127)	FDA67F
+xor (iy - 128)	FDAE80
+cp (iy)	FDBE00
+ex (sp), iy	FDE3
+rlc (iy - 129)	refused
+rl (iy + 0)	FDCB0016
+rr (iy + 128)	refused
+sla (iy - 129)	refused
+srl (iy + 0)	FDCB003E
+bit 3, (iy + 0x12)	FDCB125E
+bit 5, (iy + 127)	FDCB7F6E
+res 4, (iy + 0x12)	FDCB12A6
+res 5, (iy + 128)	refused
+set 5, (iy + 0x12)	FDCB12EE
+set 5, (iy - 128)	FDCB80EE
+jp (ix + 0)	DDE9
+.db 256	refused
+ld bc, 0xFFFF	01FFFF
+ld de, 0x10000	refused
+ld hl, -1	21FFFF
+inc sp	33
+ld (0xFFFF), hl	22FFFF
+ld a, (0x0000)	3A0000
+ld b, -1	06FF
+ld c, -1	0EFF
+ld d, -1	16FF
+ld e, -1	1EFF
+ld h, -1	26FF
+ld l, -1	2EFF
+ld (hl), -1	36FF
+ld a, -1	3EFF
+cpl	2F
+djnz $ + 1	10FF
+jr $ - 126	1880
+jr nz, $ - 127	refused
+jr nc, $ + 2	3000
+jr c, $ + 3	3801
+ld b, d	42
+ld c, d	4A
+ld d, d	52
+ld e, d	5A
+ld h, d	62
+ld l, d	6A
+ld (hl), d	72
+ld a, d	7A
+add a, d	82
+add a, 0x100	refused
+adc a, h	8C
+adc a, -128	CE80
+sub (hl)	96
+sbc a, b	98
+sbc a, 0x00	DE00
+and d	A2
+and 0x100	refused
+xor h	AC
+xor -128	EE80
+or (hl)	B6
+cp b	B8
+cp 0x00	FE00
+jp nz, 0xFFFF	C2FFFF
+jp z, 0x0000	CA0000
+ret nc	D0
+call nc, -1	D4FFFF
+call c, 0x10000	refused
+call po, 0xFFFF	E4FFFF
+call pe, 0x0000	EC0000
+jp p, -1	F2FFFF
+jp m, 0x10000	refused
+pop de	D1
+jp 0x10000	refused
+rst 0x08	CF
+rst 1	CF
+out (0xFF), a	D3FF
+ex de, hl	EB
+rlc h	CB04
+rrc h	CB0C
+rl h	CB14
+rr h	CB1C
+sla h	CB24
+sra h	CB2C
+srl h	CB3C
+bit 4, b	CB60
+bit 3, c	CB59
+bit 2, d	CB52
+bit 1, e	CB4B
+bit 0, h	CB44
+bit 8, h	refused
+bit 7, l	CB7D
+bit 6, (hl)	CB76
+bit 5, a	CB6F
+res 4, b	CBA0
+res 3, c	CB99
+res 2, d	CB92
+res 1, e	CB8B
+res 0, h	CB84
+res 8, h	refused
+res 7, l	CBBD
+res 6, (hl)	CBB6
+res 5, a	CBAF
+set 4, b	CBE0
+set 3, c	CBD9
+set 2, d	CBD2
+set 1, e	CBCB
+set 0, h	CBC4
+set 8, h	refused
+set 7, l	CBFD
+set 6, (hl)	CBF6
+set 5, a	CBEF
+in d, (c)	ED50
+in a, (c)	ED78
+ld bc, (0xFFFF)	ED4BFFFF
+ld de, (0xFFFF)	ED5BFFFF
+ld (0x10000), sp	refused
+im 1	ED56
+rld	ED6F
+outd	EDAB
+otdr	EDBB
+ld ix, (0x0000)	DD2A0000
+add ix, sp	DD39
+dec (ix + 0)	DD3500
+ld (ix + 128), 0x5A	refused
+ld (ix + 0x12), -129	DD36127F
+ld (ix + 0), b	DD7000
+ld c, (ix + 128)	refused
+ld (ix - 129), c	refused
+ld (ix + 0), d	DD7200
+ld e, (ix + 128)	refused
+ld (ix - 129), e	refused
+ld (ix + 0), h	DD7400
+ld l, (ix + 128)	refused
+ld (ix - 129), l	refused
+ld (ix + 0), a	DD7700
+add a, (ix + 128)	refused
+adc a, (ix - 129)	refused
+sbc a, (ix + 0)	DD9E00
+and (ix + 128)	refused
+xor (ix - 129)	refused
+cp (ix + 0)	DDBE00
+jp (ix)	DDE9
+rrc (ix)	DDCB000E
+rl (ix + 127)	DDCB7F16
+rr (ix - 128)	DDCB801E
+sra (ix)	DDCB002E
+srl (ix + 127)	DDCB7F3E
+bit 4, (ix + 0x12)	DDCB1266
+bit 5, (ix + 128)	refused
+res 5, (ix + 0x12)	DDCB12AE
+res 5, (ix - 128)	DDCB80AE
+set 6, (ix + 0x12)	DDCB12F6
+set 5, (ix - 129)	refused
+ld iy, (0x0000)	FD2A0000
+add iy, sp	FD39
+dec (iy + 0)	FD3500
+ld (iy + 128), 0x5A	refused
+ld (iy + 0x12), -129	FD36127F
+ld (iy + 0), b	FD7000
+ld c, (iy + 128)	refused
+ld (iy - 129), c	refused
+ld (iy + 0), d	FD7200
+ld e, (iy + 128)	refused
+ld (iy - 129), e	refused
+ld (iy + 0), h	FD7400
+ld l, (iy + 128)	refused
+ld (iy - 129), l	refused
+ld (iy + 0), a	FD7700
+add a, (iy + 128)	refused
+adc a, (iy - 129)	refused
+sbc a, (iy + 0)	FD9E00
+and (iy + 128)	refused
+xor (iy - 129)	refused
+cp (iy + 0)	FDBE00
+jp (iy)	FDE9
+rrc (iy)	FDCB000E
+rl (iy + 127)	FDCB7F16
+rr (iy - 128)	FDCB801E
+sra (iy)	FDCB002E
+srl (iy + 127)	FDCB7F3E
+bit 4, (iy + 0x12)	FDCB1266
+bit 5, (iy + 128)	refused
+res 5, (iy + 0x12)	FDCB12AE
+res 5, (iy - 128)	FDCB80AE
+set 6, (iy + 0x12)	FDCB12F6
+set 5, (iy - 129)	refused
+ld ixh, 5	DD2605
+.dw 0x1234	3412
+ld bc, 0x10000	refused
+ld de, -1	11FFFF
+inc hl	23
+add hl, sp	39
+ld (0x10000), hl	refused
+ld a, (0xFFFF)	3AFFFF
+ld b, -128	0680
+ld c, -128	0E80
+ld d, -128	1680
+ld e, -128	1E80
+ld h, -128	2680
+ld l, -128	2E80
+ld (hl), -128	3680
+ld a, -128	3E80
+scf	37
+djnz $ - 126	1080
+jr $ - 127	refused
+jr z, $ + 2	2800
+jr nc, $ + 3	3001
+jr c, $ + 129	387F
+ld b, e	43
+ld c, e	4B
+ld d, e	53
+ld e, e	5B
+ld h, e	63
+ld l, e	6B
+ld (hl), e	73
+ld a, e	7B
+add a, e	83
+add a, -1	C6FF
+adc a, l	8D
+adc a, -129	CE7F
+sub a	97
+sbc a, c	99
+sbc a, 0xFF	DEFF
+and e	A3
+and -1	E6FF
+xor l	AD
+xor -129	EE7F
+or a	B7
+cp c	B9
+cp 0xFF	FEFF
+jp nz, 0x10000	refused
+jp z, 0xFFFF	CAFFFF
+jp nc, 0x0000	D20000
+ret c	D8
+call c, -1	DCFFFF
+call po, 0x10000	refused
+call pe, 0xFFFF	ECFFFF
+call p, 0x0000	F40000
+jp m, -1	FAFFFF
+push de	D5
+jp -1	C3FFFF
+rst 0x10	D7
+rst 2	D7
+out (0x100), a	refused
+di	F3
+rlc l	CB05
+rrc l	CB0D
+rl l	CB15
+rr l	CB1D
+sla l	CB25
+sra l	CB2D
+srl l	CB3D
+bit 5, b	CB68
+bit 4, c	CB61
+bit 3, d	CB5A
+bit 2, e	CB53
+bit 1, h	CB4C
+bit 0, l	CB45
+bit 8, l	refused
+bit 7, (hl)	CB7E
+bit 6, a	CB77
+res 5, b	CBA8
+res 4, c	CBA1
+res 3, d	CB9A
+res 2, e	CB93
+res 1, h	CB8C
+res 0, l	CB85
+res 8, l	refused
+res 7, (hl)	CBBE
+res 6, a	CBB7
+set 5, b	CBE8
+set 4, c	CBE1
+set 3, d	CBDA
+set 2, e	CBD3
+set 1, h	CBCC
+set 0, l	CBC5
+set 8, l	refused
+set 7, (hl)	CBFE
+set 6, a	CBF7
+out (c), d	ED51
+out (c), a	ED79
+ld bc, (0x10000)	refused
+ld de, (0x10000)	refused
+ld sp, (0x0000)	ED7B0000
+im 2	ED5E
+ldi	EDA0
+ldir	EDB0
+ld ix, 0x0000	DD210000
+ld ix, (0xFFFF)	DD2AFFFF
+inc (ix)	DD3400
+dec (ix + 127)	DD357F
+ld (ix - 128), 0x5A	DD36805A
+ld b, (ix)	DD4600
+ld (ix + 127), b	DD707F
+ld c, (ix - 128)	DD4E80
+ld d, (ix)	DD5600
+ld (ix + 127), d	DD727F
+ld e, (ix - 128)	DD5E80
+ld h, (ix)	DD6600
+ld (ix + 127), h	DD747F
+ld l, (ix - 128)	DD6E80
+ld a, (ix)	DD7E00
+ld (ix + 127), a	DD777F
+add a, (ix - 128)	DD8680
+sub (ix)	DD9600
+sbc a, (ix + 127)	DD9E7F
+and (ix - 128)	DDA680
+or (ix)	DDB600
+cp (ix + 127)	DDBE7F
+ld sp, ix	DDF9
+rrc (ix + 0)	DDCB000E
+rl (ix + 128)	refused
+rr (ix - 129)	refused
+sra (ix + 0)	DDCB002E
+srl (ix + 128)	refused
+bit 5, (ix + 0x12)	DDCB126E
+bit 5, (ix - 128)	DDCB806E
+res 6, (ix + 0x12)	DDCB12B6
+res 5, (ix - 129)	refused
+set 7, (ix + 0x12)	DDCB12FE
+ld iy, 0x0000	FD210000
+ld iy, (0xFFFF)	FD2AFFFF
+inc (iy)	FD3400
+dec (iy + 127)	FD357F
+ld (iy - 128), 0x5A	FD36805A
+ld b, (iy)	FD4600
+ld (iy + 127), b	FD707F
+ld c, (iy - 128)	FD4E80
+ld d, (iy)	FD5600
+ld (iy + 127), d	FD727F
+ld e, (iy - 128)	FD5E80
+ld h, (iy)	FD6600
+ld (iy + 127), h	FD747F
+ld l, (iy - 128)	FD6E80
+ld a, (iy)	FD7E00
+ld (iy + 127), a	FD777F
+add a, (iy - 128)	FD8680
+sub (iy)	FD9600
+sbc a, (iy + 127)	FD9E7F
+and (iy - 128)	FDA680
+or (iy)	FDB600
+cp (iy + 127)	FDBE7F
+ld sp, iy	FDF9
+rrc (iy + 0)	FDCB000E
+rl (iy + 128)	refused
+rr (iy - 129)	refused
+sra (iy + 0)	FDCB002E
+srl (iy + 128)	refused
+bit 5, (iy + 0x12)	FDCB126E
+bit 5, (iy - 128)	FDCB806E
+res 6, (iy + 0x12)	FDCB12B6
+res 5, (iy - 129)	refused
+set 7, (iy + 0x12)	FDCB12FE
+sub a, b	90
+ld a, iyl	FD7D
+.dw 0xFFFF	FFFF
+ld bc, -1	01FFFF
+inc de	13
+add hl, hl	29
+dec sp	3B
+ld hl, (0x0000)	2A0000
+ld a, (0x10000)	refused
+ld b, -129	067F
+ld c, -129	0E7F
+ld d, -129	167F
+ld e, -129	1E7F
+ld h, -129	267F
+ld l, -129	2E7F
+ld (hl), -129	367F
+ld a, -129	3E7F
+ccf	3F
+djnz $ - 127	refused
+jr nz, $ + 2	2000
+jr z, $ + 3	2801
+jr nc, $ + 129	307F
+jr c, $ + 130	refused
+ld b, h	44
+ld c, h	4C
+ld d, h	54
+ld e, h	5C
+ld h, h	64
+ld l, h	6C
+ld (hl), h	74
+ld a, h	7C
+add a, h	84
+add a, -128	C680
+adc a, (hl)	8E
+sub b	90
+sub 0x00	D600
+sbc a, d	9A
+sbc a, 0x100	refused
+and h	A4
+and -128	E680
+xor (hl)	AE
+or b	B0
+or 0x00	F600
+cp d	BA
+cp 0x100	refused
+jp nz, -1	C2FFFF
+jp z, 0x10000	refused
+jp nc, 0xFFFF	D2FFFF
+jp c, 0x0000	DA0000
+ret po	E0
+call po, -1	E4FFFF
+call pe, 0x10000	refused
+call p, 0xFFFF	F4FFFF
+call m, 0x0000	FC0000
+pop hl	E1
+ret	C9
+rst 0x18	DF
+rst 3	DF
+exx	D9
+ld sp, hl	F9
+rlc (hl)	CB06
+rrc (hl)	CB0E
+rl (hl)	CB16
+rr (hl)	CB1E
+sla (hl)	CB26
+sra (hl)	CB2E
+srl (hl)	CB3E
+bit 6, b	CB70
+bit 5, c	CB69
+bit 4, d	CB62
+bit 3, e	CB5B
+bit 2, h	CB54
+bit 1, l	CB4D
+bit 0, (hl)	CB46
+bit 8, (hl)	refused
+bit 7, a	CB7F
+res 6, b	CBB0
+res 5, c	CBA9
+res 4, d	CBA2
+res 3, e	CB9B
+res 2, h	CB94
+res 1, l	CB8D
+res 0, (hl)	CB86
+res 8, (hl)	refused
+res 7, a	CBBF
+set 6, b	CBF0
+set 5, c	CBE9
+set 4, d	CBE2
+set 3, e	CBDB
+set 2, h	CBD4
+set 1, l	CBCD
+set 0, (hl)	CBC6
+set 8, (hl)	refused
+set 7, a	CBFF
+in e, (c)	ED58
+sbc hl, bc	ED42
+sbc hl, de	ED52
+sbc hl, hl	ED62
+ld sp, (0xFFFF)	ED7BFFFF
+im 3	refused
+cpi	EDA1
+cpir	EDB1
+ld ix, 0xFFFF	DD21FFFF
+ld ix, (0x10000)	refused
+inc (ix + 0)	DD3400
+dec (ix + 128)	refused
+ld (ix - 129), 0x5A	refused
+ld b, (ix + 0)	DD4600
+ld (ix + 128), b	refused
+ld c, (ix - 129)	refused
+ld d, (ix + 0)	DD5600
+ld (ix + 128), d	refused
+ld e, (ix - 129)	refused
+ld h, (ix + 0)	DD6600
+ld (ix + 128), h	refused
+ld l, (ix - 129)	refused
+ld a, (ix + 0)	DD7E00
+ld (ix + 128), a	refused
+add a, (ix - 129)	refused
+sub (ix + 0)	DD9600
+sbc a, (ix + 128)	refused
+and (ix - 129)	refused
+or (ix + 0)	DDB600
+cp (ix + 128)	refused
+rlc (ix)	DDCB0006
+rrc (ix + 127)	DDCB7F0E
+rl (ix - 128)	DDCB8016
+sla (ix)	DDCB0026
+sra (ix + 127)	DDCB7F2E
+srl (ix - 128)	DDCB803E
+bit 6, (ix + 0x12)	DDCB1276
+bit 5, (ix - 129)	refused
+res 7, (ix + 0x12)	DDCB12BE
+set 0, (ix + 0x12)	DDCB12C6
+set 8, (ix + 0x12)	refused
+ld iy, 0xFFFF	FD21FFFF
+ld iy, (0x10000)	refused
+inc (iy + 0)	FD3400
+dec (iy + 128)	refused
+ld (iy - 129), 0x5A	refused
+ld b, (iy + 0)	FD4600
+ld (iy + 128), b	refused
+ld c, (iy - 129)	refused
+ld d, (iy + 0)	FD5600
+ld (iy + 128), d	refused
+ld e, (iy - 129)	refused
+ld h, (iy + 0)	FD6600
+ld (iy + 128), h	refused
+ld l, (iy - 129)	refused
+ld a, (iy + 0)	FD7E00
+ld (iy + 128), a	refused
+add a, (iy - 129)	refused
+sub (iy + 0)	FD9600
+sbc a, (iy + 128)	refused
+and (iy - 129)	refused
+or (iy + 0)	FDB600
+cp (iy + 128)	refused
+rlc (iy)	FDCB0006
+rrc (iy + 127)	FDCB7F0E
+rl (iy - 128)	FDCB8016
+sla (iy)	FDCB0026
+sra (iy + 127)	FDCB7F2E
+srl (iy - 128)	FDCB803E
+bit 6, (iy + 0x12)	FDCB1276
+bit 5, (iy - 129)	refused
+res 7, (iy + 0x12)	FDCB12BE
+set 0, (iy + 0x12)	FDCB12C6
+set 8, (iy + 0x12)	refused
+and a, b	A0
+sll b	CB30
+inc bc	03
+add hl, de	19
+dec hl	2B
+ld (bc), a	02
+ld hl, (0xFFFF)	2AFFFF
+inc b	04
+inc c	0C
+inc d	14
+inc e	1C
+inc h	24
+inc l	2C
+inc (hl)	34
+inc a	3C
+rlca	07
+ex af, af'	08
+jr $ + 2	1800
+jr nz, $ + 3	2001
+jr z, $ + 129	287F
+jr nc, $ + 130	refused
+jr c, $ + 1	38FF
+ld b, l	45
+ld c, l	4D
+ld d, l	55
+ld e, l	5D
+ld h, l	65
+ld l, l	6D
+ld (hl), l	75
+ld a, l	7D
+add a, l	85
+add a, -129	C67F
+adc a, a	8F
+sub c	91
+sub 0xFF	D6FF
+sbc a, e	9B
+sbc a, -1	DEFF
+and l	A5
+and -129	E67F
+xor a	AF
+or c	B1
+or 0xFF	F6FF
+cp e	BB
+cp -1	FEFF
+call nz, 0x0000	C40000
+jp z, -1	CAFFFF
+jp nc, 0x10000	refused
+jp c, 0xFFFF	DAFFFF
+jp po, 0x0000	E20000
+ret pe	E8
+call pe, -1	ECFFFF
+call p, 0x10000	refused
+call m, 0xFFFF	FCFFFF
+push hl	E5
+call 0x0000	CD0000
+rst 0x20	E7
+rst 4	E7
+in a, (0x00)	DB00
+ei	FB
+rlc a	CB07
+rrc a	CB0F
+rl a	CB17
+rr a	CB1F
+sla a	CB27
+sra a	CB2F
+srl a	CB3F
+bit 7, b	CB78
+bit 6, c	CB71
+bit 5, d	CB6A
+bit 4, e	CB63
+bit 3, h	CB5C
+bit 2, l	CB55
+bit 1, (hl)	CB4E
+bit 0, a	CB47
+bit 8, a	refused
+res 7, b	CBB8
+res 6, c	CBB1
+res 5, d	CBAA
+res 4, e	CBA3
+res 3, h	CB9C
+res 2, l	CB95
+res 1, (hl)	CB8E
+res 0, a	CB87
+res 8, a	refused
+set 7, b	CBF8
+set 6, c	CBF1
+set 5, d	CBEA
+set 4, e	CBE3
+set 3, h	CBDC
+set 2, l	CBD5
+set 1, (hl)	CBCE
+set 0, a	CBC7
+set 8, a	refused
+out (c), e	ED59
+adc hl, bc	ED4A
+adc hl, de	ED5A
+adc hl, hl	ED6A
+ld sp, (0x10000)	refused
+ld i, a	ED47
+ini	EDA2
+inir	EDB2
+ld ix, 0x10000	refused
+inc ix	DD23
+inc (ix + 127)	DD347F
+dec (ix - 128)	DD3580
+ld (ix + 0x12), 0x00	DD361200
+ld b, (ix + 127)	DD467F
+ld (ix - 128), b	DD7080
+ld (ix), c	DD7100
+ld d, (ix + 127)	DD567F
+ld (ix - 128), d	DD7280
+ld (ix), e	DD7300
+ld h, (ix + 127)	DD667F
+ld (ix - 128), h	DD7480
+ld (ix), l	DD7500
+ld a, (ix + 127)	DD7E7F
+ld (ix - 128), a	DD7780
+adc a, (ix)	DD8E00
+sub (ix + 127)	DD967F
+sbc a, (ix - 128)	DD9E80
+xor (ix)	DDAE00
+or (ix + 127)	DDB67F
+cp (ix - 128)	DDBE80
+rlc (ix + 0)	DDCB0006
+rrc (ix + 128)	refused
+rl (ix - 129)	refused
+sla (ix + 0)	DDCB0026
+sra (ix + 128)	refused
+srl (ix - 129)	refused
+bit 7, (ix + 0x12)	DDCB127E
+res 0, (ix + 0x12)	DDCB1286
+res 8, (ix + 0x12)	refused
+set 1, (ix + 0x12)	DDCB12CE
+set 5, (ix)	DDCB00EE
+ld iy, 0x10000	refused
+inc iy	FD23
+inc (iy + 127)	FD347F
+dec (iy - 128)	FD3580
+ld (iy + 0x12), 0x00	FD361200
+ld b, (iy + 127)	FD467F
+ld (iy - 128), b	FD7080
+ld (iy), c	FD7100
+ld d, (iy + 127)	FD567F
+ld (iy - 128), d	FD7280
+ld (iy), e	FD7300
+ld h, (iy + 127)	FD667F
+ld (iy - 128), h	FD7480
+ld (iy), l	FD7500
+ld a, (iy + 127)	FD7E7F
+ld (iy - 128), a	FD7780
+adc a, (iy)	FD8E00
+sub (iy + 127)	FD967F
+sbc a, (iy - 128)	FD9E80
+xor (iy)	FDAE00
+or (iy + 127)	FDB67F
+cp (iy - 128)	FDBE80
+rlc (iy + 0)	FDCB0006
+rrc (iy + 128)	refused
+rl (iy - 129)	refused
+sla (iy + 0)	FDCB0026
+sra (iy + 128)	refused
+srl (iy - 129)	refused
+bit 7, (iy + 0x12)	FDCB127E
+res 0, (iy + 0x12)	FDCB1286
+res 8, (iy + 0x12)	refused
+set 1, (iy + 0x12)	FDCB12CE
+set 5, (iy)	FDCB00EE
+xor a, (hl)	AE
+in (c)	ED70
+add hl, bc	09
+dec de	1B
+ld sp, 0x0000	310000
+ld (de), a	12
+ld hl, (0x10000)	refused
+dec b	05
+dec c	0D
+dec d	15
+dec e	1D
+dec h	25
+dec l	2D
+dec (hl)	35
+dec a	3D
+rrca	0F
+djnz $ + 2	1000
+jr $ + 3	1801
+jr nz, $ + 129	207F
+jr z, $ + 130	refused
+jr nc, $ + 1	30FF
+jr c, $ - 126	3880
+ld b, (hl)	46
+ld c, (hl)	4E
+ld d, (hl)	56
+ld e, (hl)	5E
+ld h, (hl)	66
+ld l, (hl)	6E
+halt	76
+ld a, (hl)	7E
+add a, (hl)	86
+adc a, b	88
+adc a, 0x00	CE00
+sub d	92
+sub 0x100	refused
+sbc a, h	9C
+sbc a, -128	DE80
+and (hl)	A6
+xor b	A8
+xor 0x00	EE00
+or d	B2
+or 0x100	refused
+cp h	BC
+cp -128	FE80
+call nz, 0xFFFF	C4FFFF
+call z, 0x0000	CC0000
+jp nc, -1	D2FFFF
+jp c, 0x10000	refused
+jp po, 0xFFFF	E2FFFF
+jp pe, 0x0000	EA0000
+ret p	F0
+call p, -1	F4FFFF
+call m, 0x10000	refused
+pop af	F1
+call 0xFFFF	CDFFFF
+rst 0x28	EF
+rst 5	EF
+in a, (0xFF)	DBFF
+rlc b	CB00
+rrc b	CB08
+rl b	CB10
+rr b	CB18
+sla b	CB20
+sra b	CB28
+srl b	CB38
+bit 0, b	CB40
+bit 8, b	refused
+bit 7, c	CB79
+bit 6, d	CB72
+bit 5, e	CB6B
+bit 4, h	CB64
+bit 3, l	CB5D
+bit 2, (hl)	CB56
+bit 1, a	CB4F
+res 0, b	CB80
+res 8, b	refused
+res 7, c	CBB9
+res 6, d	CBB2
+res 5, e	CBAB
+res 4, h	CBA4
+res 3, l	CB9D
+res 2, (hl)	CB96
+res 1, a	CB8F
+set 0, b	CBC0
+set 8, b	refused
+set 7, c	CBF9
+set 6, d	CBF2
+set 5, e	CBEB
+set 4, h	CBE4
+set 3, l	CBDD
+set 2, (hl)	CBD6
+set 1, a	CBCF
+in b, (c)	ED40
+in h, (c)	ED60
+ld (0x0000), bc	ED430000
+ld (0x0000), de	ED530000
+sbc hl, sp	ED72
+neg	ED44
+ld r, a	ED4F
+outi	EDA3
+otir	EDB3
+ld ix, -1	DD21FFFF
+dec ix	DD2B
+inc (ix + 128)	refused
+dec (ix - 129)	refused
+ld (ix + 0x12), 0xFF	DD3612FF
+ld b, (ix + 128)	refused
+ld (ix - 129), b	refused
+ld (ix + 0), c	DD7100
+ld d, (ix + 128)	refused
+ld (ix - 129), d	refused
+ld (ix + 0), e	DD7300
+ld h, (ix + 128)	refused
+ld (ix - 129), h	refused
+ld (ix + 0), l	DD7500
+ld a, (ix + 128)	refused
+ld (ix - 129), a	refused
+adc a, (ix + 0)	DD8E00
+sub (ix + 128)	refused
+sbc a, (ix - 129)	refused
+xor (ix + 0)	DDAE00
+or (ix + 128)	refused
+cp (ix - 129)	refused
+rlc (ix + 127)	DDCB7F06
+rrc (ix - 128)	DDCB800E
+rr (ix)	DDCB001E
+sla (ix + 127)	DDCB7F26
+sra (ix - 128)	DDCB802E
+bit 0, (ix + 0x12)	DDCB1246
+bit 8, (ix + 0x12)	refused
+res 1, (ix + 0x12)	DDCB128E
+res 5, (ix)	DDCB00AE
+set 2, (ix + 0x12)	DDCB12D6
+set 5, (ix + 0)	DDCB00EE
+ld iy, -1	FD21FFFF
+dec iy	FD2B
+inc (iy + 128)	refused
+dec (iy - 129)	refused
+ld (iy + 0x12), 0xFF	FD3612FF
+ld b, (iy + 128)	refused
+ld (iy - 129), b	refused
+ld (iy + 0), c	FD7100
+ld d, (iy + 128)	refused
+ld (iy - 129), d	refused
+ld (iy + 0), e	FD7300
+ld h, (iy + 128)	refused
+ld (iy - 129), h	refused
+ld (iy + 0), l	FD7500
+ld a, (iy + 128)	refused
+ld (iy - 129), a	refused
+adc a, (iy + 0)	FD8E00
+sub (iy + 128)	refused
+sbc a, (iy - 129)	refused
+xor (iy + 0)	FDAE00
+or (iy + 128)	refused
+cp (iy - 129)	refused
+rlc (iy + 127)	FDCB7F06
+rrc (iy - 128)	FDCB800E
+rr (iy)	FDCB001E
+sla (iy + 127)	FDCB7F26
+sra (iy - 128)	FDCB802E
+bit 0, (iy + 0x12)	FDCB1246
+bit 8, (iy + 0x12)	refused
+res 1, (iy + 0x12)	FDCB128E
+res 5, (iy)	FDCB00AE
+set 2, (iy + 0x12)	FDCB12D6
+set 5, (iy + 0)	FDCB00EE
+or a, 5	F605
+in f, (c)	ED70
+dec bc	0B
+ld hl, 0x0000	210000
+ld sp, 0xFFFF	31FFFF
+ld a, (bc)	0A
+ld (0x0000), a	320000
+ld b, 0x00	0600
+ld c, 0x00	0E00
+ld d, 0x00	1600
+ld e, 0x00	1E00
+ld h, 0x00	2600
+ld l, 0x00	2E00
+ld (hl), 0x00	3600
+ld a, 0x00	3E00
+rla	17
+djnz $ + 3	1001
+jr $ + 129	187F
+jr nz, $ + 130	refused
+jr z, $ + 1	28FF
+jr nc, $ - 126	3080
+jr c, $ - 127	refused
+ld b, a	47
+ld c, a	4F
+ld d, a	57
+ld e, a	5F
+ld h, a	67
+ld l, a	6F
+ld (hl), a	77
+ld a, a	7F
+add a, a	87
+adc a, c	89
+adc a, 0xFF	CEFF
+sub e	93
+sub -1	D6FF
+sbc a, l	9D
+sbc a, -129	DE7F
+and a	A7
+xor c	A9
+xor 0xFF	EEFF
+or e	B3
+or -1	F6FF
+cp l	BD
+cp -129	FE7F
+call nz, 0x10000	refused
+call z, 0xFFFF	CCFFFF
+call nc, 0x0000	D40000
+jp c, -1	DAFFFF
+jp po, 0x10000	refused
+jp pe, 0xFFFF	EAFFFF
+jp p, 0x0000	F20000
+ret m	F8
+call m, -1	FCFFFF
+push af	F5
+call 0x10000	refused
+rst 0x30	F7
+rst 6	F7
+in a, (0x100)	refused
+rlc c	CB01
+rrc c	CB09
+rl c	CB11
+rr c	CB19
+sla c	CB21
+sra c	CB29
+srl c	CB39
+bit 1, b	CB48
+bit 0, c	CB41
+bit 8, c	refused
+bit 7, d	CB7A
+bit 6, e	CB73
+bit 5, h	CB6C
+bit 4, l	CB65
+bit 3, (hl)	CB5E
+bit 2, a	CB57
+res 1, b	CB88
+res 0, c	CB81
+res 8, c	refused
+res 7, d	CBBA
+res 6, e	CBB3
+res 5, h	CBAC
+res 4, l	CBA5
+res 3, (hl)	CB9E
+res 2, a	CB97
+set 1, b	CBC8
+set 0, c	CBC1
+set 8, c	refused
+set 7, d	CBFA
+set 6, e	CBF3
+set 5, h	CBEC
+set 4, l	CBE5
+set 3, (hl)	CBDE
+set 2, a	CBD7
+out (c), b	ED41
+out (c), h	ED61
+ld (0xFFFF), bc	ED43FFFF
+ld (0xFFFF), de	ED53FFFF
+adc hl, sp	ED7A
+retn	ED45
+ld a, i	ED57
+ldd	EDA8
+lddr	EDB8
+ld (0x0000), ix	DD220000
+add ix, bc	DD09
+inc (ix - 128)	DD3480
+ld (ix), 0x5A	DD36005A
+ld (ix + 0x12), 0x100	refused
+ld b, (ix - 128)	DD4680
+ld c, (ix)	DD4E00
+ld (ix + 127), c	DD717F
+ld d, (ix - 128)	DD5680
+ld e, (ix)	DD5E00
+ld (ix + 127), e	DD737F
+ld h, (ix - 128)	DD6680
+ld l, (ix)	DD6E00
+ld (ix + 127), l	DD757F
+ld a, (ix - 128)	DD7E80
+add a, (ix)	DD8600
+adc a, (ix + 127)	DD8E7F
+sub (ix - 128)	DD9680
+and (ix)	DDA600
+xor (ix + 127)	DDAE7F
+or (ix - 128)	DDB680
+pop ix	DDE1
+rlc (ix + 128)	refused
+rrc (ix - 129)	refused
+rr (ix + 0)	DDCB001E
+sla (ix + 128)	refused
+sra (ix - 129)	refused
+bit 1, (ix + 0x12)	DDCB124E
+bit 5, (ix)	DDCB006E
+res 2, (ix + 0x12)	DDCB1296
+res 5, (ix + 0)	DDCB00AE
+set 3, (ix + 0x12)	DDCB12DE
+set 5, (ix + 127)	DDCB7FEE
+ld (0x0000), iy	FD220000
+add iy, bc	FD09
+inc (iy - 128)	FD3480
+ld (iy), 0x5A	FD36005A
+ld (iy + 0x12), 0x100	refused
+ld b, (iy - 128)	FD4680
+ld c, (iy)	FD4E00
+ld (iy + 127), c	FD717F
+ld d, (iy - 128)	FD5680
+ld e, (iy)	FD5E00
+ld (iy + 127), e	FD737F
+ld h, (iy - 128)	FD6680
+ld l, (iy)	FD6E00
+ld (iy + 127), l	FD757F
+ld a, (iy - 128)	FD7E80
+add a, (iy)	FD8600
+adc a, (iy + 127)	FD8E7F
+sub (iy - 128)	FD9680
+and (iy)	FDA600
+xor (iy + 127)	FDAE7F
+or (iy - 128)	FDB680
+pop iy	FDE1
+rlc (iy + 128)	refused
+rrc (iy - 129)	refused
+rr (iy + 0)	FDCB001E
+sla (iy + 128)	refused
+sra (iy - 129)	refused
+bit 1, (iy + 0x12)	FDCB124E
+bit 5, (iy)	FDCB006E
+res 2, (iy + 0x12)	FDCB1296
+res 5, (iy + 0)	FDCB00AE
+set 3, (iy + 0x12)	FDCB12DE
+set 5, (iy + 127)	FDCB7FEE
+cp a, c	B9
+out (c), 0	ED71

@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.4.0] - work in progress
+- **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,
+  `ex af, af'`, `bit 7, (iy + 5)`, `jr nz, .loop`, `rst 0x20`); words are little-endian.
 
 ## [0.3.0] - 2026-12-07
 - **LH5801 and LH5803** (PC-1500, the PC-1600's second CPU): `.cpu lh5801` (or `lh5803`, the same instructions)

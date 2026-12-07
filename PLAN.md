@@ -793,7 +793,13 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
 
 - The Z80 table written new, the prefix and displacement hook, the zasm converter, banked constants and the generic `farcall` macro in the include (§3.3), with `export-inc-pc1600.py` writing the includes that way.
 - `X.pc1600.bin` output with 24-bit (bank) addresses (§6.1).
-- **Proof:** gate 1, an **exhaustive** sweep against zasm for every documented form; gate 2 with z80dasm; **gate 3, 14/14 IDENTICAL**; gate 4, the 2 templates, hostdrive.asm and the zasm fixtures.
+- **Proof:** gate 1, an **exhaustive** sweep against zasm for every documented form; gate 2 with z80dasm; **gate 3, 14/14 IDENTICAL**; gate 4, the 2 templates, hostdrive.asm and the zasm fixtures. **Table, encoder, gates 1 and 2 done 2026-12-07:** `tables/z80.toml`
+  (477 rows, Zilog's documented set; a test checks every unprefixed and CB opcode but the prefixes and `sll`, and
+  the ED/DD/FD/DD CB counts), Zilog's spelling only (zasm's `sub a, b`, `ex hl, de`, `rst 1` are refused), `(ix)`
+  = `(ix + 0)`; reserved: the registers, `af'` and the conditions (`c` both). Gate 1 `oracle/m3_sweep.py`: 1,340
+  cases, 0 disagreements, 20 allowed (zasm's silent truncation of −129, `rst 1..7`, other spellings, undocumented
+  forms); gate 2 `oracle/m3_roundtrip.py`: 696/696 through z80dasm. Both answers recorded in `oracle/expected/`
+  from the start, so the gates need neither tool.
 - **Then:** the `build.py` emitter, `export-asm-pc1600.py` and `export-inc-pc1600.py` (with `check-inc-z80.py` adapted), the SDK's pc1600 parts.
 - **Freeze** (§8.1): gate 1's zasm answers, gate 2's z80dasm forms and gate 4's zasm outputs become expected files.
 
