@@ -86,14 +86,10 @@ pub trait Cpu: Sync {
     fn has_case_tables(&self) -> bool {
         false
     }
-    /// Every mnemonic (lower case, sorted), for an editor's highlighting.
-    fn mnemonics(&self) -> Vec<&'static str> {
-        Vec::new()
-    }
-    /// Every register and condition name (lower case), for an editor's highlighting.
-    fn registers(&self) -> Vec<&'static str> {
-        Vec::new()
-    }
+    /// Every mnemonic (lower case, sorted), for an editor's highlighting. No default, so that no CPU goes without.
+    fn mnemonics(&self) -> Vec<&'static str>;
+    /// Every register and condition name (lower case), for an editor's highlighting. No default, as above.
+    fn registers(&self) -> Vec<&'static str>;
 }
 
 /// `none`: data directives only. Words are little-endian.
@@ -117,6 +113,12 @@ impl Cpu for NoCpu {
     }
     fn is_mnemonic(&self, _: &str) -> bool {
         false
+    }
+    fn mnemonics(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+    fn registers(&self) -> Vec<&'static str> {
+        Vec::new()
     }
 }
 

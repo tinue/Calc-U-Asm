@@ -134,6 +134,9 @@ impl Cpu for Sc61860 {
     fn is_register(&self, _: &str) -> bool {
         false
     }
+    fn registers(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
     fn has_case_tables(&self) -> bool {
         true
     }
