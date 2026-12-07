@@ -89,13 +89,14 @@ impl Line<'_> {
     }
 }
 
-/// The byte offset of the comment's `;`, outside character literals.
+/// The byte offset of the comment's `;`, outside character literals and strings.
 fn comment_start(s: &str) -> Option<usize> {
-    let mut quote = false;
+    let mut quote: Option<char> = None;
     for (i, c) in s.char_indices() {
-        match c {
-            '\'' => quote = !quote,
-            ';' if !quote => return Some(i),
+        match (c, quote) {
+            ('\'' | '"', None) => quote = Some(c),
+            (_, Some(q)) if c == q => quote = None,
+            (';', None) => return Some(i),
             _ => {}
         }
     }
@@ -114,7 +115,10 @@ fn is_ident(c: char) -> bool {
 /// name, a number (`$hex`, `&hex`, `&Bbin`, decimal) or a character `'c'`, optionally with sc61's `.H` / `.L`
 /// (high / low byte). Everything else is refused: sc61 computes in 16 bits with its own precedence, so anything
 /// richer is not converted by guess.
-fn sc61_operands(s: &str, at: usize, ln: &mut Line) -> Option<String> {
+///
+/// In `DB` (`db`), an item that is a whole string, `"…"` or `'…'` of one character or more, is its bytes as written
+/// (sc61 has no escapes); it becomes a cuasm string.
+fn sc61_operands(s: &str, at: usize, db: bool, ln: &mut Line) -> Option<String> {
     let b: Vec<char> = s.chars().collect();
     let mut out = String::new();
     let mut i = 0;
@@ -148,6 +152,40 @@ fn sc61_operands(s: &str, at: usize, ln: &mut Line) -> Option<String> {
             continue;
         }
         let start = i;
+        let item_start = out.trim_end().is_empty() || out.trim_end().ends_with(',');
+        if db && item_start && (c == '"' || c == '\'') {
+            if let Some(len) = b[i + 1..].iter().position(|&q| q == c) {
+                let end = i + 1 + len; // the closing quote
+                let mut next = end + 1;
+                while next < b.len() && (b[next] == ' ' || b[next] == '\t') {
+                    next += 1;
+                }
+                let whole_item = next == b.len() || b[next] == ',';
+                if whole_item && len >= 1 && !(c == '\'' && len == 1) {
+                    out.push('"');
+                    for (k, &ch) in b[i + 1..end].iter().enumerate() {
+                        match ch {
+                            '\\' => out.push_str("\\\\"),
+                            '"' => out.push_str("\\\""),
+                            ' '..='~' => out.push(ch),
+                            '\t' => out.push_str("\\t"),
+                            _ if ch.is_ascii() => out.push_str(&format!("\\x{:02X}", ch as u32)),
+                            _ => {
+                                ln.refuse(
+                                    at + i + 1 + k,
+                                    format!("`{ch}` is not ASCII: sc61's bytes for it are not known"),
+                                );
+                                return None;
+                            }
+                        }
+                    }
+                    out.push('"');
+                    i = end + 1;
+                    expect_term = false;
+                    continue;
+                }
+            }
+        }
         let term = if is_ident_start(c) {
             while i < b.len() && is_ident(b[i]) {
                 i += 1;
@@ -276,7 +314,7 @@ fn sc61(text: &str) -> Result<Conversion, Vec<ConvertMessage>> {
         let upper = op.to_ascii_uppercase();
         let lower = op.to_ascii_lowercase();
 
-        let conv = |ln: &mut Line| sc61_operands(operands, ops_col, ln);
+        let conv = |ln: &mut Line| sc61_operands(operands, ops_col, false, ln);
         // (head, mnemonic or directive, operands); the head is the label, or the name of an `EQU`.
         let parts: Option<(String, &str, String)> = if op.is_empty() {
             Some((label.clone(), "", String::new()))
@@ -292,7 +330,7 @@ fn sc61(text: &str) -> Result<Conversion, Vec<ConvertMessage>> {
                     }
                 }
                 "ORG" => conv(&mut ln).map(|o| (label.clone(), ".org", o)),
-                "DB" => conv(&mut ln).map(|o| (label.clone(), ".db", o)),
+                "DB" => sc61_operands(operands, ops_col, true, &mut ln).map(|o| (label.clone(), ".db", o)),
                 "DW" => conv(&mut ln).map(|o| (label.clone(), ".dw", o)),
                 "DL" => conv(&mut ln).map(|o| (label.clone(), ".case", o)),
                 "INCLUDE" => {
@@ -432,9 +470,27 @@ mod tests {
         assert_eq!(refused("\tIF X"), "1:2: sc61 `IF` is not converted");
         assert_eq!(refused("\tFOO 1"), "1:2: `FOO` is not an sc61 instruction or directive");
         assert_eq!(refused("\tLIA $G1"), "1:6: `$G1` is not an sc61 number");
-        assert_eq!(refused("\tDB \"AB\""), "1:5: `\"` is not converted from sc61");
+        assert_eq!(refused("\tLIA \"A\""), "1:6: `\"` is not converted from sc61");
+        assert_eq!(refused("\tDB \"A\"+1"), "1:5: `\"` is not converted from sc61");
+        assert_eq!(refused("\tDB 'it''s'"), "1:5: only a one-character literal `'c'` is converted from sc61");
+        assert_eq!(refused("\tDB \"\""), "1:5: `\"` is not converted from sc61");
+        assert_eq!(refused("\tDB \"Ä\""), "1:6: `Ä` is not ASCII: sc61's bytes for it are not known");
         assert_eq!(refused("\tLIA 1+"), "1:8: an operand is missing");
         assert_eq!(refused("1X: RTN"), "1:1: `1X:` is not an sc61 label");
+    }
+
+    #[test]
+    fn db_strings_are_their_bytes() {
+        assert_eq!(
+            conv("TXT:\tDB \"HELLO; WORLD\",0 ; c\n\tDB 'say \"hi\"','A', \"a\\\\b\""),
+            [
+                "        .cpu     sc61860",
+                "TXT:\t.db \"HELLO; WORLD\",0 ; c",
+                "\t.db \"say \\\"hi\\\"\",'A', \"a\\\\\\\\b\"",
+            ]
+            .join("\n")
+                + "\n"
+        );
     }
 
     #[test]
