@@ -10,7 +10,7 @@
 //! The CPU has no register operands, so no name is reserved. A whole operand in parentheses is a value:
 //! there is no memory operand to tell it from.
 
-use super::{Cpu, Endian, Env, InsnError, byte, fmt_hex, word};
+use super::{Cpu, Endian, Env, InsnError, byte, fmt_hex, sorted, word};
 use crate::expr::{Expr, Operand};
 
 /// How the bytes after the opcode are made (see the header of `tables/sc61860.toml`).
@@ -133,10 +133,7 @@ impl Cpu for Sc61860 {
         true
     }
     fn mnemonics(&self) -> Vec<&'static str> {
-        let mut m: Vec<&'static str> = OPS.iter().map(|o| o.mnem).chain(DIRECTION_FREE).collect();
-        m.sort_unstable();
-        m.dedup();
-        m
+        sorted(OPS.iter().map(|o| o.mnem).chain(DIRECTION_FREE))
     }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         row(mnem, ops).map(|o| o.operand.size())
@@ -155,7 +152,7 @@ impl Cpu for Sc61860 {
                 let e = value(&ops[0])?;
                 let v = env.eval(e)?;
                 out.push(op.code);
-                out.extend(word(v, e, "a word operand")?);
+                out.extend(word(v, e, "a word operand", Endian::Big)?);
             }
             Kind::RelFwd | Kind::RelBack => {
                 let e = value(&ops[0])?;
@@ -228,7 +225,7 @@ impl Cpu for Sc61860 {
                 let av = env.eval(a);
                 let (kv, av) = (kv?, av?);
                 out.extend([op.code, byte(kv, k, "the key byte")?]);
-                out.extend(word(av, a, "the address word")?);
+                out.extend(word(av, a, "the address word", Endian::Big)?);
             }
         }
         Ok(())

@@ -204,7 +204,10 @@ fn unknown_cpu(name: &str) -> String {
             let known: Vec<String> = cpu::KNOWN.iter().map(|c| format!("`{c}`")).collect();
             format!("cpu `{name}` is not available yet (milestone {m}); this build knows {}", known.join(", "))
         }
-        None => format!("unknown cpu `{name}`; known: {} (z80u follows)", cpu::KNOWN.join(", ")),
+        None => {
+            let follows: Vec<&str> = cpu::PLANNED.iter().map(|&(c, _)| c).collect();
+            format!("unknown cpu `{name}`; known: {} ({} follows)", cpu::KNOWN.join(", "), follows.join(", "))
+        }
     }
 }
 

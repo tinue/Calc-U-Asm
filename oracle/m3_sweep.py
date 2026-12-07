@@ -28,9 +28,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from m2_sweep import run_all
+from common import CUASM, REPO, compare, cuasm_case, read_expected, run_all, write_expected
 
-REPO = Path(__file__).resolve().parent.parent
 EXPECTED = REPO / "oracle" / "expected" / "m3_sweep_zasm.txt"
 TABLE = REPO / "tables" / "z80.toml"
 ORG = 0x4000
@@ -102,6 +101,10 @@ def cases():
     return out
 
 
+HEADER = ["# zasm's answer per oracle/m3_sweep.py case (source line, TAB, bytes in hex or `refused`).",
+          "# Written by m3_sweep.py --zasm PATH --write-expected; frozen at the PC-1600's switch to cuasm (PLAN §8.1)."]
+
+
 def zasm(tool, d: Path, line: str):
     zline = line.replace(".db", "defb").replace(".dw", "defw")
     (d / "z.asm").write_text(f"\torg 0x{ORG:04X}\n\t{zline}\n")
@@ -113,35 +116,9 @@ def zasm(tool, d: Path, line: str):
     return out.read_bytes()
 
 
-def cuasm(tool, d: Path, line: str):
-    (d / "c.asm").write_text(f".cpu z80\n.org 0x{ORG:04X}\n        {line}\n")
-    out = d / "c.bin"
-    out.unlink(missing_ok=True)
-    r = subprocess.run([tool, str(d / "c.asm"), "-o", str(out)], capture_output=True, text=True)
-    if r.returncode != 0:
-        return None, r.stderr.strip().splitlines()[0]
-    return out.read_bytes(), ""
-
-
-def read_expected() -> dict:
-    out = {}
-    for row in EXPECTED.read_text().splitlines():
-        if row and not row.startswith("#"):
-            line, ans = row.split("\t")
-            out[line] = None if ans == "refused" else bytes.fromhex(ans)
-    return out
-
-
-def write_expected(answers: dict):
-    rows_ = ["# zasm's answer per oracle/m3_sweep.py case (source line, TAB, bytes in hex or `refused`).",
-             "# Written by m3_sweep.py --zasm PATH --write-expected; frozen at the PC-1600's switch to cuasm (PLAN §8.1)."]
-    rows_ += [f"{line}\t{b.hex().upper() if b is not None else 'refused'}" for line, b in answers.items()]
-    EXPECTED.write_text("\n".join(rows_) + "\n")
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
+    ap.add_argument("--cuasm", default=CUASM)
     ap.add_argument("--zasm", help="the zasm to ask instead of the expected file")
     ap.add_argument("--write-expected", action="store_true")
     ap.add_argument("-v", action="store_true")
@@ -153,37 +130,14 @@ def main() -> int:
         tool = str(Path(a.zasm).resolve())
         theirs = run_all(lambda d, l: zasm(tool, d, l), lines)
         if a.write_expected:
-            write_expected(theirs)
+            write_expected(EXPECTED, HEADER, theirs)
     else:
-        theirs = read_expected()
-    ours = run_all(lambda d, l: cuasm(a.cuasm, d, l), lines)
-    bad, used = 0, set()
-    fmt = lambda b: "refused" if b is None else b.hex().upper()
-    for line in lines:
-        if line not in theirs:
-            print(f"MISSING  {line}: no zasm answer in {EXPECTED.name} (run with --zasm PATH --write-expected)")
-            bad += 1
-            continue
-        t, (o, why) = theirs[line], ours[line]
-        same = t == o
-        truncated = t is not None and o is None and "not" in why and TRUNC.search(line)
-        if not same and truncated:
-            if a.v:
-                print(f"allowed  {line}: zasm {fmt(t)}, cuasm refused ({TRUNC_WHY})")
-        elif not same and line in ALLOW:
-            used.add(line)
-            if a.v:
-                print(f"allowed  {line}: zasm {fmt(t)}, cuasm {fmt(o)} ({ALLOW[line]})")
-        elif not same:
-            bad += 1
-            print(f"DIFFER   {line}: zasm {fmt(t)}, cuasm {fmt(o)} {why}")
-        elif a.v:
-            print(f"same     {line}: {fmt(o)}")
-    for line in sorted(set(ALLOW) - used):
-        print(f"UNUSED   allow-list entry `{line}`: the outcomes agree now")
-        bad += 1
-    print(f"gate 1: {len(lines)} cases, {bad} disagreement(s) outside the allow-list ({len(used)} allowed)")
-    return 1 if bad else 0
+        theirs = read_expected(EXPECTED)
+    ours = run_all(lambda d, l: cuasm_case(a.cuasm, d, "z80", ORG, l), lines)
+    truncated = lambda line, t, o, why: t is not None and o is None and "not" in why and TRUNC.search(line)
+    return compare(lines, theirs, ours, tool="zasm",
+                   missing=f"no zasm answer in {EXPECTED.name} (run with --zasm PATH --write-expected)",
+                   allow=ALLOW, truncated=truncated, trunc_why=TRUNC_WHY, verbose=a.v)
 
 
 if __name__ == "__main__":

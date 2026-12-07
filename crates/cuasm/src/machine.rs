@@ -3,12 +3,11 @@
 //! (and its builder in `loadable.rs`).
 
 #[cfg(feature = "loadable")]
-use crate::{Loadable, Output};
+use crate::{Loadable, Output, loadable::Run};
 
-/// Builds the loadable file of an output with the header name asked for and the run address (`.entry`) with the
-/// bank of its symbol (`bank()`), if any.
+/// Builds the loadable file of an output with the header name asked for and the run address (`.entry`), if any.
 #[cfg(feature = "loadable")]
-pub(crate) type Build = fn(&Output, &str, Option<(u32, Option<i64>)>) -> Result<Loadable, String>;
+pub(crate) type Build = fn(&Output, &str, Option<Run>) -> Result<Loadable, String>;
 
 pub struct Machine {
     pub name: &'static str,

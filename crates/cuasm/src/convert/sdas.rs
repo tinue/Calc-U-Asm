@@ -22,7 +22,7 @@
 
 use std::collections::HashSet;
 
-use super::{Conversion, Line, finish, is_ident, is_ident_start, layout};
+use super::{Conversion, Line, finish, is_ident, is_name, layout};
 use crate::cpu::{Cpu, lh5801::LH5801};
 
 /// A refusal: the column (0-based, in characters) and the message.
@@ -425,7 +425,7 @@ fn label_name(name: &str, locals: &[String]) -> Option<String> {
         }
         return None;
     }
-    if !(name.starts_with(is_ident_start) && name.chars().all(is_ident)) {
+    if !is_name(name) {
         return None;
     }
     Some(if locals.iter().any(|l| l == name) { format!(".{name}") } else { name.to_string() })

@@ -42,7 +42,9 @@
 
 use std::collections::HashMap;
 
-use super::{Conversion, Line, finish, is_ident, is_ident_start, layout};
+use super::{
+    Conversion, Line, c_rank, char_lit, finish, is_ident, is_ident_start, is_name, layout, skip_ws, string_lit, text,
+};
 use crate::cpu::{Cpu, z80::Z80};
 
 /// A refusal: the column (0-based, in characters) and the message.
@@ -112,17 +114,6 @@ fn split(b: &[char], s: usize, e: usize, sep: char) -> Vec<(usize, usize)> {
     out
 }
 
-fn text(b: &[char], s: usize, e: usize) -> String {
-    b[s..e].iter().collect()
-}
-
-fn skip_ws(b: &[char], mut i: usize, e: usize) -> usize {
-    while i < e && matches!(b[i], ' ' | '\t') {
-        i += 1;
-    }
-    i
-}
-
 fn word_end(b: &[char], mut i: usize, e: usize) -> usize {
     while i < e && is_word(b[i]) {
         i += 1;
@@ -159,31 +150,8 @@ fn number(w: &str) -> Option<String> {
     }
 }
 
-/// A byte as a cuasm character literal.
-fn char_lit(c: char) -> String {
-    match c {
-        '\'' => "'\\''".into(),
-        '\\' => "'\\\\'".into(),
-        _ => format!("'{c}'"),
-    }
-}
-
-/// Characters as one cuasm string.
-fn string_lit(cs: &[char]) -> String {
-    let mut s = String::from("\"");
-    for &c in cs {
-        match c {
-            '"' => s.push_str("\\\""),
-            '\\' => s.push_str("\\\\"),
-            _ => s.push(c),
-        }
-    }
-    s.push('"');
-    s
-}
-
-/// The quoted text at `i` (closed, ASCII), and the index after it.
-fn quoted(b: &[char], i: usize, e: usize) -> Res<(Vec<char>, usize)> {
+/// The quoted text at `i` (closed, printable ASCII) as bytes, and the index after it.
+fn quoted(b: &[char], i: usize, e: usize) -> Res<(Vec<u32>, usize)> {
     let q = quote_end(b, i);
     if q > e || q < i + 2 || b[q - 1] != b[i] {
         return Err((i, "the string or character is not closed".into()));
@@ -196,23 +164,20 @@ fn quoted(b: &[char], i: usize, e: usize) -> Res<(Vec<char>, usize)> {
             format!("`{}` in a string is not converted: zasm's byte for it depends on its charset", c.escape_default()),
         ));
     }
-    Ok((cs, q))
+    Ok((cs.into_iter().map(u32::from).collect(), q))
 }
 
 /// zasm's rank of a binary operator (higher binds tighter), and C's (cuasm's).
 fn ranks(op: &str) -> (u8, u8) {
-    match op {
-        "||" => (1, 1),
-        "&&" => (1, 2),
-        "|" => (5, 3),
-        "^" => (5, 4),
-        "&" => (5, 5),
-        "==" | "!=" => (2, 6),
-        "<" | "<=" | ">" | ">=" => (2, 7),
-        "<<" | ">>" => (6, 8),
-        "+" | "-" => (3, 9),
-        _ => (4, 10), // * / %
-    }
+    let zasm = match op {
+        "||" | "&&" => 1,
+        "==" | "!=" | "<" | "<=" | ">" | ">=" => 2,
+        "+" | "-" => 3,
+        "|" | "^" | "&" => 5,
+        "<<" | ">>" => 6,
+        _ => 4, // * / %
+    };
+    (zasm, c_rank(op))
 }
 
 /// The converter of one zasm expression in `b[i..e]`, whitespace kept.
@@ -378,19 +343,19 @@ impl Ex<'_> {
             }
             '&' | '%' => {
                 self.i += 1;
-                let d = if c == '&' {
-                    self.digits(char::is_ascii_hexdigit)
+                let (d, base) = if c == '&' {
+                    (self.digits(char::is_ascii_hexdigit), "0x")
                 } else {
-                    self.digits(|c| matches!(c, '0' | '1'))
+                    (self.digits(|c| matches!(c, '0' | '1')), "0b")
                 };
                 if d.is_empty() {
                     return Err((start, format!("`{c}` is not converted here")));
                 }
-                self.out.push_str(&if c == '&' { format!("0x{d}") } else { format!("0b{d}") });
+                self.out.push_str(&format!("{base}{d}"));
             }
             '<' | '>' => {
                 self.i += 1;
-                self.ws_skip();
+                self.i = skip_ws(self.b, self.i, self.e);
                 if self.peek() != Some('(') {
                     return Err((start, format!("`{c}` is converted only before `(` (zasm's lo/hi)")));
                 }
@@ -433,12 +398,6 @@ impl Ex<'_> {
             _ => return Err((start, format!("`{c}` is not converted from zasm"))),
         }
         Ok(())
-    }
-
-    fn ws_skip(&mut self) {
-        while let Some(' ' | '\t') = self.peek() {
-            self.i += 1;
-        }
     }
 }
 
@@ -560,6 +519,8 @@ enum Fill {
 struct State {
     /// `.cpu z80` written.
     cpu: bool,
+    /// The statement just converted placed code first: `.cpu z80` goes before it.
+    cpu_due: bool,
     /// `#target` seen.
     target: bool,
     fill: Fill,
@@ -568,7 +529,7 @@ struct State {
     /// `end` seen: the rest is ignored.
     ended: bool,
     /// Inside a macro: its tag character and parameters.
-    mac: Option<(Option<char>, Vec<String>)>,
+    mac: Option<(char, Vec<String>)>,
     /// Macro names, lower case → as defined.
     macros: HashMap<String, String>,
     /// Far-call macro names (here or in an include), lower case → as defined: a call becomes `farcall NAME`.
@@ -603,15 +564,15 @@ impl State {
     }
 
     /// `.cpu z80` before the statement that places code, when not yet written.
-    fn cpu_line(&mut self, out: &mut Vec<String>) {
+    fn cpu_line(&mut self) {
         if !self.cpu {
             self.cpu = true;
-            out.push("\t.cpu z80".into());
+            self.cpu_due = true;
         }
     }
 
     /// A statement `op` with its operand field `b[s..e]` (`s` after the op word).
-    fn statement(&mut self, b: &[char], op: &str, s: usize, e: usize, pre: &mut Vec<String>) -> Res<Option<Stmt>> {
+    fn statement(&mut self, b: &[char], op: &str, s: usize, e: usize) -> Res<Option<Stmt>> {
         let lower = op.to_ascii_lowercase();
         let col = skip_ws(b, s, e);
         let d = dot(&lower);
@@ -625,7 +586,7 @@ impl State {
                         return Err((parts[1].0 - 1, "a fill byte on the first `org` is not converted".into()));
                     }
                     self.placed = true;
-                    self.cpu_line(pre);
+                    self.cpu_line();
                     Stmt::new(".org", a, col)
                 } else if parts.len() > 2 {
                     return Err((parts[2].0 - 1, "`org` takes an address and a fill byte".into()));
@@ -729,7 +690,7 @@ impl State {
     }
 
     /// A `#` line, `b[i]` the `#`.
-    fn directive(&mut self, b: &[char], i: usize, e: usize, pre: &mut Vec<String>, ln: &mut Line) -> Res<Option<Stmt>> {
+    fn directive(&mut self, b: &[char], i: usize, e: usize, ln: &mut Line) -> Res<Option<Stmt>> {
         let ws = skip_ws(b, i + 1, e);
         let we = word_end(b, ws, e);
         let w = text(b, ws, we).to_ascii_lowercase();
@@ -762,7 +723,7 @@ impl State {
                 }
                 let parts = split(b, col, e, ',');
                 let name = text(b, parts[0].0, parts[0].1).trim().to_string();
-                if !(name.starts_with(is_ident_start) && name.chars().all(is_ident)) {
+                if !is_name(&name) {
                     return Err((col, "`#code` needs a segment name".into()));
                 }
                 let mut args = Vec::new();
@@ -773,7 +734,7 @@ impl State {
                     args.push(expr(b, ps, pe)?);
                 }
                 self.placed = true;
-                self.cpu_line(pre);
+                self.cpu_line();
                 match &args[..] {
                     [a] => Stmt::new(".org", a.clone(), 0),
                     [a, size] => {
@@ -809,6 +770,14 @@ impl State {
     }
 }
 
+/// A converted number (`0x…` or decimal).
+fn value(n: &str) -> Option<u32> {
+    match n.strip_prefix("0x") {
+        Some(h) => u32::from_str_radix(h, 16).ok(),
+        None => n.parse().ok(),
+    }
+}
+
 /// zasm's other spellings, in Zilog's.
 fn zilog(mnem: &str, ops: &mut Vec<(String, String)>) {
     let is = |o: &(String, String), r: &str| o.1.eq_ignore_ascii_case(r);
@@ -822,11 +791,7 @@ fn zilog(mnem: &str, ops: &mut Vec<(String, String)>) {
             *ops = vec![(wa, "de".into()), (wd, "hl".into())];
         }
         ("rst", [(w, n)]) => {
-            let v = match n.strip_prefix("0x") {
-                Some(h) => u32::from_str_radix(h, 16).ok(),
-                None => n.parse().ok(),
-            };
-            if let Some(v @ 1..=7) = v {
+            if let Some(v @ 1..=7) = value(n) {
                 *ops = vec![(w.clone(), format!("0x{:02X}", v * 8))];
             }
         }
@@ -862,9 +827,9 @@ struct FarMacro {
 
 /// The code of a line (before its comment), as characters.
 fn code_of(line: &str) -> Vec<char> {
-    let b: Vec<char> = line.strip_suffix('\r').unwrap_or(line).chars().collect();
-    let c = comment_at(&b);
-    b[..c].to_vec()
+    let mut b: Vec<char> = line.strip_suffix('\r').unwrap_or(line).chars().collect();
+    b.truncate(comment_at(&b));
+    b
 }
 
 /// The far-call macro that starts at line `k`, if one does.
@@ -907,12 +872,7 @@ fn far_macro(lines: &[&str], k: usize) -> Option<FarMacro> {
         let single = vs < ve && split(&b, vs, ve, ',').len() == 1 && !matches!(b[vs], '"' | '\'');
         match op.as_str() {
             "rst" => {
-                let v = expr(&b, vs, ve).ok()?;
-                let n = match v.strip_prefix("0x") {
-                    Some(h) => u32::from_str_radix(h, 16).ok(),
-                    None => v.parse().ok(),
-                };
-                if n != Some(0x20) {
+                if value(&expr(&b, vs, ve).ok()?) != Some(0x20) {
                     return None;
                 }
             }
@@ -929,22 +889,36 @@ fn far_macro(lines: &[&str], k: usize) -> Option<FarMacro> {
     None
 }
 
+/// The far-call macros of a file, by the line (0-based) each starts at, in order.
+fn far_macros(lines: &[&str]) -> Vec<(usize, FarMacro)> {
+    let mut found = Vec::new();
+    let mut k = 0;
+    while k < lines.len() {
+        match far_macro(lines, k) {
+            Some(m) => {
+                let next = m.end + 1;
+                found.push((k, m));
+                k = next;
+            }
+            None => k += 1,
+        }
+    }
+    found
+}
+
 /// The far-call names an included file (and what it includes) defines: zasm's far-call macros, or cuasm's
 /// banked constants (`NAME = A @ B`, the cuasm `PC1600*.inc`). True when it defines the generic `farcall` or a
 /// far-call macro (which becomes `farcall` when that file is converted).
 fn scan_include(src: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, st: &mut State) -> bool {
     let lines: Vec<&str> = src.lines().collect();
-    let mut farcall = false;
-    let mut k = 0;
-    while k < lines.len() {
-        if let Some(m) = far_macro(&lines, k) {
-            st.farcalls.insert(m.name.to_ascii_lowercase(), m.name);
-            farcall = true;
-            k = m.end + 1;
-            continue;
-        }
-        let b = code_of(lines[k]);
-        k += 1;
+    let fars = far_macros(&lines);
+    let mut farcall = !fars.is_empty();
+    for (_, m) in fars {
+        st.farcalls.insert(m.name.to_ascii_lowercase(), m.name);
+    }
+    // (A far-call macro's body lines are indented `rst`/`defb`/`defw`/`endm`: none of them is read below.)
+    for line in &lines {
+        let b = code_of(line);
         let s = skip_ws(&b, 0, b.len());
         let t = text(&b, s, b.len());
         let lower = t.to_ascii_lowercase();
@@ -963,11 +937,7 @@ fn scan_include(src: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, 
             && let Some((name, value)) = t.split_once('=')
         {
             let name = name.trim();
-            if !value.starts_with('=')
-                && value.contains('@')
-                && name.starts_with(is_ident_start)
-                && name.chars().all(is_ident)
-            {
+            if !value.starts_with('=') && value.contains('@') && is_name(name) {
                 st.farcalls.insert(name.to_ascii_lowercase(), name.to_string());
             }
         }
@@ -981,6 +951,7 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
     let mut out: Vec<String> = Vec::new();
     let mut st = State {
         cpu: false,
+        cpu_due: false,
         target: false,
         fill: Fill::Ff,
         placed: false,
@@ -992,15 +963,10 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
     };
     let lines: Vec<&str> = src.lines().collect();
     // This file's far-call macros, and the far-call names of what it includes.
-    let mut k = 0;
-    while k < lines.len() {
-        match far_macro(&lines, k) {
-            Some(m) => {
-                k = m.end + 1;
-                st.farcalls.insert(m.name.to_ascii_lowercase(), m.name);
-            }
-            None => k += 1,
-        }
+    let mut fars = HashMap::new();
+    for (k, m) in far_macros(&lines) {
+        st.farcalls.insert(m.name.to_ascii_lowercase(), m.name.clone());
+        fars.insert(k, m);
     }
     let mut include_farcall = false;
     for line in &lines {
@@ -1030,7 +996,7 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
         }
         let mut ln = Line { no: n as u32 + 1, errors: &mut errors, warnings: &mut warnings };
         if st.mac.is_none()
-            && let Some(m) = far_macro(&lines, n)
+            && let Some(m) = fars.get(&n)
         {
             // A far-call macro → a banked constant; the generic `farcall` before the first, unless an include
             // brings it.
@@ -1062,12 +1028,11 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
         }
         let b: Vec<char> = raw.chars().collect();
         let mut conv = Vec::new();
-        let had_cpu = st.cpu;
         match line(&mut st, &b, &mut conv, &mut ln) {
-            Ok(()) => {
+            Ok(cpu_first) => {
                 // `.cpu z80` before the first `org` takes the last empty line before it, so that line numbers do
                 // not move; only an `.if` or a macro in between, or no empty line, makes it a line of its own.
-                if !had_cpu && st.cpu && conv.len() > 1 && conv[0] == "\t.cpu z80" {
+                if cpu_first {
                     for j in (0..out.len()).rev() {
                         let t = out[j].trim();
                         if t.is_empty() {
@@ -1098,8 +1063,7 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
 }
 
 /// In a macro body: `&a` (the macro's tag and a parameter) → `a`.
-fn untag(b: &[char], tag: Option<char>, params: &[String]) -> Vec<char> {
-    let Some(tag) = tag else { return b.to_vec() };
+fn untag(b: &[char], tag: char, params: &[String]) -> Vec<char> {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
@@ -1116,8 +1080,18 @@ fn untag(b: &[char], tag: Option<char>, params: &[String]) -> Vec<char> {
     out
 }
 
-/// One line; the cuasm lines go to `out`.
-fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> Res<()> {
+/// The `.cpu z80` that placing code brings, when the statement just converted is due one: whether it is.
+fn cpu_due(st: &mut State, out: &mut Vec<String>) -> bool {
+    let due = std::mem::take(&mut st.cpu_due);
+    if due {
+        out.push("\t.cpu z80".into());
+    }
+    due
+}
+
+/// One line; the cuasm lines go to `out`. True when the first of them is the `.cpu z80` that placing code brings.
+fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> Res<bool> {
+    st.cpu_due = false;
     let body;
     let b = match &st.mac {
         Some((tag, params)) => {
@@ -1130,17 +1104,16 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
     let i0 = skip_ws(b, 0, c);
     if i0 == c {
         out.push(text(b, 0, b.len()));
-        return Ok(());
+        return Ok(false);
     }
-    let mut pre = Vec::new();
     if b[i0] == '#' {
-        let r = st.directive(b, i0, c, &mut pre, ln)?;
-        out.extend(pre);
+        let r = st.directive(b, i0, c, ln)?;
+        let cpu_first = cpu_due(st, out);
         out.push(match r {
             Some(s) => layout(&text(b, 0, i0), "", &s.op, &s.ops, s.col, b, c),
             None => layout(&text(b, 0, i0), "", "", "", 0, b, c),
         });
-        return Ok(());
+        return Ok(cpu_first);
     }
 
     // A label (or a constant, or a macro) in column 1.
@@ -1156,7 +1129,7 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
         let after = skip_ws(b, we + colons, c);
         let ae = word_end(b, after, c);
         let next = text(b, after, ae).to_ascii_lowercase();
-        let ok_name = name.starts_with(is_ident_start) && name.chars().all(is_ident);
+        let ok_name = is_name(&name);
         let check_name = |what: &str| -> Res<()> {
             if !ok_name {
                 return Err((
@@ -1184,7 +1157,7 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
             let ws = format!("{}{}", " ".repeat(colons), text(b, we + colons, after));
             let ws = if ws.is_empty() { " ".to_string() } else { ws };
             out.push(layout(&name, &ws, "=", &value, skip_ws(b, vs, c), b, c));
-            return Ok(());
+            return Ok(false);
         }
         if dot(&next) == "macro" {
             check_name("macro")?;
@@ -1205,7 +1178,7 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
                         Some(tc) => t.strip_prefix(tc).unwrap_or(t),
                         None => t,
                     };
-                    if !(p.starts_with(is_ident_start) && p.chars().all(is_ident)) {
+                    if !is_name(p) {
                         return Err((s, format!("`{t}` is not converted as a macro parameter")));
                     }
                     params.push(p.to_string());
@@ -1213,9 +1186,9 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
             }
             let head = if params.is_empty() { name.clone() } else { format!("{name} {}", params.join(", ")) };
             st.macros.insert(name.to_ascii_lowercase(), name.clone());
-            st.mac = Some((tag.or(Some('&')), params));
+            st.mac = Some((tag.unwrap_or('&'), params));
             out.push(layout("", "", ".macro", &head, 1, b, c).trim_start().to_string());
-            return Ok(());
+            return Ok(false);
         }
         if colons == 0 && (Z80.is_mnemonic(&name) || is_directive(&name)) {
             return Err((0, format!("`{name}` in column 1 is a label for zasm: indent it, or add a colon")));
@@ -1228,6 +1201,7 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
     // Statements, split at `\`.
     let parts = split(b, op_s, c, '\\');
     let mut first = true;
+    let mut cpu_first = false;
     let lead = text(b, op_s, skip_ws(b, op_s, c));
     let indent = if head.is_empty() && !lead.is_empty() { lead } else { "\t".to_string() };
     for (ps, pe) in parts {
@@ -1240,12 +1214,11 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
             return Err((s0, format!("`{}` is not converted from zasm", b[s0])));
         }
         let op = text(b, s0, oe);
-        let mut pre = Vec::new();
-        let r = st.statement(b, &op, oe, pe, &mut pre)?;
-        if !first && !pre.is_empty() {
+        let r = st.statement(b, &op, oe, pe)?;
+        if !first && st.cpu_due {
             return Err((s0, "this statement is converted only at the start of a line".into()));
         }
-        out.extend(pre);
+        cpu_first |= cpu_due(st, out);
         let (h, ws) = if first { (head.clone(), text(b, op_s, s0)) } else { (String::new(), indent.clone()) };
         let comment = if first { c } else { b.len() };
         let line = match r {
@@ -1261,7 +1234,7 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
     if first {
         out.push(layout(&head, "", "", "", 0, b, c));
     }
-    Ok(())
+    Ok(cpu_first)
 }
 
 /// zasm's pseudo-instruction names (without the `.`), which zasm takes as a label in column 1.

@@ -26,6 +26,13 @@ pub struct Loadable {
     pub name_warning: Option<Diagnostic>,
 }
 
+/// The run address (`.entry`) a builder writes, with `bank()` of the `.entry` symbol when it has a bank.
+#[derive(Clone, Copy)]
+pub(crate) struct Run {
+    pub addr: u32,
+    pub bank: Option<i64>,
+}
+
 impl Assembly {
     /// The loadable file of `output` for the source's `.machine`. `name` is the name for the header (default:
     /// the source's stem); it is written in upper case and cut to the format's length.
@@ -51,7 +58,7 @@ impl Assembly {
                         && self.entry_bank.is_none_or(|b| o.number == Some(b))
                 };
                 let run = self.entry.map(|(a, _)| a).filter(|&a| self.outputs.len() == 1 || holds(a));
-                let run = run.map(|a| (a, self.entry_bank));
+                let run = run.map(|addr| Run { addr, bank: self.entry_bank });
                 let l = build(o, &wanted, run).map_err(|e| Diagnostic::error(o.origin, e))?;
                 Ok(Loadable { extension, ..l })
             }
@@ -61,7 +68,7 @@ impl Assembly {
 }
 
 /// `.machine pc1403`: a `CSAVE M` tape image.
-pub(crate) fn pc1403_tape(o: &Output, wanted: &str, _run: Option<(u32, Option<i64>)>) -> Result<Loadable, String> {
+pub(crate) fn pc1403_tape(o: &Output, wanted: &str, _run: Option<Run>) -> Result<Loadable, String> {
     let header_name = sharpdx::pc1403::tape_name(Some(wanted));
     let bytes = sharpdx::pc1403::machine_tape(&o.bytes, Some(&header_name), o.start, None)
         .map_err(|e| format!("cannot write the PC-1403 tape: {e}"))?;
@@ -73,23 +80,29 @@ pub(crate) fn pc1403_tape(o: &Output, wanted: &str, _run: Option<(u32, Option<i6
     Ok(Loadable { bytes, extension: "", format: "pc1403-tap", header_len: None, name: header_name, name_warning })
 }
 
-/// `.machine pc1500` (and the PC-1600's LH5803): the CE-158 file, header and the bytes.
-pub(crate) fn ce158(o: &Output, wanted: &str, run: Option<(u32, Option<i64>)>) -> Result<Loadable, String> {
-    use sharpdx::header::{BuildHeader, FileType, build_header};
-    const HEADER_LEN: usize = 27;
-    const NAME_LEN: usize = 16;
+/// The output's length, for a header's 16-bit fields. The assembler makes no empty output and refuses bytes past
+/// FFFF; these guard the header (`file` names the format, `past` says why FFFF is the end).
+fn payload_len(o: &Output, file: &str, past: &str) -> Result<usize, String> {
     let len = o.bytes.len();
-    // The assembler makes no empty output and refuses bytes past FFFF; these guard the header's 16-bit fields.
     if len == 0 {
-        return Err("the output is empty: a CE-158 file needs at least one byte".into());
+        return Err(format!("the output is empty: {file} needs at least one byte"));
     }
     if o.start as usize + len > 0x10000 {
         return Err(format!(
-            "the output runs from {:04X} to {:X}, past FFFF: a CE-158 file has 16-bit addresses",
+            "the output runs from {:04X} to {:X}, past FFFF: {past}",
             o.start,
             o.start as usize + len - 1
         ));
     }
+    Ok(len)
+}
+
+/// `.machine pc1500` (and the PC-1600's LH5803): the CE-158 file, header and the bytes.
+pub(crate) fn ce158(o: &Output, wanted: &str, run: Option<Run>) -> Result<Loadable, String> {
+    use sharpdx::header::{BuildHeader, FileType, build_header};
+    const HEADER_LEN: usize = 27;
+    const NAME_LEN: usize = 16;
+    let len = payload_len(o, "a CE-158 file", "a CE-158 file has 16-bit addresses")?;
     let upper = wanted.to_ascii_uppercase();
     if let Some(c) = upper.chars().find(|c| !(' '..='~').contains(c)) {
         return Err(format!(
@@ -103,7 +116,7 @@ pub(crate) fn ce158(o: &Output, wanted: &str, run: Option<(u32, Option<i64>)>) -
         name: Some(&header_name),
         payload_len: len,
         start_addr: o.start,
-        run_addr: run.map_or(0xFFFF, |(a, _)| a),
+        run_addr: run.map_or(0xFFFF, |r| r.addr),
     });
     debug_assert_eq!(bytes.len(), HEADER_LEN);
     bytes.extend_from_slice(&o.bytes);
@@ -125,20 +138,10 @@ pub(crate) fn ce158(o: &Output, wanted: &str, run: Option<(u32, Option<i64>)>) -
 /// the top byte: the load bank is the output's `number=` (0 without one), the run bank `bank()` of the `.entry`
 /// symbol, else the load bank. Without `.entry` the run address is the load bank's `FFFF`, no auto-start, as the
 /// PC-1600's `BSAVE` writes it. The header has no name.
-pub(crate) fn pc1600(o: &Output, _wanted: &str, run: Option<(u32, Option<i64>)>) -> Result<Loadable, String> {
+pub(crate) fn pc1600(o: &Output, _wanted: &str, run: Option<Run>) -> Result<Loadable, String> {
     use sharpdx::header::{BuildHeader, FileType, build_header};
     const HEADER_LEN: usize = 16;
-    let len = o.bytes.len();
-    if len == 0 {
-        return Err("the output is empty: a PC-1600 file needs at least one byte".into());
-    }
-    if o.start as usize + len > 0x10000 {
-        return Err(format!(
-            "the output runs from {:04X} to {:X}, past FFFF: a PC-1600 file's addresses are 16 bits in a bank",
-            o.start,
-            o.start as usize + len - 1
-        ));
-    }
+    let len = payload_len(o, "a PC-1600 file", "a PC-1600 file's addresses are 16 bits in a bank")?;
     let bank = |b: i64, what: &str| {
         u8::try_from(b)
             .map(u32::from)
@@ -146,7 +149,7 @@ pub(crate) fn pc1600(o: &Output, _wanted: &str, run: Option<(u32, Option<i64>)>)
     };
     let load_bank = bank(o.number.unwrap_or(0), "bank number")?;
     let run_addr = match run {
-        Some((a, b)) => (b.map_or(Ok(load_bank), |b| bank(b, "the `.entry` bank"))? << 16) | a,
+        Some(r) => (r.bank.map_or(Ok(load_bank), |b| bank(b, "the `.entry` bank"))? << 16) | r.addr,
         None => (load_bank << 16) | sharpdx::transfer::PC1600_NO_AUTORUN,
     };
     let mut bytes = build_header(BuildHeader {

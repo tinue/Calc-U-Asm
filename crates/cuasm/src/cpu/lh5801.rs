@@ -10,7 +10,7 @@
 //! Shapes: a register name (`xl`, `x`, `a` …), memory at a register `(x)` and in ME1 `#(x)`, memory at an address
 //! `(ADDR)` and `#(ADDR)`, and a plain value. The FD page and the ME1 forms are only rows with the FD prefix.
 
-use super::{Cpu, Endian, Env, InsnError, byte, fmt_hex, word};
+use super::{Cpu, Endian, Env, InsnError, byte, eval_all, find_name, fmt_hex, no_form, sorted, word};
 use crate::expr::{Expr, Operand};
 
 /// One operand of a table row (see the header of `tables/lh5801.toml`).
@@ -100,7 +100,7 @@ pub static LH5803: Lh5801 = Lh5801 { name: "lh5803" };
 
 /// The register `name` (any case) is, in lower case.
 pub(crate) fn register(name: &str) -> Option<&'static str> {
-    REGISTERS.iter().copied().find(|r| r.eq_ignore_ascii_case(name))
+    find_name(&REGISTERS, name)
 }
 
 /// The register an expression names, in lower case.
@@ -148,16 +148,8 @@ fn row<'a>(mnem: &str, ops: &'a [Operand]) -> Result<(&'static Op, Vec<Option<&'
     {
         return Err(InsnError::At(Some(*s), "`#` is written before parentheses: `#(x)`, `#(ADDR)`".into()));
     }
-    let mut forms = Vec::new();
-    for o in OPS.iter().filter(|o| o.mnem == mnem) {
-        let form = o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", ");
-        let form = if form.is_empty() { format!("`{mnem}`") } else { format!("`{mnem} {form}`") };
-        if !forms.contains(&form) {
-            forms.push(form);
-        }
-    }
-    let span = ops.first().map(Operand::span);
-    Err(InsnError::At(span, format!("no form of `{mnem}` takes these operands; its forms: {}", forms.join(", "))))
+    let forms = OPS.iter().filter(|o| o.mnem == mnem);
+    Err(no_form(mnem, ops, forms.map(|o| o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", "))))
 }
 
 impl Cpu for Lh5801 {
@@ -177,10 +169,7 @@ impl Cpu for Lh5801 {
         OPS.iter().any(|o| o.mnem.eq_ignore_ascii_case(word))
     }
     fn mnemonics(&self) -> Vec<&'static str> {
-        let mut m: Vec<&'static str> = OPS.iter().map(|o| o.mnem).collect();
-        m.sort_unstable();
-        m.dedup();
-        m
+        sorted(OPS.iter().map(|o| o.mnem))
     }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         row(mnem, ops).map(|(o, _)| o.size())
@@ -188,17 +177,7 @@ impl Cpu for Lh5801 {
     fn encode(&self, mnem: &str, ops: &[Operand], env: &mut dyn Env, out: &mut Vec<u8>) -> Result<(), InsnError> {
         let (op, vals) = row(mnem, ops)?;
         // Every value first, so that each bad operand is reported.
-        let mut got = Vec::new();
-        let mut failed = false;
-        for e in vals.iter().flatten() {
-            match env.eval(e) {
-                Ok(v) => got.push(v),
-                Err(_) => failed = true,
-            }
-        }
-        if failed {
-            return Err(InsnError::Reported);
-        }
+        let got = eval_all(env, vals.iter().flatten().copied())?;
         let mut vals = vals.into_iter().flatten().zip(got);
         let start = out.len();
         let mut code = op.code;
@@ -214,7 +193,7 @@ impl Cpu for Lh5801 {
                 Shape::Imm16 | Shape::Abs | Shape::Me1Abs => {
                     let (e, v) = vals.next().expect("a value per value shape");
                     let what = if shape == Shape::Imm16 { "a word operand" } else { "an address" };
-                    tail.extend(word(v, e, what)?);
+                    tail.extend(word(v, e, what, Endian::Big)?);
                 }
                 Shape::Vej => {
                     let (e, v) = vals.next().expect("a value per value shape");

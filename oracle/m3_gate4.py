@@ -37,14 +37,13 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+from common import CUASM, REPO, run, sdk_show
+
 CALCU = Path(os.environ.get("CALCU_DIR", REPO.parent / "Calc-U"))
-SDK = Path(os.environ.get("CUASM_SDK", REPO.parent / "Calc-U-SDK"))
 SDK_REF = os.environ.get("CUASM_SDK_REF", "v0.3.0")
 PRODUCT = CALCU / "products" / "calc-u-1600"
 FIXTURES = PRODUCT / "tests" / "fixtures"
@@ -62,22 +61,14 @@ CASES = {
 }
 
 
-def run(cmd: list, cwd: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([str(c) for c in cmd], cwd=cwd, capture_output=True, text=True, encoding="latin-1")
-
-
 def freeze(zasm: Path) -> bool:
     """zasm's listing and binary of the templates and hostdrive (with their sources and `PC1600.inc`) and the
     binaries of include_main and page-b, into ZASM_DIR."""
-    def git_show(path: str) -> str:
-        return subprocess.run(["git", "-C", str(SDK), "show", f"{SDK_REF}:{path}"], capture_output=True, text=True,
-                              check=True, encoding="latin-1").stdout
-
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        (work / "PC1600.inc").write_text(git_show("machines/pc1600/include/PC1600.inc"), encoding="latin-1")
+        (work / "PC1600.inc").write_text(sdk_show(SDK_REF, "machines/pc1600/include/PC1600.inc"), encoding="latin-1")
         for name in TEMPLATES:
-            src = git_show(f"machines/pc1600/templates/{name}/NAME.asm").replace("{{name}}", name)
+            src = sdk_show(SDK_REF, f"machines/pc1600/templates/{name}/NAME.asm").replace("{{name}}", name)
             (work / f"{name}.asm").write_text(src, encoding="latin-1")
         shutil.copy(HOSTDRIVE, work / "hostdrive.asm")
         for name in ("include_main", "include_part", "page-b"):
@@ -119,7 +110,7 @@ def statements(line: str) -> int:
     t = code.strip()
     if not t or t.startswith("#") or re.match(r"^\w+:{0,2}\s+(equ|defl|set|macro)\b|^\w+:{0,2}\s*=", code, re.I):
         return 1
-    parts, depth, cur, i = [], 0, "", 0
+    parts, cur, i = [], "", 0
     while i < len(code):
         c = code[i]
         if c in "\"'" and not (c == "'" and code[max(0, i - 2):i].lower() == "af"):
@@ -166,7 +157,7 @@ def line_map(zasm_src: str, cuasm_src: str) -> list[int] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
+    ap.add_argument("--cuasm", default=CUASM)
     ap.add_argument("--check", action="store_true", help="write nothing into Calc-U")
     ap.add_argument("--zasm", help="make the frozen zasm listings and binaries again with this zasm")
     args = ap.parse_args()

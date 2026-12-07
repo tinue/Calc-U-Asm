@@ -26,7 +26,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+from common import CUASM, REPO, read_expected, write_expected
+
 EXPECTED = REPO / "oracle" / "expected" / "m1_sweep_sc61.txt"
 ORG = 0x1000
 
@@ -91,23 +92,8 @@ def sc61(tool, d: Path, line: str):
     return None
 
 
-def read_expected() -> dict:
-    """line -> bytes, or None for refused."""
-    out = {}
-    for row in EXPECTED.read_text().splitlines():
-        if not row or row.startswith("#"):
-            continue
-        line, ans = row.split("\t")
-        out[line] = None if ans == "refused" else bytes.fromhex(ans)
-    return out
-
-
-def write_expected(answers: dict):
-    EXPECTED.parent.mkdir(exist_ok=True)
-    rows = ["# sc61 Rev 0.04's answer per oracle/m1_sweep.py case (source line, TAB, bytes in hex or `refused`),",
-            "# frozen at the PC-1403's switch to cuasm (PLAN §8.1). Written by m1_sweep.py --sc61 PATH --write-expected."]
-    rows += [f"{line}\t{b.hex().upper() if b is not None else 'refused'}" for line, b in answers.items()]
-    EXPECTED.write_text("\n".join(rows) + "\n")
+HEADER = ["# sc61 Rev 0.04's answer per oracle/m1_sweep.py case (source line, TAB, bytes in hex or `refused`),",
+          "# frozen at the PC-1403's switch to cuasm (PLAN §8.1). Written by m1_sweep.py --sc61 PATH --write-expected."]
 
 
 def cuasm(tool, d: Path, line: str):
@@ -127,7 +113,7 @@ def cuasm(tool, d: Path, line: str):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
+    ap.add_argument("--cuasm", default=CUASM)
     ap.add_argument("--sc61", help="ask this sc61 instead of the expected file")
     ap.add_argument("--write-expected", action="store_true", help="with --sc61: write its answers to the expected file")
     ap.add_argument("-v", action="store_true", help="print every case")
@@ -137,7 +123,7 @@ def main() -> int:
     if args.sc61 and not Path(args.sc61).exists():
         print(f"{args.sc61} missing: run PC-1403-ROM-Dev/disasm/tools/build-sc61.sh", file=sys.stderr)
         return 2
-    expected = None if args.sc61 else read_expected()
+    expected = None if args.sc61 else read_expected(EXPECTED)
     answers = {}
 
     d = Path(tempfile.mkdtemp(prefix="cuasm-sweep-"))
@@ -168,7 +154,7 @@ def main() -> int:
     finally:
         shutil.rmtree(d)
     if args.write_expected:
-        write_expected(answers)
+        write_expected(EXPECTED, HEADER, answers)
         print(f"wrote {EXPECTED.relative_to(REPO)} ({len(answers)} cases)")
     stale = (set(ALLOW) | set(ALLOW_DIFF)) - seen_allow
     for s in sorted(stale):

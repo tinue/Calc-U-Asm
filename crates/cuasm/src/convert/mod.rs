@@ -103,6 +103,73 @@ pub(super) fn is_ident(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
+/// Whether `w` is a cuasm name: letters, digits and `_`, not starting with a digit.
+pub(super) fn is_name(w: &str) -> bool {
+    w.starts_with(is_ident_start) && w.chars().all(is_ident)
+}
+
+/// `b[s..e]` as a string.
+pub(super) fn text(b: &[char], s: usize, e: usize) -> String {
+    b[s..e].iter().collect()
+}
+
+/// The index of the first character at or after `i` (before `e`) that is not a space or a tab.
+pub(super) fn skip_ws(b: &[char], mut i: usize, e: usize) -> usize {
+    while i < e && matches!(b[i], ' ' | '\t') {
+        i += 1;
+    }
+    i
+}
+
+/// cuasm's (C's) rank of a binary operator: higher binds tighter.
+pub(super) fn c_rank(op: &str) -> u8 {
+    match op {
+        "*" | "/" | "%" => 10,
+        "+" | "-" => 9,
+        "<<" | ">>" => 8,
+        "<" | "<=" | ">" | ">=" => 7,
+        "==" | "!=" => 6,
+        "&" => 5,
+        "^" => 4,
+        "|" => 3,
+        "&&" => 2,
+        _ => 1,
+    }
+}
+
+/// A byte as a cuasm character literal (escaped where cuasm has an escape), else in hex.
+pub(super) fn char_lit(v: u32) -> String {
+    match v {
+        0 => "'\\0'".into(),
+        9 => "'\\t'".into(),
+        10 => "'\\n'".into(),
+        13 => "'\\r'".into(),
+        39 => "'\\''".into(),
+        92 => "'\\\\'".into(),
+        0x20..=0x7E => format!("'{}'", char::from_u32(v).unwrap()),
+        _ => format!("0x{v:02X}"),
+    }
+}
+
+/// Bytes as one cuasm string, escaped where cuasm has an escape, else `\xHH`.
+pub(super) fn string_lit(bytes: &[u32]) -> String {
+    let mut s = String::from("\"");
+    for &v in bytes {
+        match v {
+            0 => s.push_str("\\0"),
+            9 => s.push_str("\\t"),
+            10 => s.push_str("\\n"),
+            13 => s.push_str("\\r"),
+            34 => s.push_str("\\\""),
+            92 => s.push_str("\\\\"),
+            0x20..=0x7E => s.push(char::from_u32(v).unwrap()),
+            _ => s.push_str(&format!("\\x{v:02X}")),
+        }
+    }
+    s.push('"');
+    s
+}
+
 /// `head ws op operands comment`, with the operands at their old column and the comment at its old column where
 /// the text in front still fits.
 pub(super) fn layout(head: &str, ws: &str, op: &str, ops: &str, ops_col: usize, b: &[char], comment: usize) -> String {

@@ -33,7 +33,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{Conversion, Line, finish, is_ident, is_ident_start};
+use super::{Conversion, Line, c_rank, char_lit, finish, is_ident, is_ident_start, is_name, string_lit, text};
 use crate::Diagnostic;
 use crate::cpu::Cpu;
 use crate::cpu::lh5801::{LH5801, OPS, Shape, register};
@@ -159,10 +159,6 @@ fn trim(b: &[char], mut s: usize, mut e: usize) -> (usize, usize) {
     (s, e)
 }
 
-fn text(b: &[char], s: usize, e: usize) -> String {
-    b[s..e].iter().collect()
-}
-
 /// Whether `[s, e)` is one parenthesised group: `(` … the `)` that closes it.
 fn one_group(b: &[char], s: usize, e: usize) -> bool {
     e >= s + 2 && b[s] == '(' && b[e - 1] == ')' && matching(&b[..e], s) == Some(e - 1)
@@ -238,53 +234,6 @@ fn string_at(b: &[char], s: usize) -> Res<(Vec<u32>, usize)> {
             c if c.is_ascii() => bytes.push(c as u32),
             c => return Err((i - 1, format!("`{c}` is not ASCII: TASM's byte for it is not known"))),
         }
-    }
-}
-
-fn char_lit(v: u32) -> String {
-    match v {
-        0 => "'\\0'".into(),
-        9 => "'\\t'".into(),
-        10 => "'\\n'".into(),
-        13 => "'\\r'".into(),
-        39 => "'\\''".into(),
-        92 => "'\\\\'".into(),
-        0x20..=0x7E => format!("'{}'", char::from_u32(v).unwrap()),
-        _ => format!("0x{v:02X}"),
-    }
-}
-
-fn string_lit(bytes: &[u32]) -> String {
-    let mut s = String::from("\"");
-    for &v in bytes {
-        match v {
-            0 => s.push_str("\\0"),
-            9 => s.push_str("\\t"),
-            10 => s.push_str("\\n"),
-            13 => s.push_str("\\r"),
-            34 => s.push_str("\\\""),
-            92 => s.push_str("\\\\"),
-            0x20..=0x7E => s.push(char::from_u32(v).unwrap()),
-            _ => s.push_str(&format!("\\x{v:02X}")),
-        }
-    }
-    s.push('"');
-    s
-}
-
-/// cuasm's (C's) rank of a binary operator: higher binds tighter.
-fn rank(op: &str) -> u8 {
-    match op {
-        "*" | "/" | "%" => 10,
-        "+" | "-" => 9,
-        "<<" | ">>" => 8,
-        "<" | "<=" | ">" | ">=" => 7,
-        "==" | "!=" => 6,
-        "&" => 5,
-        "^" => 4,
-        "|" => 3,
-        "&&" => 2,
-        _ => 1,
     }
 }
 
@@ -369,7 +318,7 @@ impl<'a> Ex<'a> {
                 return Ok(());
             };
             if let Some(prev) = last
-                && rank(op) > rank(prev)
+                && c_rank(op) > c_rank(prev)
             {
                 return self.err(
                     self.i,
@@ -604,7 +553,7 @@ impl State {
             let close = b[i..].iter().position(|&c| c == ')').ok_or("`)` is missing after the parameters")?;
             let list = text(&b, i + 1, i + close);
             let ps: Vec<String> = list.split(',').map(|p| p.trim().to_string()).collect();
-            if ps.iter().any(|p| p.is_empty() || !p.chars().all(is_ident) || !p.starts_with(is_ident_start)) {
+            if ps.iter().any(|p| !is_name(p)) {
                 return Err(format!("`{name}`'s parameters are not converted"));
             }
             params = Some(ps);
@@ -1333,7 +1282,7 @@ fn directive(code: &str) -> (String, String) {
 
 fn flag_name(s: &str) -> Option<String> {
     let w = s.split_whitespace().next()?;
-    (w.starts_with(is_ident_start) && w.chars().all(is_ident)).then(|| w.to_string())
+    is_name(w).then(|| w.to_string())
 }
 
 pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<Conversion, Vec<Diagnostic>> {

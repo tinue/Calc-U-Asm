@@ -12,7 +12,7 @@
 
 use std::borrow::Cow;
 
-use super::{Cpu, Endian, Env, InsnError, fit_byte, fit_word, fmt_hex};
+use super::{Cpu, Endian, Env, InsnError, byte, eval_all, find_name, fmt_hex, no_form, sorted, word};
 use crate::expr::{BinOp, Expr, ExprKind, Operand};
 
 /// One operand of a table row (see the header of `tables/z80.toml`).
@@ -101,7 +101,7 @@ pub static Z80: Z80Cpu = Z80Cpu;
 
 /// The register `name` (any case) is, in lower case.
 pub(crate) fn register(name: &str) -> Option<&'static str> {
-    REGISTERS.iter().copied().find(|r| r.eq_ignore_ascii_case(name))
+    find_name(&REGISTERS, name)
 }
 
 /// The register an expression names, in lower case.
@@ -173,16 +173,8 @@ fn row<'a>(mnem: &str, ops: &'a [Operand]) -> Result<(&'static Op, Vals<'a>), In
     if let Some(Operand::Hash(_, s)) = ops.iter().find(|o| matches!(o, Operand::Hash(..))) {
         return Err(InsnError::At(Some(*s), "the z80 has no `#` operands".into()));
     }
-    let mut forms = Vec::new();
-    for o in OPS.iter().filter(|o| o.mnem == mnem) {
-        let form = o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", ");
-        let form = if form.is_empty() { format!("`{mnem}`") } else { format!("`{mnem} {form}`") };
-        if !forms.contains(&form) {
-            forms.push(form);
-        }
-    }
-    let span = ops.first().map(Operand::span);
-    Err(InsnError::At(span, format!("no form of `{mnem}` takes these operands; its forms: {}", forms.join(", "))))
+    let forms = OPS.iter().filter(|o| o.mnem == mnem);
+    Err(no_form(mnem, ops, forms.map(|o| o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", "))))
 }
 
 fn at(e: &Expr, m: String) -> InsnError {
@@ -206,10 +198,7 @@ impl Cpu for Z80Cpu {
         OPS.iter().any(|o| o.mnem.eq_ignore_ascii_case(word))
     }
     fn mnemonics(&self) -> Vec<&'static str> {
-        let mut m: Vec<&'static str> = OPS.iter().map(|o| o.mnem).collect();
-        m.sort_unstable();
-        m.dedup();
-        m
+        sorted(OPS.iter().map(|o| o.mnem))
     }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         row(mnem, ops).map(|(o, _)| o.size())
@@ -217,29 +206,17 @@ impl Cpu for Z80Cpu {
     fn encode(&self, mnem: &str, ops: &[Operand], env: &mut dyn Env, out: &mut Vec<u8>) -> Result<(), InsnError> {
         let (op, vals) = row(mnem, ops)?;
         // Every value first, so that each bad operand is reported.
-        let mut got = Vec::new();
-        let mut failed = false;
-        for e in vals.iter().flatten() {
-            match env.eval(e) {
-                Ok(v) => got.push(v),
-                Err(_) => failed = true,
-            }
-        }
-        if failed {
-            return Err(InsnError::Reported);
-        }
-        let mut vals = vals.iter().flatten().zip(got);
+        let mut got = eval_all(env, vals.iter().flatten().map(|e| &**e))?.into_iter();
         let start = out.len();
         let mut code = op.code;
         let mut disp = None;
         let mut tail = Vec::new();
-        for &shape in op.ops {
-            if matches!(shape, Shape::Reg(_) | Shape::Mem(_)) {
-                continue;
-            }
-            let (e, v) = vals.next().expect("a value per value shape");
+        // `vals` holds a value for each value shape of the row, None for a register.
+        for (&shape, e) in op.ops.iter().zip(&vals) {
+            let Some(e) = e else { continue };
+            let v = got.next().expect("a value per value shape");
             match shape {
-                Shape::Reg(_) | Shape::Mem(_) => unreachable!(),
+                Shape::Reg(_) | Shape::Mem(_) => {}
                 Shape::Idx(r) => {
                     if !(-128..=127).contains(&v) {
                         return Err(at(
@@ -251,11 +228,11 @@ impl Cpu for Z80Cpu {
                 }
                 Shape::Imm8 | Shape::Port => {
                     let what = if shape == Shape::Port { "a port number" } else { "a byte operand" };
-                    tail.push(fit_byte(v, what).map_err(|m| at(e, m))?);
+                    tail.push(byte(v, e, what)?);
                 }
                 Shape::Imm16 | Shape::Abs => {
                     let what = if shape == Shape::Imm16 { "a word operand" } else { "an address" };
-                    tail.extend(fit_word(v, what).map_err(|m| at(e, m))?.to_le_bytes());
+                    tail.extend(word(v, e, what, Endian::Little)?);
                 }
                 Shape::Rel => {
                     let next = env.pc() + op.size() as i64;
@@ -293,17 +270,16 @@ impl Cpu for Z80Cpu {
             }
         }
         match op.prefix {
-            0 => {}
-            p @ 0x01..=0xFF => out.push(p as u8),
-            p => out.extend(p.to_be_bytes()),
+            0 => out.push(code),
+            p @ 0x01..=0xFF => out.extend([p as u8, code]),
+            // DD CB d op: the displacement before the opcode.
+            p => {
+                out.extend(p.to_be_bytes());
+                out.push(disp.take().expect("a DD CB row has a displacement"));
+                out.push(code);
+            }
         }
-        if op.prefix > 0xFF {
-            out.push(disp.expect("a DD CB row has a displacement"));
-            out.push(code);
-        } else {
-            out.push(code);
-            out.extend(disp);
-        }
+        out.extend(disp);
         out.extend(tail);
         debug_assert_eq!(out.len() - start, op.size() as usize);
         Ok(())
