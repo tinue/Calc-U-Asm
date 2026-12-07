@@ -274,10 +274,7 @@ fn cpu_selection() {
         "`.cpu none` disagrees with --cpu test8"
     );
     assert_eq!(first_error(".cpu none\n.case 1, 2"), "`.case` is for cpu sc61860 only");
-    assert_eq!(
-        first_error(".machine pc1600"),
-        "`.machine pc1600` needs cpu z80, which is not available yet (milestone M3)"
-    );
+    assert_eq!(first_error(".machine pc1600"), "`.machine pc1600` is not available yet (milestone M3)");
 }
 
 #[test]

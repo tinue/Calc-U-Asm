@@ -7,4 +7,12 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["loadable"]
+# Loadable files (PLAN §6.1): the `.tap` of `.machine pc1403`, built by sharpdx. An embedder that has sharpdx
+# already (the emulators) can switch it off.
+loadable = ["dep:sharpdx"]
+
 [dependencies]
+# GPL-3.0 from v0.4.3; never 0.4.2 (Polyform Noncommercial). Without default features its only dependency is anyhow.
+sharpdx = { git = "https://github.com/tinue/Sharp-Data-Exchange", tag = "v0.4.3", default-features = false, optional = true }

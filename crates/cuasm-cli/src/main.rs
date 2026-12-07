@@ -13,8 +13,12 @@ options:
   --cpu NAME          the CPU when the source has no .cpu (none)
   -I DIR              look for includes in DIR as well (after the including file's directory)
   -D NAME=VALUE       set a `NAME ?= default` constant
-  -o FILE             the main output's file (default: SOURCE.bin beside the source)
+  -o FILE             the main output's file (default: SOURCE.bin, or SOURCE.tap, beside the source)
   -o BANK=FILE        the file of bank BANK (default: SOURCE-BANK.bin)
+  -f bin|load|bin,load  what to write per output: the plain bytes, the loadable file of the .machine
+                      (pc1403: .tap), or both. Default: load with .machine (outputs with size= stay bin), else bin
+  --raw               the same as -f bin
+  --name NAME         the name in the loadable file's header (default: the source's stem, upper case)
   --list              also write SOURCE.lst
   --sym               also write SOURCE.sym (`.SYMBOLS:` table)
   --debug             also write SOURCE.dbg.json (calcu-asm-debug)
@@ -82,6 +86,9 @@ struct Args {
     list: bool,
     sym: bool,
     debug: bool,
+    /// `-f`: (bin, load), when given.
+    formats: Option<(bool, bool)>,
+    name: Option<String>,
     source: String,
 }
 
@@ -94,6 +101,8 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
         list: false,
         sym: false,
         debug: false,
+        formats: None,
+        name: None,
         source: String::new(),
     };
     let mut source = None;
@@ -120,6 +129,21 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             "--list" => a.list = true,
             "--sym" => a.sym = true,
             "--debug" => a.debug = true,
+            "--raw" => a.formats = Some((true, false)),
+            "--name" => a.name = Some(value(&mut i, "--name", "")?),
+            _ if arg.starts_with("--name=") => a.name = Some(arg["--name=".len()..].to_string()),
+            _ if arg.starts_with("-f") => {
+                let f = value(&mut i, "-f", &arg[2..])?;
+                let (mut bin, mut load) = (false, false);
+                for part in f.split(',') {
+                    match part.trim() {
+                        "bin" => bin = true,
+                        "load" => load = true,
+                        p => return Err(format!("-f {f}: unknown format `{p}`; known: bin, load")),
+                    }
+                }
+                a.formats = Some((bin, load));
+            }
             "--cpu" => a.opts.cpu = Some(value(&mut i, "--cpu", "")?),
             "--max-errors" => {
                 let v = value(&mut i, "--max-errors", "")?;
@@ -172,7 +196,8 @@ fn base_of(source: &str) -> (PathBuf, String) {
     (dir, stem)
 }
 
-fn output_files(a: &Args, asm: &Assembly) -> Result<Vec<PathBuf>, String> {
+/// Per output: its file, and whether -o named it.
+fn output_files(a: &Args, asm: &Assembly) -> Result<Vec<(PathBuf, bool)>, String> {
     let (dir, _) = base_of(&a.source);
     for (bank, _) in &a.bank_outs {
         if !asm.outputs.iter().any(|o| o.bank.as_deref() == Some(bank)) {
@@ -188,9 +213,16 @@ fn output_files(a: &Args, asm: &Assembly) -> Result<Vec<PathBuf>, String> {
                 None => a.main_out.clone(),
                 Some(b) => a.bank_outs.iter().find(|(n, _)| n == b).map(|(_, f)| f.clone()),
             };
-            given.map(PathBuf::from).unwrap_or_else(|| dir.join(asm.default_file_name(i)))
+            match given {
+                Some(g) => (PathBuf::from(g), true),
+                None => (dir.join(asm.default_file_name(i)), false),
+            }
         })
         .collect())
+}
+
+fn file_name(p: &Path) -> String {
+    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 fn write(path: &Path, data: &[u8]) -> Result<(), String> {
@@ -210,12 +242,59 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         eprintln!("cuasm: {n} error{}; nothing written", if n == 1 { "" } else { "s" });
         return Ok(ExitCode::FAILURE);
     }
-    let files = output_files(&a, &asm)?;
-    if files.is_empty() {
+    let paths = output_files(&a, &asm)?;
+    if paths.is_empty() {
         eprintln!("cuasm: warning: the source produced no bytes; no binary written");
     }
-    for (o, f) in asm.outputs.iter().zip(&files) {
-        write(f, &o.bytes)?;
+    if a.formats.is_some_and(|(_, load)| load) && asm.machine.is_none() {
+        return Err("-f load: the source has no `.machine`, so there is no loadable file to write".into());
+    }
+    // Everything is built before anything is written, so a refused loadable file leaves no files behind.
+    let mut writes: Vec<(PathBuf, Vec<u8>)> = Vec::new();
+    let mut files = Vec::new(); // the plain file's name per output, for the debug info
+    let mut loadables = Vec::new();
+    for (i, (path, given)) in paths.iter().enumerate() {
+        let (mut bin, load) = a.formats.unwrap_or_else(|| {
+            let load = asm.wants_loadable(i);
+            (!load, load)
+        });
+        // The debug info names the plain file, which the emulator loads (PLAN §6.1).
+        bin |= a.debug;
+        let mut lf = None;
+        let mut bin_path = path.clone();
+        if load {
+            let l = match asm.loadable(i, a.name.as_deref()) {
+                Ok(l) => l,
+                Err(e) => {
+                    eprintln!("cuasm: error: {e}");
+                    eprintln!("cuasm: 1 error; nothing written");
+                    return Ok(ExitCode::FAILURE);
+                }
+            };
+            if let Some(note) = &l.name_note {
+                eprintln!("cuasm: warning: {note}");
+            }
+            // The loadable file always has its own extension; -o chooses the name in front of it. An -o that
+            // already has that extension names the loadable file, and the plain one gets `.bin`.
+            let lpath = path.with_extension(l.extension);
+            if *given && lpath == *path {
+                bin_path = path.with_extension("bin");
+            }
+            lf = Some(cuasm::LoadableFile {
+                file: file_name(&lpath),
+                format: l.format.to_string(),
+                header_len: l.header_len,
+            });
+            writes.push((lpath, l.bytes));
+        }
+        if bin {
+            writes.push((bin_path.clone(), asm.outputs[i].bytes.clone()));
+        }
+        files.push(file_name(&bin_path));
+        loadables.push(lf);
+    }
+    for (p, data) in &writes {
+        write(p, data)?;
     }
     // Side files go beside the main binary when -o names it, else beside the source.
     let side_base = match &a.main_out {
@@ -236,9 +315,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         write(&side(".sym"), asm.sym_file().as_bytes())?;
     }
     if a.debug {
-        let names: Vec<String> =
-            files.iter().map(|f| f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).collect();
-        write(&side(".dbg.json"), asm.debug_json_with(&names).as_bytes())?;
+        write(&side(".dbg.json"), asm.debug_json_files(&files, &loadables).as_bytes())?;
     }
     Ok(ExitCode::SUCCESS)
 }

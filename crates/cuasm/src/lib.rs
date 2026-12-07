@@ -12,6 +12,8 @@ mod expr;
 mod json;
 mod lexer;
 mod listing;
+#[cfg(feature = "loadable")]
+mod loadable;
 mod md5;
 mod parser;
 
@@ -22,6 +24,8 @@ use std::collections::HashMap;
 
 pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
 pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
+#[cfg(feature = "loadable")]
+pub use loadable::Loadable;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -146,6 +150,17 @@ pub struct Output {
     pub start: u32,
     pub bytes: Vec<u8>,
     pub fill: u8,
+    /// The output has a `size=`: a ROM image, which stays a raw `.bin` by default (PLAN §6.1).
+    pub sized: bool,
+}
+
+/// The loadable file written beside an output, as the debug info records it (`outputs[].loadable`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoadableFile {
+    pub file: String,
+    pub format: String,
+    /// None when the payload is not kept whole after a header (a tape interleaves checksums).
+    pub header_len: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -228,6 +243,8 @@ pub(crate) struct Row {
 #[derive(Clone, Debug)]
 pub struct Assembly {
     pub cpu: Option<String>,
+    /// The `.machine`, which chooses the loadable file format.
+    pub machine: Option<String>,
     pub outputs: Vec<Output>,
     pub symbols: Vec<Symbol>,
     pub lines: Vec<LineRecord>,
@@ -295,7 +312,12 @@ impl Assembly {
 
     /// `calcu-asm-debug` JSON with the given file name per output.
     pub fn debug_json_with(&self, files: &[String]) -> String {
-        json::debug_json(self, files)
+        json::debug_json(self, files, &[])
+    }
+
+    /// `calcu-asm-debug` JSON with the file name per output and the loadable file written beside it, if any.
+    pub fn debug_json_files(&self, files: &[String], loadables: &[Option<LoadableFile>]) -> String {
+        json::debug_json(self, files, loadables)
     }
 
     /// The `.SYMBOLS:` table Calc-U reads: `HHHH name` per line, sorted by address. Constants outside

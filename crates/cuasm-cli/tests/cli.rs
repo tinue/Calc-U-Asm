@@ -83,3 +83,53 @@ fn convert_from_sc61_then_assemble() {
     let (code, err) = cuasm(&d, &["convert", "--from", "zasm", "old.asm"]);
     assert_eq!((code, err.trim()), (1, "cuasm: error: converting from zasm arrives with milestone M3"));
 }
+
+#[test]
+fn machine_pc1403_writes_a_tape() {
+    let d = workdir("tape");
+    let src = ".cpu sc61860\n.machine pc1403\n.org 0x8030\nlia 1\nrtn\n.bank ROM, base=0x4000, size=2\n.db 1\n";
+    std::fs::write(d.join("count.asm"), src).unwrap();
+    let ls = |d: &PathBuf| {
+        let mut v: Vec<String> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n != "count.asm")
+            .collect();
+        v.sort();
+        for n in &v {
+            std::fs::remove_file(d.join(n)).unwrap();
+        }
+        v
+    };
+    // Default: the tape; the ROM image (size=) stays plain.
+    let (code, err) = cuasm(&d, &["count.asm"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let tap = std::fs::read(d.join("count.tap")).unwrap();
+    assert_eq!(ls(&d), ["count-ROM.bin", "count.tap"]);
+    assert_eq!(tap[0], 0x76, "a CSAVE M image starts with its type");
+    assert_eq!(cuasm(&d, &["--raw", "count.asm"]).0, 0);
+    assert_eq!(ls(&d), ["count-ROM.bin", "count.bin"]);
+    assert_eq!(cuasm(&d, &["-f", "bin,load", "count.asm"]).0, 0);
+    assert_eq!(ls(&d), ["count-ROM.bin", "count-ROM.tap", "count.bin", "count.tap"]);
+    // --debug also writes the plain file, which the debug info names beside the tape.
+    assert_eq!(cuasm(&d, &["-o", "x.tap", "--debug", "count.asm"]).0, 0);
+    let dbg = std::fs::read_to_string(d.join("x.dbg.json")).unwrap();
+    assert!(
+        dbg.contains("\"file\": \"x.bin\", \"start\": 32816, \"size\": 3, \"md5\": \"")
+            && dbg.contains("\"loadable\": {\"file\": \"x.tap\", \"format\": \"pc1403-tap\", \"header_len\": null}"),
+        "{dbg}"
+    );
+    assert_eq!(ls(&d), ["count-ROM.bin", "x.bin", "x.dbg.json", "x.tap"]);
+    // -o chooses the name; the tape keeps its extension.
+    assert_eq!(cuasm(&d, &["-o", "w.bin", "count.asm"]).0, 0);
+    assert_eq!(ls(&d), ["count-ROM.bin", "w.tap"]);
+    let (code, err) = cuasm(&d, &["--name", "toolongname", "count.asm"]);
+    assert_eq!(code, 0);
+    assert_eq!(err, "cuasm: warning: the tape name is `TOOLONG`: a PC-1403 tape name has at most 7 characters\n");
+    ls(&d);
+
+    std::fs::write(d.join("plain.asm"), ".cpu sc61860\n.org 0\nrtn\n").unwrap();
+    let (code, err) = cuasm(&d, &["-f", "load", "plain.asm"]);
+    assert_eq!(code, 2);
+    assert!(err.starts_with("cuasm: error: -f load: the source has no `.machine`"), "{err}");
+}

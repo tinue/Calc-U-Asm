@@ -46,7 +46,7 @@ fn array(out: &mut String, key: &str, items: Vec<String>, last: bool) {
     let _ = writeln!(out, "  ]{comma}");
 }
 
-pub(crate) fn debug_json(a: &Assembly, files: &[String]) -> String {
+pub(crate) fn debug_json(a: &Assembly, files: &[String], loadables: &[Option<crate::LoadableFile>]) -> String {
     let mut out = String::from("{\n");
     let _ = writeln!(out, "  \"format\": \"calcu-asm-debug\",");
     let _ = writeln!(out, "  \"version\": 1,");
@@ -69,8 +69,18 @@ pub(crate) fn debug_json(a: &Assembly, files: &[String]) -> String {
             .enumerate()
             .map(|(i, o)| {
                 let file = files.get(i).map(|f| str(f)).unwrap_or_else(|| "null".into());
+                // Only when a loadable file is written, so sources without `.machine` keep their JSON.
+                let loadable = match loadables.get(i) {
+                    Some(Some(l)) => format!(
+                        ", \"loadable\": {{\"file\": {}, \"format\": {}, \"header_len\": {}}}",
+                        str(&l.file),
+                        str(&l.format),
+                        opt_num(l.header_len)
+                    ),
+                    _ => String::new(),
+                };
                 format!(
-                    "{{\"bank\": {}, \"number\": {}, \"file\": {file}, \"start\": {}, \"size\": {}, \"md5\": \"{}\"}}",
+                    "{{\"bank\": {}, \"number\": {}, \"file\": {file}, \"start\": {}, \"size\": {}, \"md5\": \"{}\"{loadable}}}",
                     opt_str(o.bank.as_deref()),
                     opt_num(o.number),
                     o.start,

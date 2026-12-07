@@ -309,6 +309,8 @@ struct Asm<'a> {
     diags: Diags,
     cpu: Option<&'static dyn Cpu>,
     cpu_span: Option<Span>,
+    /// `.machine`: the name and the directive.
+    machine: Option<(String, Span)>,
     defines_used: HashSet<String>,
     // pass 1
     outs: Vec<OutState>,
@@ -334,6 +336,7 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         diags: Diags::new(opts.max_errors),
         cpu: None,
         cpu_span: None,
+        machine: None,
         defines_used: HashSet::new(),
         outs: vec![OutState { fill: 0xFF, ..Default::default() }],
         cur: 0,
@@ -435,6 +438,16 @@ impl<'a> Asm<'a> {
                     Err(e) => self.diags.error(path_span, format!("cannot read {file}: {e}")),
                 },
                 Dir::Cpu(name, name_span) => self.set_cpu(&name, name_span, span),
+                Dir::Machine(name, _) => match &self.machine {
+                    Some((_, prev)) => {
+                        let prev = *prev;
+                        self.diags.push(
+                            Diagnostic::error(Some(span), "`.machine` is given twice")
+                                .with_note(Some(prev), "first given here"),
+                        )
+                    }
+                    None => self.machine = Some((name, span)),
+                },
                 _ => {}
             }
         }
@@ -789,13 +802,25 @@ impl<'a> Asm<'a> {
                 (true, 0, false)
             }
             Dir::Machine(name, name_span) => {
-                let msg = if name == "pc1600" {
-                    "`.machine pc1600` needs cpu z80, which is not available yet (milestone M3)".to_string()
-                } else {
-                    format!("unknown machine `{name}`; known: pc1600")
+                // The machine, the CPU it needs, and the milestone that brings it.
+                let (needs, later) = match name.as_str() {
+                    "pc1403" => ("sc61860", None),
+                    "pc1500" => ("lh5801", Some("M2")),
+                    "pc1600" => ("z80", Some("M3")),
+                    _ => {
+                        self.diags.error(*name_span, format!("unknown machine `{name}`; known: pc1403"));
+                        return fail;
+                    }
                 };
-                self.diags.error(*name_span, msg);
-                fail
+                if let Some(m) = later {
+                    self.diags.error(*name_span, format!("`.machine {name}` is not available yet (milestone {m})"));
+                    return fail;
+                }
+                if self.cpu.map(|c| c.name()) != Some(needs) {
+                    self.diags.error(*name_span, format!("`.machine {name}` needs cpu {needs}"));
+                    return fail;
+                }
+                (true, 0, false)
             }
             Dir::Case(..) => {
                 if self.cpu.map(|c| c.name()) != Some("sc61860") {
@@ -1102,7 +1127,14 @@ impl<'a> Asm<'a> {
             .zip(bufs)
             .filter_map(|(o, b)| {
                 let (start, _) = o.range?;
-                Some(Output { bank: o.name.clone(), number: o.number, start, bytes: b?, fill: o.fill })
+                Some(Output {
+                    bank: o.name.clone(),
+                    number: o.number,
+                    start,
+                    bytes: b?,
+                    fill: o.fill,
+                    sized: o.size.is_some(),
+                })
             })
             .collect();
         (outputs, rows, records)
@@ -1329,6 +1361,7 @@ impl<'a> Asm<'a> {
         });
         Assembly {
             cpu: self.cpu.map(|c| c.name().to_string()),
+            machine: self.machine.as_ref().map(|(m, _)| m.clone()),
             outputs,
             symbols,
             lines: records,

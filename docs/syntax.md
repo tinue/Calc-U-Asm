@@ -89,7 +89,7 @@ defined: `LEN = $ - TEXT`.
 | Directive | Meaning |
 |---|---|
 | `.cpu NAME` | Once, before the first byte. `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian). Planned: `lh5801`, `lh5803` (M2), `z80` (M3). |
-| `.machine NAME` | A machine's fixed pseudo-instructions. `pc1600` (with `.cpu z80`) enables `farcall` (M3). |
+| `.machine NAME` | The target machine, once; it needs its CPU. It chooses the loadable file (§9) and the machine's fixed pseudo-instructions. This build: `pc1403` (with `.cpu sc61860`). Planned: `pc1500` (M2); `pc1600` (M3), which enables `farcall`. |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
 | `.bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]` | Starts or continues an output with its own address space (§6). |
 | `.phase ADDR` / `.dephase` | Assemble for run address ADDR while the bytes continue at the load position. No `.org` or `.bank` inside. |
@@ -155,10 +155,21 @@ by the same path is read once, §5), and diagnostics without a place come last. 
 
 | File | Option | Content |
 |---|---|---|
-| `X.bin`, `X-BANK.bin` | always | the bytes of each output, gaps filled |
+| `X.bin`, `X-BANK.bin` | without `.machine`, `-f bin`, `--raw` | the bytes of each output, gaps filled |
+| `X.tap`, `X-BANK.tap` | with `.machine pc1403`, `-f load` | the loadable file: a `CSAVE M` tape image (name, start address, the bytes with their checksums), built by sharpdx |
 | `X.lst` | `--list` | every source line with address and bytes (4 per row), includes and banks marked, symbols by name and by value |
 | `X.sym` | `--sym` | `.SYMBOLS:` then `HHHH name` per symbol in 0..FFFF, by address (the format Calc-U reads); see below |
 | `X.dbg.json` | `--debug` | `calcu-asm-debug` version 1, below |
+
+**Which files.** With a `.machine`, each output is written as its loadable file; an output with `size=` is a ROM
+image and stays a plain `.bin`. `-f bin`, `-f load` or `-f bin,load` choose for every output, and `--raw` is
+`-f bin`. `-f load` without `.machine` is an error. `--debug` always writes the plain file too, because the debug
+info names it. A loadable file keeps its extension: `-o FILE` chooses the name in front of it (`-o w.bin` gives
+`w.tap`), and an `-o` that already ends in it names the loadable file, the plain file then getting `.bin`.
+
+**The name** in a loadable file's header is `--name NAME`, else the source's stem, in upper case. A PC-1403 tape
+name holds at most 7 characters of the PC-1403 character set: a longer name is cut with a warning, any other
+character is an error.
 
 `calcu-asm-debug` version 1:
 
@@ -178,6 +189,9 @@ by the same path is read once, §5), and diagnostics without a place come last. 
   the mnemonic or directive.
 - `symbols[].kind` is `label`, `local` or `const`; `output` is set for labels; `bank` is the number of §7,
   `null` for a symbol without one (a label in an output without `number=`, a constant without `@`).
+- `outputs[].loadable` is present when a loadable file was written beside the output: `{"file", "format",
+  "header_len"}`. `format` is `pc1403-tap`; `header_len` is the length of a header in front of the unchanged bytes,
+  `null` for the tape, whose checksums are interleaved.
 - `phases` has one record per `.phase` … `.dephase`: the output, the load and run address of its first byte, and
   its `size` in bytes. Two phases give two records.
 
