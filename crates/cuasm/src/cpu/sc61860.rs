@@ -175,7 +175,9 @@ impl Cpu for Sc61860 {
             Kind::RelFwd | Kind::RelBack => {
                 let e = value(&ops[0])?;
                 let target = env.eval(e)?;
-                let d = target - next;
+                let Some(d) = target.checked_sub(next) else {
+                    return Err(InsnError::At(Some(e.span), format!("jump target {target} is out of range")));
+                };
                 let (code, n) = match pair(mnem) {
                     Some((p, m)) => {
                         if d >= 0 {
@@ -351,6 +353,7 @@ mod tests {
             vec![0x2C, 0x00, 0x39, 0x03, 0x3A, 0x03, 0x2B, 0x07, 0x29, 0x01]
         );
         assert_eq!(bytes(".org 0x100\nX: jr X + 256\njr X - 252"), vec![0x2C, 0xFF, 0x2D, 0xFF]);
+        assert_eq!(first_error("jrz ~0x7FFF_FFFF_FFFF_FFFF"), "jump target -9223372036854775808 is out of range");
         assert_eq!(first_error(".org 0x100\nX: jr X + 257"), "jump target out of range: 256 bytes ahead, at most 255");
         assert_eq!(first_error(".org 0x100\nX: jr X - 255"), "jump target out of range: 256 bytes back, at most 255");
         assert_eq!(

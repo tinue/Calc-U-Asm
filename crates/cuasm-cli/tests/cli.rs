@@ -91,10 +91,10 @@ fn convert_from_sc61_then_assemble() {
     assert_eq!(code, 0, "{err}");
     assert_eq!(std::fs::read(d.join("new.bin")).unwrap(), vec![0x02, 0x41, 0x29, 0x03]);
 
-    std::fs::write(d.join("bad.asm"), "        ORG $8000\n        IF X\n").unwrap();
+    std::fs::write(d.join("bad.asm"), "        ORG $8000\n        DS 3\n").unwrap();
     let (code, err) = cuasm(&d, &["convert", "--from", "sc61", "bad.asm", "-o", "bad2.asm"]);
     assert_eq!(code, 1);
-    assert!(err.starts_with("bad.asm:2:9: error: sc61 `IF` is not converted"), "{err}");
+    assert!(err.starts_with("bad.asm:2:9: error: sc61 `DS` is not converted"), "{err}");
     assert!(!d.join("bad2.asm").exists());
     let (code, err) = cuasm(&d, &["convert", "--from", "zasm", "old.asm"]);
     assert_eq!((code, err.trim()), (1, "cuasm: error: converting from zasm arrives with milestone M3"));
