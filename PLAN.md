@@ -713,17 +713,18 @@ Each milestone ends with a proof that can be shown.
 - `cuasm-wasm` (wasm-bindgen), packed into the `.vsix`; the extension assembles in memory from the editor's text,
   shows diagnostics while typing, and stops calling the `cuasm` program. The CLI path of M1 is retired in the
   extension; M2 and M3 then reach the extension with no change there.
-- **Where the `.wasm` comes from** (proposed 2026-12-07, to be confirmed). The SDK commits no built tool and builds
-  its `.vsix` locally (`tools/release.py`, released as SDK v0.1.0), so the `.wasm` is pinned like the `cuasm`
-  binary: cuasm's release workflow adds a `cuasm-wasm.tar.gz` asset (`.wasm` + JS glue) to `SHA256SUMS`; the
-  SDK's `install.sh` builds it from the pinned commit when cargo, the `wasm32-unknown-unknown` target and a
-  matching `wasm-bindgen-cli` are present, else downloads and checks the asset, into `toolchain/wasm/`;
-  `package_vscode_extension.py` takes it from there and fails without it. Order: cuasm v0.2.0 with the asset, then
-  the SDK re-pins and releases 0.2.0 with the WASM extension. `c1403.cuasmPath` / `$CALCU_CUASM` and the
+- **Where the `.wasm` comes from** (decided 2026-12-07): **cuasm builds it, the SDK only downloads it.** The
+  `.wasm` is the same on every platform, so cuasm's release publishes one `cuasm-wasm.tar.gz` asset (`.wasm` + JS
+  glue, from `wasm-bindgen` at the version `Cargo.lock` pins) listed in `SHA256SUMS`, and its `release` checks run
+  the WASM-vs-CLI test (Proof). The SDK pins that release and the asset's SHA-256 beside the `cuasm` pin; its
+  `install.sh` downloads and checks it into `toolchain/wasm/`, never builds it (no Rust or wasm toolchain needed).
+  `package_vscode_extension.py` takes it from there and fails without it; a released `.vsix` carries it, so its
+  users download nothing. For work across both repos before a cuasm release, `CUASM_WASM_DIR` points the SDK at a
+  local build instead (never used by `release`). The SDK commits no `.wasm`. Order: cuasm v0.2.0 with the asset,
+  then the SDK re-pins and releases 0.2.0 with the WASM extension. `c1403.cuasmPath` / `$CALCU_CUASM` and the
   `c1403-cuasm` problem matcher leave the extension.
 - **Proof:** the c1403 template and the Calc-U sc61 fixtures give byte-identical outputs and the same debug info
-  through WASM as through the CLI (a test among cuasm's `release` checks runs both under node; the SDK's
-  `tools/check` runs it too); the extension works with no `toolchain/bin/cuasm`.
+  through WASM as through the CLI (a test among cuasm's `release` checks runs both under node); the extension works with no `toolchain/bin/cuasm`.
 
 **M1d: load over DAP, edit and continue (after M1c; mostly Calc-U work)**
 
