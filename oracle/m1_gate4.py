@@ -4,7 +4,9 @@
 For each of Calc-U-1403's sc61 fixtures (`products/calc-u-1403/tests/fixtures/sc61/NAME.asm`), `count` among them
 (the c1403 template in its sc61 form, as the SDK had it until it switched to cuasm), this script:
 
-1. converts the source with `cuasm convert --from sc61`, with the SDK's PC1403.inc (cuasm syntax) beside it;
+1. converts the source with `cuasm convert --from sc61`, with the include they were made with beside it
+   (oracle/expected/m1_gate4_PC1403.inc: the SDK's PC1403.inc at its switch, cuasm syntax; the SDK's own has
+   moved on since, e.g. FAR_LCD_CURSOR is FAR_LCD_DRAW_CURSOR there, which sc61's frozen listings cannot know);
 2. assembles it with `cuasm --debug` and checks that its binary equals sc61's (the fixture's `.bin`);
 3. writes the converted source, the binary and the `.dbg.json` into `fixtures/cuasm/`.
 
@@ -15,7 +17,7 @@ through the emulator's listing reader, the maps address → (file name, line, by
 PC1403.inc is not copied into the fixtures: neither reader reads sources, and the binaries are checked here.
 
 Usage: oracle/m1_gate4.py [--cuasm PATH] [--check]   (--check: write nothing, only report differences)
-Env:   CALCU_DIR (default ../Calc-U), CALCU_SDK_DIR (../Calc-U-SDK)
+Env:   CALCU_DIR (default ../Calc-U)
 """
 
 import argparse
@@ -28,9 +30,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 CALCU = Path(os.environ.get("CALCU_DIR", REPO.parent / "Calc-U"))
-SDK = Path(os.environ.get("CALCU_SDK_DIR", REPO.parent / "Calc-U-SDK"))
 FIXTURES = CALCU / "products" / "calc-u-1403" / "tests" / "fixtures"
-INCLUDE = SDK / "machines" / "pc1403" / "include" / "PC1403.inc"
+INCLUDE = REPO / "oracle" / "expected" / "m1_gate4_PC1403.inc"
 NAMES = ["count", "dapdemo", "data", "farcall", "opcodes", "rom0a"]
 
 
