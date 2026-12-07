@@ -11,14 +11,15 @@ Cases, each a one-instruction source at ORG $1000 in sc61 syntax:
 Disagreements must be on the written allow-list below, each with its reason; any other one fails the gate, and so
 does an allow-list entry that no longer occurs.
 
-sc61 is the copy PC-1403-ROM-Dev builds (disasm/tools/build-sc61.sh) into disasm/tools/bin/sc61.
+Frozen (PLAN §8.1, at the PC-1403's switch, 2026-12-07): sc61's answer for every case, its bytes or "refused", is
+in oracle/expected/m1_sweep_sc61.txt, and the gate compares cuasm against that file; it needs no sc61. A case
+without a line there fails. `--sc61 PATH --write-expected` writes the file again from a running sc61 (the copy
+PC-1403-ROM-Dev builds with disasm/tools/build-sc61.sh), until sc61 goes in the cleanup after M3.
 
-Usage: oracle/m1_sweep.py [--cuasm PATH] [--sc61 PATH] [-v]
-Env:   CUASM_SHARP (default ~/Development/sharp)
+Usage: oracle/m1_sweep.py [--cuasm PATH] [--sc61 PATH [--write-expected]] [-v]
 """
 
 import argparse
-import os
 import shutil
 import subprocess
 import sys
@@ -26,8 +27,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SHARP = Path(os.environ.get("CUASM_SHARP", Path.home() / "Development" / "sharp"))
-SC61 = SHARP / "PC-1403" / "PC-1403-ROM-Dev" / "disasm" / "tools" / "bin" / "sc61"
+EXPECTED = REPO / "oracle" / "expected" / "m1_sweep_sc61.txt"
 ORG = 0x1000
 
 # sc61's table (SC61860.h, Rev 0.04): mnemonic -> operand kind.
@@ -91,6 +91,25 @@ def sc61(tool, d: Path, line: str):
     return None
 
 
+def read_expected() -> dict:
+    """line -> bytes, or None for refused."""
+    out = {}
+    for row in EXPECTED.read_text().splitlines():
+        if not row or row.startswith("#"):
+            continue
+        line, ans = row.split("\t")
+        out[line] = None if ans == "refused" else bytes.fromhex(ans)
+    return out
+
+
+def write_expected(answers: dict):
+    EXPECTED.parent.mkdir(exist_ok=True)
+    rows = ["# sc61 Rev 0.04's answer per oracle/m1_sweep.py case (source line, TAB, bytes in hex or `refused`),",
+            "# frozen at the PC-1403's switch to cuasm (PLAN §8.1). Written by m1_sweep.py --sc61 PATH --write-expected."]
+    rows += [f"{line}\t{b.hex().upper() if b is not None else 'refused'}" for line, b in answers.items()]
+    EXPECTED.write_text("\n".join(rows) + "\n")
+
+
 def cuasm(tool, d: Path, line: str):
     src = d / "c.asm"
     src.write_text(f"        ORG ${ORG:04X}\n        {line}\n")
@@ -109,18 +128,28 @@ def cuasm(tool, d: Path, line: str):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
-    ap.add_argument("--sc61", default=str(SC61))
+    ap.add_argument("--sc61", help="ask this sc61 instead of the expected file")
+    ap.add_argument("--write-expected", action="store_true", help="with --sc61: write its answers to the expected file")
     ap.add_argument("-v", action="store_true", help="print every case")
     args = ap.parse_args()
-    if not Path(args.sc61).exists():
+    if args.write_expected and not args.sc61:
+        ap.error("--write-expected needs --sc61")
+    if args.sc61 and not Path(args.sc61).exists():
         print(f"{args.sc61} missing: run PC-1403-ROM-Dev/disasm/tools/build-sc61.sh", file=sys.stderr)
         return 2
+    expected = None if args.sc61 else read_expected()
+    answers = {}
 
     d = Path(tempfile.mkdtemp(prefix="cuasm-sweep-"))
     bad, seen_allow, n_same, n_refused = 0, set(), 0, 0
     try:
         for line in cases():
-            old = sc61(args.sc61, d, line)
+            if expected is not None and line not in expected:
+                bad += 1
+                print(f"! {line:22} not in {EXPECTED.relative_to(REPO)}")
+                continue
+            old = expected[line] if expected is not None else sc61(args.sc61, d, line)
+            answers[line] = old
             new, why = cuasm(args.cuasm, d, line)
             fmt = lambda b: b.hex().upper() if b is not None else "refused"  # noqa: E731
             if old == new:
@@ -138,6 +167,9 @@ def main() -> int:
                 print(f"! {line:22} sc61 {fmt(old)}, cuasm {fmt(new)}  {why}")
     finally:
         shutil.rmtree(d)
+    if args.write_expected:
+        write_expected(answers)
+        print(f"wrote {EXPECTED.relative_to(REPO)} ({len(answers)} cases)")
     stale = (set(ALLOW) | set(ALLOW_DIFF)) - seen_allow
     for s in sorted(stale):
         print(f"! allow-list entry `{s}` did not occur")
