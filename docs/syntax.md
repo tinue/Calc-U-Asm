@@ -1,7 +1,8 @@
 # cuasm syntax
 
-*Draft for review (M0, 2026-12-06). Once reviewed it is frozen: a change after that is a decision of its own. Points
-that go beyond PLAN.md §2–§3 are marked **(M0)**.*
+*Draft for review (M0, 2026-12-06; clarified 2026-12-07 after review: the edge cases below are written down as
+cuasm already behaves, no rule changed). Once reviewed it is frozen: a change after that is a decision of its own.
+Points that go beyond PLAN.md §2–§3 are marked **(M0)**.*
 
 One syntax for every CPU; only mnemonics and operand forms differ. Mnemonics, register names and directives are
 case-insensitive and written in lower case; symbols are case-sensitive.
@@ -17,8 +18,10 @@ NAME ?= expression                     [; comment]
 - A **label** ends in a colon, so a mnemonic may start in column 0 and a label may stand alone.
 - A **comment** runs from `;` to the end of the line (a `;` inside a string or character literal is not one).
 - A **constant** cannot share its line with a label.
-- **Identifiers** are `[A-Za-z_][A-Za-z0-9_]*`, any length. A name that is a register of the current CPU cannot
-  be defined as a symbol.
+- **Identifiers** are `[A-Za-z_][A-Za-z0-9_]*`, any length. A name that is a register of the current CPU, in any
+  case, cannot be defined as a symbol: with register `a`, neither `a` nor `A` can be a label or a constant.
+- **A name is defined once.** A label defined again, or a label and a constant of the same name, is an error; a
+  constant may only be repeated with the same value (§5).
 
 ## 2. Local labels
 
@@ -34,35 +37,49 @@ constant `Global.x`. **(M0)** A name holds at most one dot: `Global.local`.
 | decimal | `23`, `1_000` | `_` may separate digits in every form |
 | hex | `0x7C01` | the only hex form |
 | binary | `0b1010_0101` | the only binary form |
-| character | `'A'`, `'\n'`, `'\x1B'` | the byte's value |
+| character | `'A'`, `'\n'`, `'\x1B'` | exactly one byte; its value 0..255 |
 | string | `"COUNT\0"` | only as a whole `.db` item |
 
-Escapes: `\\ \" \' \0 \n \r \t \xNN`. Other than through escapes, literals hold printable ASCII only.
+Escapes: `\\ \" \' \0 \n \r \t \xNN`, where `\xNN` takes exactly two hex digits (0x00..0xFF). Characters
+and strings are written in printable ASCII (0x20..0x7E); every other byte, `'\xFF'` included, only through an escape.
+
+A string is a `.db` item of its own: `.db "AB", 0` is fine; `"A" + 1`, `.dw "AB"` and `X = "A"` are errors.
 
 `$` is the current address and nothing else. The old forms are errors that name the new one: `$7C01`, `7C01H`,
 `%1010`, `&7C`, sdas `.` for the current address, `<x` and `>x`, `EQU`, `ORG`, `DB`, `defb`, `.ascii` and the like.
 
 ## 4. Expressions
 
-64-bit signed. Precedence as in C, from high to low:
+64-bit signed, two's complement. Precedence as in C, from high to low:
 
 1. unary `-` `+` `~` `!`
 2. `*` `/` `%` (division truncates toward zero)
 3. `+` `-`
-4. `<<` `>>` (arithmetic; the count must be 0..63)
-5. `<` `<=` `>` `>=`
-6. `==` `!=`
+4. `<<` `>>` (the count must be 0..63; `>>` is arithmetic: it fills with the sign, so `-8 >> 1` is `-4`)
+5. `<` `<=` `>` `>=` (0 or 1)
+6. `==` `!=` (0 or 1)
 7. `&`
 8. `^`
 9. `|`
 10. `&&` (does not evaluate its right side when the left is 0)
 11. `||` (does not evaluate its right side when the left is not 0)
+
+`!`, `&&` and `||` also give 0 or 1.
 12. `c ? a : b`
 
 Functions: `lo(x)` = `x & 0xFF`, `hi(x)` = `(x >> 8) & 0xFF`, `bank(sym)` (§7).
 
 **No silent truncation.** A byte field takes −128..255, a word field −32768..65535; anything else is an error that
-names the value and the field. Overflow of the 64-bit arithmetic and division by zero are errors.
+names the value and the field. Byte fields are `.db` items, the `.ds` fill, a CPU's byte operands and the key of
+`.case`; word fields are `.dw` items, a CPU's word operands and the address of `.case`. Operands a CPU encodes
+otherwise have the range its encoding allows, given with the CPU: relative jumps (a distance, not a value), sc61860
+`lp` 0..63 and `cal` 0..0x1FFF, and so on. `lo()` and `hi()` always give 0..255.
+
+Any result outside the 64-bit range is an error: `<<` that loses bits (`1 << 63` included), `-` of the most
+negative value, and `+ - * /` that overflow. Division by zero is an error.
+
+**Forward references** are allowed wherever a value is only needed in pass 2: instruction operands, `.db`, `.dw`,
+`.case`, `.assert` and constants. Values needed in pass 1 are the exception (§6).
 
 **`$`** is the address of the start of the statement. In a constant it is the address where the constant is
 defined: `LEN = $ - TEXT`.
@@ -78,15 +95,16 @@ defined: `LEN = $ - TEXT`.
 | `.phase ADDR` / `.dephase` | Assemble for run address ADDR while the bytes continue at the load position. No `.org` or `.bank` inside. |
 | `.include "file"` | Text include, nested; a cycle is an error. Looked up beside the including file, then in `-I` folders. |
 | `.incbin "file" [, offset [, len]]` | The file's bytes. |
-| `.db` (`.byte`) | Bytes: expressions, characters, strings. |
-| `.dw` (`.word`) | 16-bit words in the CPU's byte order. |
+| `.db` (`.byte`) | Bytes: a comma-separated list of at least one item; each an expression (a byte field) or a string. |
+| `.dw` (`.word`) | 16-bit words in the CPU's byte order: a comma-separated list of at least one expression. |
 | `.ds N [, fill]` | N bytes of `fill` (default: the output's fill byte). They count as written. |
-| `.case K, ADDR` | sc61860 only: a jump-table entry, byte K then the big-endian word ADDR. |
+| `.case K, ADDR` | sc61860 only (an error with any other CPU): a jump-table entry, byte K then the big-endian word ADDR. |
 | `.assert expr [, "message"]` | An error when expr is 0, checked in pass 2. |
-| `NAME = expr [@ bank]` | A constant, optionally with a bank (§7). |
-| `NAME ?= expr` | A constant whose value `-D NAME=value` replaces. |
+| `NAME = expr [@ bank]` | A constant, optionally with a bank (§7). `bank` is an expression whose value is the bank number, not a `.bank` name. |
+| `NAME ?= expr` | A constant whose value `-D NAME=value` replaces. It takes no `@ bank`. |
 
-A constant may be defined again with the same value (an include read twice); another value is an error.
+A constant may be defined again with the same value (an include read twice); another value is an error. Values are
+compared once evaluated, so `A = B + 1` twice is fine wherever `B` is defined, and so is `A = 3` after `A = 1 + 2`.
 `-D NAME=…` for a constant defined with `=` is an error **(M0)**; a `-D` no `?=` uses is a warning.
 
 Not in the language: `.if`/`.else`, macros, `.area`, `.globl`, relocation, `.end`, `.list`/`.nolist`, `.align`.
@@ -98,12 +116,24 @@ Not in the language: `.if`/`.else`, macros, `.area`, `.globl`, relocation, `.end
   A later `.bank NAME` continues it; options given again must be the same. A new bank's location counter starts at
   `base=`, else 0.
 - An output starts at `base=`, else at its lowest written byte, and ends at `start + size=`, else after its highest
-  written byte. Bytes below the base or past the size are errors. Gaps take the fill byte (default 0xFF).
+  written byte. Gaps take the fill byte (default 0xFF).
 - An output with no bytes and no `size=` is not written.
-- `.phase RUN` … `.dephase`: labels and `$` use RUN, the bytes stay where they are. Listings show `load>run`; the
-  debug info records the phase.
-- **Cross-bank references.** An instruction that names a label of another bank whose address range overlaps its
-  own gets a warning (`-Wno-cross-bank` turns it off). Data and `bank(…)` do not warn.
+
+**Rules at the edges.**
+
+- `.org` may set any address 0..0xFFFF, also inside a bank. What must lie inside the output are the **bytes**: a byte
+  below `base=` or at `base + size` or beyond is an error, reported at the statement that writes it.
+- **Written** bytes are those of instructions, `.db`, `.dw`, `.ds`, `.incbin` and `.case`. Gaps are filled only when
+  the output is written, so a fill byte never counts as written: a backward `.org` may put bytes into any gap,
+  never onto a written byte. Written ranges are kept per output, by load address.
+- `.phase RUN` … `.dephase`: labels and `$` use RUN, the bytes stay where they are (the load position). Listings
+  show `load>run`; the debug info records the phase. Inside a phase, `.org`, `.bank` and another `.phase` are
+  errors, so a phase lies in one output and is never nested. `.dephase` without `.phase`, and a `.phase` still
+  open at the end of the source, are errors.
+- **Cross-bank references.** An instruction that names a label of another output gets a warning when the two
+  outputs' address ranges overlap (`-Wno-cross-bank` turns it off). An output's range is the one above, from its
+  start to its end, known once pass 1 has placed every byte. The main output takes part like a bank (named `main`
+  in the warning). Only labels count: constants, with or without `@ bank`, data and `bank(…)` do not warn.
 
 **Values needed in pass 1** (`.org`, `.ds` count, `.bank` options, `.phase`, `.incbin` offset and length) must come
 from constants and labels defined *before* the statement.
@@ -118,7 +148,8 @@ Listings show banked values as `3:4008`.
 
 `file:line:col: error|warning|note: message`, then the source line and a caret; notes follow the same way
 ("first defined here"). Errors do not stop the run; up to 100 are reported (`--max-errors`). They are sorted by
-their place in the source. The exit code is 1 on any error, and then nothing is written.
+their place in the source as assembled: an included file's lines stand where it is included (a file included again
+by the same path is read once, §5), and diagnostics without a place come last. The exit code is 1 on any error, and then nothing is written.
 
 ## 9. Output files
 
@@ -126,7 +157,7 @@ their place in the source. The exit code is 1 on any error, and then nothing is 
 |---|---|---|
 | `X.bin`, `X-BANK.bin` | always | the bytes of each output, gaps filled |
 | `X.lst` | `--list` | every source line with address and bytes (4 per row), includes and banks marked, symbols by name and by value |
-| `X.sym` | `--sym` | `.SYMBOLS:` then `HHHH name` per symbol in 0..FFFF, by address (the format Calc-U reads) |
+| `X.sym` | `--sym` | `.SYMBOLS:` then `HHHH name` per symbol in 0..FFFF, by address (the format Calc-U reads); see below |
 | `X.dbg.json` | `--debug` | `calcu-asm-debug` version 1, below |
 
 `calcu-asm-debug` version 1:
@@ -145,5 +176,12 @@ their place in the source. The exit code is 1 on any error, and then nothing is 
 
 - `lines` has one entry per source line that produced bytes; `line` and `col` are 1-based, `col` is the column of
   the mnemonic or directive.
-- `symbols[].kind` is `label`, `local` or `const`; `output` is set for labels **(M0)**; `bank` is the number of §7.
+- `symbols[].kind` is `label`, `local` or `const`; `output` is set for labels **(M0)**; `bank` is the number of §7,
+  `null` for a symbol without one (a label in an output without `number=`, a constant without `@`).
+- `phases` has one record per `.phase` … `.dephase`: the output, the load and run address of its first byte, and
+  its `size` in bytes. Two phases give two records.
+
+`X.sym` lists every label, local label (by its full name `Global.local`) and constant whose value is 0..0xFFFF,
+sorted by value and then by name; other values are left out. The format has no bank: symbols of different banks at
+the same address each get their line, and the bank is in the debug info.
 - Source paths are as the assembler resolved them (relative to the working directory when given relatively).
