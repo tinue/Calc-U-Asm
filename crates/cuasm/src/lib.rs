@@ -95,6 +95,34 @@ impl Resolver for MemResolver {
     }
 }
 
+/// Whether the `/`-separated `p` is absolute: `/x`, or a Windows `C:/x`.
+pub(crate) fn is_absolute(p: &str) -> bool {
+    let b = p.as_bytes();
+    p.starts_with('/') || (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'/')
+}
+
+/// `name` taken from the directory `dir` (`/` separators): `name` itself when absolute or when `dir` is empty.
+pub fn join_path(dir: &str, name: &str) -> String {
+    if dir.is_empty() || is_absolute(name) { name.to_string() } else { format!("{}/{name}", dir.trim_end_matches('/')) }
+}
+
+/// Where a file-system resolver looks for `path`, in order (the CLI's and the WASM build's search): as given when
+/// absolute or for the main source (`from` None), else beside the including file, then in each `-I` directory.
+/// Paths use `/`; a relative one is relative to the working directory.
+pub fn search_paths(from: Option<&str>, path: &str, include_dirs: &[String]) -> Vec<String> {
+    let path = path.replace('\\', "/");
+    match from {
+        Some(f) if !is_absolute(&path) => {
+            let f = f.replace('\\', "/");
+            let dir = f.rfind('/').map_or("", |i| &f[..i]);
+            let join =
+                |d: &str| if d.is_empty() { path.clone() } else { format!("{}/{path}", d.trim_end_matches('/')) };
+            std::iter::once(join(dir)).chain(include_dirs.iter().map(|d| join(&d.replace('\\', "/")))).collect()
+        }
+        _ => vec![path],
+    }
+}
+
 /// Removes `.` segments and folds `dir/..` with `/` separators; keeps leading `..`.
 pub fn normalize_path(p: &str) -> String {
     let absolute = p.starts_with('/');

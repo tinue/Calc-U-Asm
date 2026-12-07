@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/cuasm", "crates/cuasm-cli"]
+members = ["crates/cuasm", "crates/cuasm-cli", "crates/cuasm-wasm"]
 
 [workspace.package]
 version = "0.2.0"

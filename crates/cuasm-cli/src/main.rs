@@ -1,6 +1,6 @@
 //! `cuasm`: the command line. A file-system resolver around the library, plus argument parsing.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 
 use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_path};
@@ -38,7 +38,7 @@ options:
 Diagnostics go to stderr as file:line:col: error|warning|note: message. Exit code 1 on any error.";
 
 struct FsResolver {
-    include_dirs: Vec<PathBuf>,
+    include_dirs: Vec<String>,
 }
 
 fn slashes(p: &Path) -> String {
@@ -47,27 +47,11 @@ fn slashes(p: &Path) -> String {
 
 impl FsResolver {
     fn find(&self, from: Option<&str>, path: &str) -> Result<String, String> {
-        let p = Path::new(path);
-        let mut candidates = Vec::new();
-        if p.is_absolute() {
-            candidates.push(p.to_path_buf());
-        } else {
-            match from {
-                Some(f) => {
-                    let dir = Path::new(f).parent().unwrap_or(Path::new(""));
-                    candidates.push(dir.join(p));
-                    candidates.extend(self.include_dirs.iter().map(|d| d.join(p)));
-                }
-                None => candidates.push(p.to_path_buf()),
-            }
+        let candidates = cuasm::search_paths(from, path, &self.include_dirs);
+        match candidates.iter().find(|c| Path::new(c).is_file()) {
+            Some(c) => Ok(normalize_path(c)),
+            None => Err(format!("not found (tried {})", candidates.join(", "))),
         }
-        for c in &candidates {
-            if c.is_file() {
-                return Ok(normalize_path(&slashes(c)));
-            }
-        }
-        let tried: Vec<String> = candidates.iter().map(|c| slashes(c)).collect();
-        Err(format!("not found (tried {})", tried.join(", ")))
     }
 }
 
@@ -88,7 +72,7 @@ impl Resolver for FsResolver {
 #[derive(Default)]
 struct Args {
     opts: Options,
-    include_dirs: Vec<PathBuf>,
+    include_dirs: Vec<String>,
     files: FileOptions,
     source: String,
 }
@@ -140,7 +124,7 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
                 a.opts.max_errors = v.parse().map_err(|_| format!("--max-errors: `{v}` is not a number"))?;
             }
             _ if arg.starts_with("--cpu=") => a.opts.cpu = Some(arg["--cpu=".len()..].to_string()),
-            _ if arg.starts_with("-I") => a.include_dirs.push(PathBuf::from(value(&mut i, "-I", &arg[2..])?)),
+            _ if arg.starts_with("-I") => a.include_dirs.push(value(&mut i, "-I", &arg[2..])?),
             _ if arg.starts_with("-D") => {
                 let def = value(&mut i, "-D", &arg[2..])?;
                 a.opts.defines.push(cuasm::parse_define(&def).map_err(|e| format!("-D {def}: {e}"))?);

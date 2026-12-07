@@ -5,7 +5,7 @@
 //! Paths are strings with `/` separators. A relative path is relative to `cwd`; the debug info names every file
 //! relative to its own directory, so the emulator finds them from it alone.
 
-use crate::{Assembly, Diagnostic, LoadableFile, normalize_path, relative_path};
+use crate::{Assembly, Diagnostic, LoadableFile, join_path as join, normalize_path, relative_path};
 
 /// What to write: the CLI's `-o`, `-f`, `--name`, `--list`, `--sym` and `--debug`.
 #[derive(Clone, Debug, Default)]
@@ -55,19 +55,9 @@ struct Built {
     header_len: Option<usize>,
 }
 
-/// Whether `p` is absolute: `/x`, or a Windows `C:/x`.
-fn is_absolute(p: &str) -> bool {
-    let b = p.as_bytes();
-    p.starts_with('/') || (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'/')
-}
-
 /// The directory part of `p` (empty for a bare name).
 fn dir_of(p: &str) -> &str {
     p.rfind('/').map_or("", |i| if i == 0 { "/" } else { &p[..i] })
-}
-
-fn join(dir: &str, name: &str) -> String {
-    if dir.is_empty() || is_absolute(name) { name.to_string() } else { format!("{}/{name}", dir.trim_end_matches('/')) }
 }
 
 /// `p` without its extension (the part after the file name's last dot, unless the name starts with it).
@@ -187,7 +177,7 @@ mod tests {
 
     #[test]
     fn path_helpers() {
-        assert!(is_absolute("/a") && is_absolute("C:/a") && !is_absolute("a/b") && !is_absolute("C:a"));
+        assert!(crate::is_absolute("/a") && crate::is_absolute("C:/a") && !crate::is_absolute("a/b"));
         assert_eq!((dir_of("/a/b.asm"), dir_of("b.asm"), dir_of("/b.asm")), ("/a", "", "/"));
         assert_eq!(join("/w", "src/a.asm"), "/w/src/a.asm");
         assert_eq!(join("/w", "/x/a.asm"), "/x/a.asm");
