@@ -728,10 +728,11 @@ Each milestone ends with a proof that can be shown.
 | 11 | LH5803 | an alias of `lh5801` |
 | 12 | Old syntax | converters only; the old assemblers stay as `--oracles` for one release after M3 |
 | 13 | Loadable files | `.tap` (PC-1403), CE-158 (PC-1500) and PC-1600 headers through sharpdx, the CLI's default output under `.machine`; added 2026-12-06 (§6.1) |
-| 13b | sharpdx licence | GPL-3.0 from its next release; cuasm pins that release or later |
+| 13b | sharpdx licence | GPL-3.0 from its next release; cuasm pins that release or later: v0.4.3 (2026-12-07, GPL-3.0-only) |
 | 13c | ROM images | outputs with `size=` (ROM extensions, bus ROMs, corpus) stay raw `.bin` |
 | 13d | PC-1600 LH5803 code | PC-1500 code, loaded through the CE-158: CE-158 header |
 | 14 | The extension's binding | the library in WebAssembly, in memory, with diagnostics while typing and edit and continue over DAP (M1c, M1d); the `cuasm` program only until M1c |
+| 15 | Syntax spec | `docs/syntax.md` frozen 2026-12-07 after review (edge cases written down as cuasm behaves; strict 64-bit overflow, constants compared by value); later changes are recorded here |
 
 **Still open:** nothing.
 

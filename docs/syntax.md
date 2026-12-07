@@ -1,8 +1,8 @@
 # cuasm syntax
 
-*Draft for review (M0, 2026-12-06; clarified 2026-12-07 after review: the edge cases below are written down as
-cuasm already behaves, no rule changed). Once reviewed it is frozen: a change after that is a decision of its own.
-Points that go beyond PLAN.md §2–§3 are marked **(M0)**.*
+*Frozen 2026-12-07 after review. A change to what is written here is a decision of its own, recorded in PLAN.md
+§13. Features PLAN.md has already decided (the later CPUs, `.machine` and `.entry`, loadable files) are added here
+when they are built.*
 
 One syntax for every CPU; only mnemonics and operand forms differ. Mnemonics, register names and directives are
 case-insensitive and written in lower case; symbols are case-sensitive.
@@ -28,7 +28,7 @@ NAME ?= expression                     [; comment]
 A name that starts with `.` belongs to the last global label before it: `.loop` after `COPY:` is `COPY.loop`,
 and `COPY.loop` reaches it from anywhere. Listings, symbol files and debug info use the full name. A local name
 before the first global label is an error. A constant does not start a new scope; `.x = 3` defines the local
-constant `Global.x`. **(M0)** A name holds at most one dot: `Global.local`.
+constant `Global.x`. A name holds at most one dot: `Global.local`.
 
 ## 3. Literals
 
@@ -88,7 +88,7 @@ defined: `LEN = $ - TEXT`.
 
 | Directive | Meaning |
 |---|---|
-| `.cpu NAME` | Once, before the first byte. `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian **(M0)**), `sc61860` (big-endian). Planned: `lh5801`, `lh5803` (M2), `z80` (M3). |
+| `.cpu NAME` | Once, before the first byte. `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian). Planned: `lh5801`, `lh5803` (M2), `z80` (M3). |
 | `.machine NAME` | A machine's fixed pseudo-instructions. `pc1600` (with `.cpu z80`) enables `farcall` (M3). |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
 | `.bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]` | Starts or continues an output with its own address space (§6). |
@@ -105,7 +105,7 @@ defined: `LEN = $ - TEXT`.
 
 A constant may be defined again with the same value (an include read twice); another value is an error. Values are
 compared once evaluated, so `A = B + 1` twice is fine wherever `B` is defined, and so is `A = 3` after `A = 1 + 2`.
-`-D NAME=…` for a constant defined with `=` is an error **(M0)**; a `-D` no `?=` uses is a warning.
+`-D NAME=…` for a constant defined with `=` is an error; a `-D` no `?=` uses is a warning.
 
 Not in the language: `.if`/`.else`, macros, `.area`, `.globl`, relocation, `.end`, `.list`/`.nolist`, `.align`.
 
@@ -141,7 +141,7 @@ from constants and labels defined *before* the statement.
 ## 7. Banks of symbols
 
 A constant can carry a bank: `B3RDSK = 0x4008 @ 3`, and `bank(B3RDSK)` is 3. A label's bank is the `number=` of
-its `.bank` **(M0)**: `.bank B08, number=8` makes `bank(label)` 8. `bank()` of a symbol without one is an error.
+its `.bank`: `.bank B08, number=8` makes `bank(label)` 8. `bank()` of a symbol without one is an error.
 Listings show banked values as `3:4008`.
 
 ## 8. Diagnostics
@@ -176,7 +176,7 @@ by the same path is read once, §5), and diagnostics without a place come last. 
 
 - `lines` has one entry per source line that produced bytes; `line` and `col` are 1-based, `col` is the column of
   the mnemonic or directive.
-- `symbols[].kind` is `label`, `local` or `const`; `output` is set for labels **(M0)**; `bank` is the number of §7,
+- `symbols[].kind` is `label`, `local` or `const`; `output` is set for labels; `bank` is the number of §7,
   `null` for a symbol without one (a label in an output without `number=`, a constant without `@`).
 - `phases` has one record per `.phase` … `.dephase`: the output, the load and run address of its first byte, and
   its `size` in bytes. Two phases give two records.
