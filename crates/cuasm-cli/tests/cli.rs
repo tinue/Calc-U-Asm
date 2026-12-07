@@ -60,3 +60,26 @@ fn usage_errors_exit_2() {
     assert_eq!(code, 1);
     assert!(err.contains("cannot read missing.asm"), "{err}");
 }
+
+#[test]
+fn convert_from_sc61_then_assemble() {
+    let d = workdir("convert");
+    std::fs::write(
+        d.join("old.asm"),
+        "; old\n\nK EQU $41\n        ORG $8000\nTOP:    LIA K\n        JRNZM TOP ; back\n",
+    )
+    .unwrap();
+    let (code, err) = cuasm(&d, &["convert", "--from", "sc61", "old.asm", "-o", "new.asm"]);
+    assert_eq!(code, 0, "{err}");
+    let (code, err) = cuasm(&d, &["new.asm"]);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(std::fs::read(d.join("new.bin")).unwrap(), vec![0x02, 0x41, 0x29, 0x03]);
+
+    std::fs::write(d.join("bad.asm"), "        ORG $8000\n        IF X\n").unwrap();
+    let (code, err) = cuasm(&d, &["convert", "--from", "sc61", "bad.asm", "-o", "bad2.asm"]);
+    assert_eq!(code, 1);
+    assert!(err.starts_with("bad.asm:2:9: error: sc61 `IF` is not converted"), "{err}");
+    assert!(!d.join("bad2.asm").exists());
+    let (code, err) = cuasm(&d, &["convert", "--from", "zasm", "old.asm"]);
+    assert_eq!((code, err.trim()), (1, "cuasm: error: converting from zasm arrives with milestone M3"));
+}

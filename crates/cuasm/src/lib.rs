@@ -5,6 +5,7 @@
 //! listing, a `.SYMBOLS:` file or `calcu-asm-debug` JSON. The syntax is in `docs/syntax.md`.
 
 mod asm;
+pub mod convert;
 pub mod cpu;
 mod diag;
 mod expr;

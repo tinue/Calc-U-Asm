@@ -7,7 +7,7 @@ use cuasm::{Assembly, Options, Resolver, SourceText, normalize_path};
 
 const USAGE: &str = "\
 usage: cuasm [options] SOURCE.asm
-       cuasm convert --from sc61|sdas|zasm IN.asm [-o OUT.asm]   (milestone M1)
+       cuasm convert --from sc61 IN.asm [-o OUT.asm]   (sdas: M2, zasm: M3; default output: stdout)
 
 options:
   --cpu NAME          the CPU when the source has no .cpu (none)
@@ -199,7 +199,7 @@ fn write(path: &Path, data: &[u8]) -> Result<(), String> {
 
 fn run(argv: &[String]) -> Result<ExitCode, String> {
     if argv.first().map(String::as_str) == Some("convert") {
-        return Err("`cuasm convert` arrives with milestone M1".into());
+        return convert(&argv[1..]);
     }
     let Some(a) = parse_args(argv)? else { return Ok(ExitCode::SUCCESS) };
     let mut resolver = FsResolver { include_dirs: a.include_dirs.clone() };
@@ -241,6 +241,58 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         write(&side(".dbg.json"), asm.debug_json_with(&names).as_bytes())?;
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// `cuasm convert --from DIALECT IN.asm [-o OUT.asm]`
+fn convert(argv: &[String]) -> Result<ExitCode, String> {
+    let (mut from, mut input, mut output) = (None, None, None);
+    let mut i = 0;
+    while i < argv.len() {
+        let arg = argv[i].as_str();
+        let mut next = |flag: &str| {
+            i += 1;
+            argv.get(i).cloned().ok_or_else(|| format!("{flag} needs a value"))
+        };
+        match arg {
+            "--from" => from = Some(next("--from")?),
+            "-o" => output = Some(next("-o")?),
+            _ if arg.starts_with("--from=") => from = Some(arg["--from=".len()..].to_string()),
+            _ if arg.starts_with('-') && arg.len() > 1 => return Err(format!("unknown option {arg}")),
+            _ if input.is_some() => return Err("convert: one source file only".into()),
+            _ => input = Some(arg.to_string()),
+        }
+        i += 1;
+    }
+    let from = from.ok_or("convert: --from DIALECT is needed (sc61)")?;
+    let input = input.ok_or("no source file given")?;
+    let bytes = std::fs::read(&input).map_err(|e| format!("cannot read {input}: {e}"))?;
+    let text = String::from_utf8(bytes).map_err(|_| format!("{input} is not UTF-8 text"))?;
+    match cuasm::convert::convert(&from, &text) {
+        Ok(c) => {
+            for w in &c.warnings {
+                eprintln!("{input}:{}:{}: warning: {}", w.line, w.col, w.message);
+            }
+            match output {
+                Some(o) => write(Path::new(&o), c.text.as_bytes())?,
+                None => print!("{}", c.text),
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Err(errs) => {
+            for e in &errs {
+                if e.line == 0 {
+                    eprintln!("cuasm: error: {}", e.message);
+                } else {
+                    eprintln!("{input}:{}:{}: error: {}", e.line, e.col, e.message);
+                }
+            }
+            let n = errs.iter().filter(|e| e.line > 0).count();
+            if n > 0 {
+                eprintln!("cuasm: {n} line{} refused; nothing written", if n == 1 { "" } else { "s" });
+            }
+            Ok(ExitCode::FAILURE)
+        }
+    }
 }
 
 fn main() -> ExitCode {

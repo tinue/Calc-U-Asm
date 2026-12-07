@@ -503,6 +503,21 @@ fn fuzz_no_panic() {
         "~",
         "!",
         "af'",
+        "sc61860",
+        "jrz",
+        "jrnzm",
+        "loop",
+        "lp",
+        "cal",
+        "ptc",
+        "dtc",
+        "lidp",
+        "EQU",
+        "ORG",
+        "DL",
+        "CASE1",
+        "&B",
+        ".H",
     ];
     const SEED: &[&str] = &[
         ".cpu test8",
@@ -524,6 +539,16 @@ fn fuzz_no_panic() {
         ".db bank(F)",
         ".ds 3, 0",
         "jp START.loop",
+        ".cpu sc61860",
+        "jrnz START",
+        "lp 0x3F",
+        "cal 0x1FFF",
+        "ptc 2, START",
+        "dtc",
+        ".case 1, START",
+        "K EQU $41",
+        "        LIA K.H",
+        "        CASE1 2,START",
     ];
     let secs: u64 = std::env::var("CUASM_FUZZ_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(2);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(secs);
@@ -571,6 +596,7 @@ fn fuzz_no_panic() {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let a = assemble("main.asm", &mut r, &opts);
             let _ = (a.listing(), a.debug_json(), a.sym_file(), a.render_diagnostics());
+            let _ = crate::convert::convert("sc61", &src);
         }));
         assert!(result.is_ok(), "panic on input:\n{src}\n---- inc.inc:\n{inc}");
         runs += 1;
