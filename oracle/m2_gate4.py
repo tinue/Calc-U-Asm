@@ -18,9 +18,10 @@ The comparison itself is Calc-U-1600's test `cuasm_listing_parity_with_sdas` (te
 listings read through the product's listing formats, the maps address → (file name, line, bytes) and the symbols
 equal.
 
-Frozen (PLAN §8.1): sdas's outputs are the fixtures' `.rst` and `.bin`. `--sdas DIR` makes the templates' ones
-again, from the SDK's templates and include, with sdaslh5801 and sdld in DIR (the SDK's toolchain/bin), and writes
-them into Calc-U; memtest's and rom's were made by Calc-U and are only read.
+Frozen (PLAN §8.1): sdas's outputs are the fixtures' `.rst` and `.bin`. `--sdas DIR` made the templates' ones
+from the SDK's templates and include, with sdaslh5801 and sdld in DIR (the SDK's toolchain/bin), and wrote them into
+Calc-U; since the SDK's switch (SDK `10eba98`) its templates are cuasm, so it works only on an SDK checkout before
+that. memtest's and rom's were made by Calc-U and are only read.
 
 Usage: oracle/m2_gate4.py [--cuasm PATH] [--check] [--sdas DIR]   (--check: write nothing, only report differences)
 Env:   CALCU_DIR (default ../Calc-U), CUASM_SDK (default ../Calc-U-SDK; only with --sdas)
