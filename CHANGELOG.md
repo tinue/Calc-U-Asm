@@ -8,7 +8,12 @@
   `.bank`, `#include`, conditions and macros; zasm's `sub a, b`, `ex hl, de` and `rst 1` in Zilog's spelling). It
   follows zasm where zasm is unusual: `defb 1234H` writes two bytes, `"AB"+80H` adds to the last byte, gaps under
   `#target bin` are 0x00; an expression zasm would group otherwise than C (zasm ranks `&` above `+`) is refused.
-  The 14 PC-1600 and CE-1600P Z80 ROM sources convert and assemble to their dumps.
+  The 14 PC-1600 and CE-1600P Z80 ROM sources convert and assemble to their dumps. A banked ROM routine's far-call
+  macro (`B3RDSK macro` / `rst 20H` / `defb 03H` / `defw 4008H`, as the zasm `PC1600.inc` has them) becomes the
+  banked constant `B3RDSK = 0x4008 @ 0x03` with the include's generic `farcall` macro, and a program's call
+  `B3RDSK` becomes `farcall B3RDSK` (the converter reads the includes beside the source); `.cpu z80` takes an empty
+  line before the first `org`, so line numbers stay. The SDK's PC-1600 templates, Calc-U-1600's host-drive ROM and
+  its zasm listing fixtures convert to zasm's bytes and give the Calc-U debugger zasm's lines and symbols.
 - **PC-1600 files:** with `.machine pc1600` and `.cpu z80` the program is written as a PC-1600 file
   (`X.pc1600.bin`: header and bytes, as `sde` sends it). Its addresses carry the bank in the top byte: the load bank
   is the `.bank`'s `number=` (0 without a `.bank`), the run bank that of the `.entry` symbol (`GO = 0x8000 @ 6`),

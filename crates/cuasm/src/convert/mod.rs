@@ -30,7 +30,8 @@ pub fn convert(from: &str, text: &str) -> Result<Conversion, Vec<Diagnostic>> {
 }
 
 /// [`convert`], with a reader of the files the source includes (by the name the source gives): the tasm
-/// converter reads the `#define`s in them. A file it cannot read is reported as a warning.
+/// converter reads the `#define`s in them (a file it cannot read is reported as a warning), the zasm converter
+/// their far-call macros (a call becomes `farcall NAME`).
 pub fn convert_with(
     from: &str,
     text: &str,
@@ -40,7 +41,7 @@ pub fn convert_with(
         "tasm" => tasm::convert(text, read),
         "sc61" => sc61::convert(text),
         "sdas" => sdas::convert(text),
-        "zasm" => zasm::convert(text),
+        "zasm" => zasm::convert(text, read),
         _ => Err(vec![Diagnostic::error(None, format!("unknown dialect `{from}`; known: {}", DIALECTS.join(", ")))]),
     }
 }

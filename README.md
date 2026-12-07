@@ -5,7 +5,8 @@ a `.SYMBOLS:` file and `calcu-asm-debug` JSON for the Calc-U debugger. The plan 
 syntax in [docs/syntax.md](docs/syntax.md).
 
 **Status: milestone M3 in progress.** SC61860 (PC-1403) and LH5801/LH5803 (PC-1500, the PC-1600's second CPU) are
-done and released (M1, M2); the Z80 instructions, the zasm converter and the PC-1600 file are in (M3).
+done and released (M1, M2); the Z80 instructions, the zasm converter and the PC-1600 file are in, and the Z80's
+four gates pass (M3).
 
 ## Build and use
 
