@@ -819,7 +819,13 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
   into a banked constant and its call into `farcall NAME` (reading the includes; none of the gate's inputs calls
   one), and puts `.cpu z80` on an empty line. The test found two bugs in Calc-U's zasm reader (a `defs` shortened
   to `00...` mapped only its first bytes; an unnamed segment gave a symbol `#CODE`), fixed there.
-- **Then:** the `build.py` emitter, `export-asm-pc1600.py` and `export-inc-pc1600.py` (with `check-inc-z80.py` adapted), the SDK's pc1600 parts.
+- **Then:** the `build.py` emitter, `export-asm-pc1600.py` and `export-inc-pc1600.py` (with `check-inc-z80.py` adapted), the SDK's pc1600 parts. **Emitter done 2026-12-07** (ROM-Dev): `build.py --syntax=cuasm`
+  writes the fifteen Z-80 sources (NEW and OLD calculator banks, CE-1600P NEW and OLD, MEP) to `disasm/build/cuasm/`
+  as a person writes cuasm (`ld a, (ix + 0x12)`, `.db 0x3F, 0xF4`, `NAME = 0x…`, `.cpu z80`); zasm stays the
+  default, byte for byte. `tools/cuasm-gate-z80.py` 15/15: each assembles to its dump and equals `cuasm convert
+  --from zasm` of the zasm source up to white space (a one-character text: `"L"` there, `'L'` in the converter's).
+  The ROM sources include nothing and call no far-call macro, so no `farcall` occurs (their two BANKCALs into
+  bank 4 have no name). `check-inc-z80.py` also passes with the cuasm sources as `--sources`. No cuasm change.
 - **Freeze** (§8.1): gate 1's zasm answers, gate 2's z80dasm forms and gate 4's zasm outputs become expected files.
 
 **Cleanup (the end of M3, before M4; decided 2026-12-07)**
