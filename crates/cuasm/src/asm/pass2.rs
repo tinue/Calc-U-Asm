@@ -317,7 +317,7 @@ impl Asm<'_> {
         for (i, l) in self.lines.iter().enumerate() {
             order.entry((l.src, l.line)).or_insert(i);
         }
-        if outputs.is_empty() && !self.diags.list.iter().any(|d| d.severity == crate::Severity::Error) {
+        if outputs.is_empty() && !self.diags.has_errors() {
             self.diags.push(Diagnostic::warning(None, "the source produced no bytes; no binary written"));
         }
         let mut diagnostics = std::mem::take(&mut self.diags.list);

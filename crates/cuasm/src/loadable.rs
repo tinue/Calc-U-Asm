@@ -9,7 +9,7 @@ use crate::{Assembly, Diagnostic, Output, machine};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loadable {
     pub bytes: Vec<u8>,
-    /// The file name's extension, without the dot: `tap`.
+    /// The file name's extension, without the dot: `tap` (the machine registry's).
     pub extension: &'static str,
     /// The format's name in the debug info: `pc1403-tap`.
     pub format: &'static str,
@@ -42,13 +42,10 @@ impl Assembly {
                 "no `.machine`: there is no loadable file to write; write the plain .bin",
             ));
         };
-        match machine::by_name(m).and_then(|m| m.build) {
-            Some(build) => {
-                let mut l = build(o, &wanted).map_err(|e| Diagnostic::error(o.origin, e))?;
-                if let Some(w) = &mut l.name_warning {
-                    w.span = w.span.or(o.origin);
-                }
-                Ok(l)
+        match machine::by_name(m).and_then(|mach| Some((mach.extension, mach.build?))) {
+            Some((extension, build)) => {
+                let l = build(o, &wanted).map_err(|e| Diagnostic::error(o.origin, e))?;
+                Ok(Loadable { extension, ..l })
             }
             None => Err(Diagnostic::error(o.origin, format!("no loadable file for machine {m} yet"))),
         }
@@ -62,9 +59,10 @@ pub(crate) fn pc1403_tape(o: &Output, wanted: &str) -> Result<Loadable, String> 
         .map_err(|e| format!("cannot write the PC-1403 tape: {e}"))?;
     let name_warning = (header_name != wanted.to_uppercase()).then(|| {
         let msg = format!("the tape name is `{header_name}`: a PC-1403 tape name has at most 7 characters");
-        Diagnostic::warning(None, msg)
+        Diagnostic::warning(o.origin, msg)
     });
-    Ok(Loadable { bytes, extension: "tap", format: "pc1403-tap", header_len: None, name: header_name, name_warning })
+    // The extension comes from the machine registry, in `Assembly::loadable`.
+    Ok(Loadable { bytes, extension: "", format: "pc1403-tap", header_len: None, name: header_name, name_warning })
 }
 
 #[cfg(test)]

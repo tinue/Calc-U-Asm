@@ -1,5 +1,6 @@
 //! The readable listing (PLAN §6): fixed columns, every source line, includes and banks marked, symbols at the end.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 
 use crate::{Assembly, Symbol, fmt_value};
@@ -56,11 +57,12 @@ pub(crate) fn listing(a: &Assembly) -> String {
             r.addr.filter(|_| !r.hide_addr).map(|(_, l, ru)| addr(l, ru)).unwrap_or_default()
         };
         // A fill shows one row of its byte, and how many more there are.
-        let (fill_row, more) = match r.fill {
-            Some((b, n)) => (vec![b; (n as usize).min(BYTES_PER_ROW)], (n as usize).saturating_sub(BYTES_PER_ROW)),
-            None => (Vec::new(), 0),
+        let (bytes, more): (Cow<[u8]>, usize) = match r.fill {
+            Some((b, n)) => {
+                (vec![b; (n as usize).min(BYTES_PER_ROW)].into(), (n as usize).saturating_sub(BYTES_PER_ROW))
+            }
+            None => (r.bytes.as_slice().into(), 0),
         };
-        let bytes = if r.fill.is_some() { &fill_row } else { &r.bytes };
         let first = &bytes[..bytes.len().min(BYTES_PER_ROW)];
         let bytes_col = match (r.value, r.cond) {
             (Some(v), _) => format!("={}", fmt_value(v)),
