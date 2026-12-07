@@ -143,7 +143,11 @@ fn machine_pc1403_writes_a_tape() {
     assert_eq!(ls(&d), ["count-ROM.bin", "w.tap"]);
     let (code, err) = cuasm(&d, &["--name", "toolongname", "count.asm"]);
     assert_eq!(code, 0);
-    assert_eq!(err, "cuasm: warning: the tape name is `TOOLONG`: a PC-1403 tape name has at most 7 characters\n");
+    // The warning points at the output's `.org`.
+    assert_eq!(
+        err,
+        "count.asm:3:1: warning: the tape name is `TOOLONG`: a PC-1403 tape name has at most 7 characters\n    3 | .org 0x8030\n      | ^~~~\n"
+    );
     ls(&d);
 
     std::fs::write(d.join("plain.asm"), ".cpu sc61860\n.org 0\nrtn\n").unwrap();

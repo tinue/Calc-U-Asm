@@ -31,7 +31,7 @@ impl Assembly {
 
     /// The loadable file of `output` for the source's `.machine`. `name` is the name for the header (default:
     /// the source's stem); it is written in upper case and cut to the format's length.
-    /// Errors point at the output's `.org` (or `.bank`).
+    /// Errors and the name warning point at the output's `.org` (or `.bank`).
     pub fn loadable(&self, output: usize, name: Option<&str>) -> Result<Loadable, Diagnostic> {
         let o =
             self.outputs.get(output).ok_or_else(|| Diagnostic::error(None, format!("there is no output {output}")))?;
@@ -43,7 +43,13 @@ impl Assembly {
             ));
         };
         match machine::by_name(m).and_then(|m| m.build) {
-            Some(build) => build(o, &wanted).map_err(|e| Diagnostic::error(o.origin, e)),
+            Some(build) => {
+                let mut l = build(o, &wanted).map_err(|e| Diagnostic::error(o.origin, e))?;
+                if let Some(w) = &mut l.name_warning {
+                    w.span = w.span.or(o.origin);
+                }
+                Ok(l)
+            }
             None => Err(Diagnostic::error(o.origin, format!("no loadable file for machine {m} yet"))),
         }
     }
@@ -105,6 +111,19 @@ mod tests {
         let e = a.loadable(0, Some("é")).unwrap_err();
         assert!(e.message.starts_with("cannot write the PC-1403 tape: name \"É\""), "{}", e.message);
         assert_eq!(e.span.map(|s| (s.line, s.col)), Some((3, 1)));
+        // So does the name warning.
+        let w = a.loadable(0, None).unwrap().name_warning.unwrap();
+        assert_eq!(w.span.map(|s| (s.line, s.col)), Some((3, 1)));
+        assert!(a.loadable(0, Some("hi")).unwrap().name_warning.is_none());
+
+        // A `.org` from a macro: the refusal points at the call line in the file, which renders.
+        let m = asm(".cpu sc61860\n.machine pc1403\n.macro START\n.org 0x8030\n.endm\nSTART\nrtn", "m.asm");
+        let e = m.loadable(0, Some("é")).unwrap_err();
+        let s = e.span.unwrap();
+        assert_eq!((s.source, s.line), (0, 6));
+        let text = e.render(&m.sources);
+        assert!(text.starts_with("m.asm:6:"), "{text}");
+        assert!(text.contains("START"), "{text}");
 
         let plain = asm(".cpu sc61860\n.org 0x8000\nrtn", "p.asm");
         assert!(!plain.wants_loadable(0));

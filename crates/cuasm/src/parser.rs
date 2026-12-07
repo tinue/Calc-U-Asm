@@ -94,12 +94,12 @@ pub const DIRECTIVES: &[&str] = &[
     ".word", ".ds", ".assert", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro", ".endm",
 ];
 
-/// The condition directives (syntax §10), which the loader handles.
 /// Whether `name` (any case) is one of [`DIRECTIVES`].
 pub fn is_directive(name: &str) -> bool {
     DIRECTIVES.iter().any(|d| d.eq_ignore_ascii_case(name))
 }
 
+/// The condition directives (syntax §10), which the loader handles.
 pub const COND_DIRECTIVES: &[&str] = &[".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef"];
 
 /// Old directives, mapped to the hint the error gives.

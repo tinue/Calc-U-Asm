@@ -146,7 +146,7 @@ impl Asm<'_> {
                     bytes: b?,
                     fill: o.fill,
                     sized: o.size.is_some(),
-                    origin: o.first_org.or(o.opened_at),
+                    origin: o.first_org.or(o.opened_at).map(|s| self.place(s)),
                 })
             })
             .collect();
