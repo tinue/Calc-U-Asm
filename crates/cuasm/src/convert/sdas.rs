@@ -22,7 +22,7 @@
 
 use std::collections::HashSet;
 
-use super::{Conversion, Line, finish, is_ident, is_ident_start};
+use super::{Conversion, Line, finish, is_ident, is_ident_start, layout};
 use crate::cpu::{Cpu, lh5801::LH5801};
 
 /// A refusal: the column (0-based, in characters) and the message.
@@ -755,24 +755,6 @@ fn line(st: &mut State, b: &[char], ln: &mut Line) -> Res<String> {
         Out::Stmt(new_op, ops) => layout(&head, &text(op_s, op_start), &new_op, &ops, after_op, b, comment),
         Out::Drop => layout(&head, "", "", "", 0, b, comment),
     })
-}
-
-/// `head ws op operands comment`, with the operands at their old column and the comment at its old column where
-/// the text in front still fits.
-fn layout(head: &str, ws: &str, op: &str, ops: &str, ops_col: usize, b: &[char], comment: usize) -> String {
-    let mut line = format!("{head}{ws}{op}");
-    if !ops.is_empty() {
-        let pad = ops_col.saturating_sub(line.chars().count()).max(1);
-        line.push_str(&" ".repeat(pad));
-        line.push_str(ops);
-    }
-    if comment < b.len() {
-        let n = line.chars().count();
-        let pad = comment.saturating_sub(n);
-        let pad = if line.trim().is_empty() { pad } else { pad.max(1) };
-        return format!("{line}{}{}", " ".repeat(pad), b[comment..].iter().collect::<String>());
-    }
-    line.trim_end().to_string()
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ use crate::{Diagnostic, Span};
 mod sc61;
 mod sdas;
 mod tasm;
+mod zasm;
 
 /// The converted text and the remarks worth reading (nothing was refused).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,7 +21,7 @@ pub struct Conversion {
 }
 
 /// The dialects `convert` knows, by `--from` name.
-pub const DIALECTS: [&str; 3] = ["sc61", "sdas", "tasm"];
+pub const DIALECTS: [&str; 4] = ["sc61", "sdas", "tasm", "zasm"];
 
 /// Converts `text` from the dialect `from`. On refusal, every refused line is reported, at its place in source 0
 /// (the input); a refusal of the whole input has no place.
@@ -39,7 +40,7 @@ pub fn convert_with(
         "tasm" => tasm::convert(text, read),
         "sc61" => sc61::convert(text),
         "sdas" => sdas::convert(text),
-        "zasm" => Err(vec![Diagnostic::error(None, "converting from zasm arrives with milestone M3")]),
+        "zasm" => zasm::convert(text),
         _ => Err(vec![Diagnostic::error(None, format!("unknown dialect `{from}`; known: {}", DIALECTS.join(", ")))]),
     }
 }
@@ -99,4 +100,22 @@ pub(super) fn is_ident_start(c: char) -> bool {
 
 pub(super) fn is_ident(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// `head ws op operands comment`, with the operands at their old column and the comment at its old column where
+/// the text in front still fits.
+pub(super) fn layout(head: &str, ws: &str, op: &str, ops: &str, ops_col: usize, b: &[char], comment: usize) -> String {
+    let mut line = format!("{head}{ws}{op}");
+    if !ops.is_empty() {
+        let pad = ops_col.saturating_sub(line.chars().count()).max(1);
+        line.push_str(&" ".repeat(pad));
+        line.push_str(ops);
+    }
+    if comment < b.len() {
+        let n = line.chars().count();
+        let pad = comment.saturating_sub(n);
+        let pad = if line.trim().is_empty() { pad } else { pad.max(1) };
+        return format!("{line}{}{}", " ".repeat(pad), b[comment..].iter().collect::<String>());
+    }
+    line.trim_end().to_string()
 }

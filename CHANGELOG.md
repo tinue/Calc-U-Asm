@@ -3,6 +3,12 @@
 ## [0.4.0] - work in progress
 - **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,
   `ex af, af'`, `bit 7, (iy + 5)`, `jr nz, .loop`, `rst 0x20`); words are little-endian.
+- **zasm sources:** `cuasm convert --from zasm` turns a zasm source into cuasm syntax (`equ` → `=`, `defb`/`defm`
+  → `.db`, `defw` → `.dw`, `defs` → `.ds`, `NNNNH` → `0xNNNN`, `#target`/`#code` → `.cpu z80` and `.org` or
+  `.bank`, `#include`, conditions and macros; zasm's `sub a, b`, `ex hl, de` and `rst 1` in Zilog's spelling). It
+  follows zasm where zasm is unusual: `defb 1234H` writes two bytes, `"AB"+80H` adds to the last byte, gaps under
+  `#target bin` are 0x00; an expression zasm would group otherwise than C (zasm ranks `&` above `+`) is refused.
+  The 14 PC-1600 and CE-1600P Z80 ROM sources convert and assemble to their dumps.
 
 ## [0.3.0] - 2026-12-07
 - **LH5801 and LH5803** (PC-1500, the PC-1600's second CPU): `.cpu lh5801` (or `lh5803`, the same instructions)

@@ -21,7 +21,7 @@ fn usage() -> String {
 
 const USAGE: &str = "\
 usage: cuasm [options] SOURCE.asm
-       cuasm convert --from sc61|sdas|tasm IN.asm [-o OUT.asm]   (zasm: M3; default output: stdout)
+       cuasm convert --from sc61|sdas|tasm|zasm IN.asm [-o OUT.asm]   (default output: stdout)
 
 options:
   --cpu NAME          the CPU when the source has no .cpu (none)
@@ -216,7 +216,7 @@ fn convert(argv: &[String]) -> Result<ExitCode, String> {
         }
         i += 1;
     }
-    let from = from.ok_or("convert: --from DIALECT is needed (sc61, sdas, tasm)")?;
+    let from = from.ok_or("convert: --from DIALECT is needed (sc61, sdas, tasm, zasm)")?;
     let input = input.ok_or("no source file given")?;
     let bytes = std::fs::read(&input).map_err(|e| format!("cannot read {input}: {e}"))?;
     let text = String::from_utf8(bytes).map_err(|_| format!("{input} is not UTF-8 text"))?;

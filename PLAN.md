@@ -799,7 +799,11 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
   = `(ix + 0)`; reserved: the registers, `af'` and the conditions (`c` both). Gate 1 `oracle/m3_sweep.py`: 1,340
   cases, 0 disagreements, 20 allowed (zasm's silent truncation of −129, `rst 1..7`, other spellings, undocumented
   forms); gate 2 `oracle/m3_roundtrip.py`: 696/696 through z80dasm. Both answers recorded in `oracle/expected/`
-  from the start, so the gates need neither tool.
+  from the start, so the gates need neither tool. **zasm converter and gate 3 done 2026-12-07:** `convert/zasm.rs`
+  (follows `Z80Assembler.cpp`: zasm's operator ranks differ from C's, so a chain they would group differently is
+  refused; `defb 1234H` = two bytes; 0x00 gaps under `#target bin`; `#code N, A, S` → `.bank N, base=A, size=S`, a
+  second `#code` refused); `oracle/m3_zasm.py` 14/14 IDENTICAL (the SDK's v0.3.0 sources). The bus-ROM template,
+  hostdrive.asm and the fixtures page-b and pc1600-rom-dumper also convert to zasm's bytes (not yet a gate).
 - **Then:** the `build.py` emitter, `export-asm-pc1600.py` and `export-inc-pc1600.py` (with `check-inc-z80.py` adapted), the SDK's pc1600 parts.
 - **Freeze** (§8.1): gate 1's zasm answers, gate 2's z80dasm forms and gate 4's zasm outputs become expected files.
 
