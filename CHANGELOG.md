@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.4.0] - work in progress
+
 ## [0.3.0] - 2026-12-07
 - **LH5801 and LH5803** (PC-1500, the PC-1600's second CPU): `.cpu lh5801` (or `lh5803`, the same instructions)
   with Sharp's mnemonics as sdaslh5801 writes them (`lda (x)`, `sta #(0xF00A)`, `ldi xh, hi(X)`, `vej 0xC0`), the
