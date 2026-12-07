@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""M1 gate 3 (PLAN §8.1): every SC61860 corpus source, converted from sc61 syntax and assembled by cuasm,
-gives its dump.
+"""M1 gate 3 (PLAN §8.1): every SC61860 corpus source, assembled by cuasm, gives its dump.
 
 The sources are PC-1403-ROM-Dev `disasm/rom/**/*.asm`, whose header names the image and its MD5:
-`; Image: roms/X.rom  (N bytes at AAAA), MD5 …`. Each is run through `cuasm convert --from sc61` and then
-`cuasm`; the binary's MD5 must equal the header's, and so must the debug info's `outputs[].md5`. The converted
-sources are not kept (the gate is conversion and assembly together), unless --keep.
+`; Image: roms/X.rom  (N bytes at AAAA), MD5 …`. Since ROM-Dev's switch (2026-12-07) they are in cuasm's syntax and
+are assembled as they are; a source still in sc61's (no `.cpu` line) is first run through `cuasm convert --from sc61`.
+The binary's MD5 must equal the header's, and so must the debug info's `outputs[].md5`. The converter on the whole
+corpus is ROM-Dev's `disasm/tools/cuasm-gate.py` now (both of the generator's emitters, through the converter).
+Outputs are not kept, unless --keep.
 
 Usage: oracle/m1_sc61860.py [--cuasm PATH] [--keep] [NAME ...]
 Env:   CUASM_SHARP (default ~/Development/sharp)
@@ -51,11 +52,14 @@ def main() -> int:
         size, md5 = int(m.group(2)), m.group(4)
         conv = out / f"{src.stem}.asm"
         binf = out / f"{src.stem}.bin"
-        r = subprocess.run([args.cuasm, "convert", "--from", "sc61", str(src), "-o", str(conv)],
-                           capture_output=True, text=True)
-        if r.returncode != 0:
-            print(f"{src.stem:16} CONVERT FAILED\n{r.stderr[-1500:]}")
-            continue
+        if re.search(r"^\s*\.cpu\b", head, re.M):
+            conv.write_text(src.read_text())
+        else:
+            r = subprocess.run([args.cuasm, "convert", "--from", "sc61", str(src), "-o", str(conv)],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                print(f"{src.stem:16} CONVERT FAILED\n{r.stderr[-1500:]}")
+                continue
         r = subprocess.run([args.cuasm, str(conv), "-o", str(binf), "--debug"], capture_output=True, text=True)
         if r.returncode != 0:
             print(f"{src.stem:16} ASSEMBLY FAILED\n{r.stderr[-1500:]}")
