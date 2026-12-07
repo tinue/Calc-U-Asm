@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use cuasm::{Assembly, Options, Resolver, SourceText, normalize_path, relative_path};
+use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_path};
 
 /// The help text; the loadable files come from the machines this build has.
 fn usage() -> String {
@@ -89,14 +89,7 @@ impl Resolver for FsResolver {
 struct Args {
     opts: Options,
     include_dirs: Vec<PathBuf>,
-    main_out: Option<String>,
-    bank_outs: Vec<(String, String)>,
-    list: bool,
-    sym: bool,
-    debug: bool,
-    /// `-f`: (bin, load), when given.
-    formats: Option<(bool, bool)>,
-    name: Option<String>,
+    files: FileOptions,
     source: String,
 }
 
@@ -123,12 +116,12 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
                 println!("cuasm {}", cuasm::VERSION);
                 return Ok(None);
             }
-            "--list" => a.list = true,
-            "--sym" => a.sym = true,
-            "--debug" => a.debug = true,
-            "--raw" => a.formats = Some((true, false)),
-            "--name" => a.name = Some(value(&mut i, "--name", "")?),
-            _ if arg.starts_with("--name=") => a.name = Some(arg["--name=".len()..].to_string()),
+            "--list" => a.files.list = true,
+            "--sym" => a.files.sym = true,
+            "--debug" => a.files.debug = true,
+            "--raw" => a.files.formats = Some((true, false)),
+            "--name" => a.files.name = Some(value(&mut i, "--name", "")?),
+            _ if arg.starts_with("--name=") => a.files.name = Some(arg["--name=".len()..].to_string()),
             _ if arg.starts_with("-f") => {
                 let f = value(&mut i, "-f", &arg[2..])?;
                 let (mut bin, mut load) = (false, false);
@@ -139,7 +132,7 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
                         p => return Err(format!("-f {f}: unknown format `{p}`; known: bin, load")),
                     }
                 }
-                a.formats = Some((bin, load));
+                a.files.formats = Some((bin, load));
             }
             "--cpu" => a.opts.cpu = Some(value(&mut i, "--cpu", "")?),
             "--max-errors" => {
@@ -155,8 +148,8 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             _ if arg.starts_with("-o") => {
                 let o = value(&mut i, "-o", &arg[2..])?;
                 match o.split_once('=') {
-                    Some((bank, file)) => a.bank_outs.push((bank.to_string(), file.to_string())),
-                    None => a.main_out = Some(o),
+                    Some((bank, file)) => a.files.bank_outs.push((bank.to_string(), file.to_string())),
+                    None => a.files.main_out = Some(o),
                 }
             }
             _ if arg.starts_with("-W") => {
@@ -183,39 +176,6 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
     Ok(Some(a))
 }
 
-/// `dir/stem` of the source, the base of every default file name.
-fn base_of(source: &str) -> (PathBuf, String) {
-    let p = Path::new(source);
-    let dir = p.parent().map(Path::to_path_buf).unwrap_or_default();
-    let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "out".into());
-    (dir, stem)
-}
-
-/// Per output: its file, and whether -o named it.
-fn output_files(a: &Args, asm: &Assembly) -> Result<Vec<(PathBuf, bool)>, String> {
-    let (dir, _) = base_of(&a.source);
-    for (bank, _) in &a.bank_outs {
-        if !asm.outputs.iter().any(|o| o.bank.as_deref() == Some(bank)) {
-            return Err(format!("-o {bank}=…: the source has no bank {bank} with bytes"));
-        }
-    }
-    Ok(asm
-        .outputs
-        .iter()
-        .enumerate()
-        .map(|(i, o)| {
-            let given = match &o.bank {
-                None => a.main_out.clone(),
-                Some(b) => a.bank_outs.iter().find(|(n, _)| n == b).map(|(_, f)| f.clone()),
-            };
-            match given {
-                Some(g) => (PathBuf::from(g), true),
-                None => (dir.join(asm.default_file_name(i)), false),
-            }
-        })
-        .collect())
-}
-
 fn write(path: &Path, data: &[u8]) -> Result<(), String> {
     std::fs::write(path, data).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
@@ -233,78 +193,22 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         eprintln!("cuasm: {n} error{}; nothing written", if n == 1 { "" } else { "s" });
         return Ok(ExitCode::FAILURE);
     }
-    let paths = output_files(&a, &asm)?;
-    if a.formats.is_some_and(|(_, load)| load) && asm.machine.is_none() {
-        return Err("-f load: the source has no `.machine`, so there is no loadable file to write".into());
-    }
-    // Everything is built before anything is written, so a refused loadable file leaves no files behind.
-    let mut writes: Vec<(PathBuf, Vec<u8>)> = Vec::new();
-    // Every path in the debug info is relative to its own directory, so the emulator finds the files from it
-    // alone, wherever cuasm ran.
-    let side_base = {
-        let (d, s) = base_of(a.main_out.as_deref().unwrap_or(&a.source));
-        d.join(s)
-    };
     let cwd = std::env::current_dir().map_err(|e| format!("cannot read the working directory: {e}"))?;
-    let absolute = |p: &Path| normalize_path(&slashes(&cwd.join(p)));
-    let debug_dir = absolute(side_base.parent().unwrap_or(Path::new("")));
-    let debug_path = |p: &Path| relative_path(&absolute(p), &debug_dir);
-    let mut files = Vec::new(); // the plain file per output, for the debug info
-    let mut loadables = Vec::new();
-    for (i, (path, given)) in paths.iter().enumerate() {
-        let (mut bin, load) = a.formats.unwrap_or_else(|| {
-            let load = asm.wants_loadable(i);
-            (!load, load)
-        });
-        // The debug info names the plain file, which the emulator loads (PLAN §6.1).
-        bin |= a.debug;
-        let mut lf = None;
-        let mut bin_path = path.clone();
-        if load {
-            let l = match asm.loadable(i, a.name.as_deref()) {
-                Ok(l) => l,
-                Err(d) => {
-                    eprint!("{}", d.render(&asm.sources));
-                    eprintln!("cuasm: 1 error; nothing written");
-                    return Ok(ExitCode::FAILURE);
-                }
-            };
-            if let Some(w) = &l.name_warning {
-                eprint!("{}", w.render(&asm.sources));
-            }
-            // The loadable file always has its own extension; -o chooses the name in front of it. An -o that
-            // already has that extension names the loadable file, and the plain one gets `.bin`.
-            let lpath = path.with_extension(l.extension);
-            if *given && lpath == *path {
-                bin_path = path.with_extension("bin");
-            }
-            lf = Some(cuasm::LoadableFile {
-                file: debug_path(&lpath),
-                format: l.format.to_string(),
-                header_len: l.header_len,
-            });
-            writes.push((lpath, l.bytes));
+    // The library decides every file (the WASM build gets the same), the CLI only writes them.
+    let files = match asm.files(&a.source, &slashes(&cwd), &a.files) {
+        Ok(f) => f,
+        Err(FilesError::Usage(e)) => return Err(e),
+        Err(FilesError::Diagnostic(d)) => {
+            eprint!("{}", d.render(&asm.sources));
+            eprintln!("cuasm: 1 error; nothing written");
+            return Ok(ExitCode::FAILURE);
         }
-        if bin {
-            writes.push((bin_path.clone(), asm.outputs[i].bytes.clone()));
-        }
-        files.push(debug_path(&bin_path));
-        loadables.push(lf);
+    };
+    for w in &files.warnings {
+        eprint!("{}", w.render(&asm.sources));
     }
-    for (p, data) in &writes {
-        write(p, data)?;
-    }
-    // Side files go beside the main binary when -o names it, else beside the source.
-    let side = |ext: &str| PathBuf::from(format!("{}{ext}", side_base.display()));
-    if a.list {
-        write(&side(".lst"), asm.listing().as_bytes())?;
-    }
-    if a.sym {
-        write(&side(".sym"), asm.sym_file().as_bytes())?;
-    }
-    if a.debug {
-        let sources: Vec<String> = asm.sources.iter().map(|s| debug_path(Path::new(&s.path))).collect();
-        write(&side(".dbg.json"), asm.debug_json_files(&files, &loadables, &sources).as_bytes())?;
+    for f in &files.files {
+        write(Path::new(&f.path), &f.bytes)?;
     }
     Ok(ExitCode::SUCCESS)
 }

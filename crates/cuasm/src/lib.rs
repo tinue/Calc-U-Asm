@@ -9,6 +9,7 @@ pub mod convert;
 pub mod cpu;
 mod diag;
 mod expr;
+mod files;
 mod json;
 mod lexer;
 mod listing;
@@ -25,6 +26,7 @@ use std::collections::HashMap;
 
 pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
 pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
+pub use files::{FileOptions, Files, FilesError, OutFile};
 #[cfg(feature = "loadable")]
 pub use loadable::Loadable;
 
@@ -335,6 +337,12 @@ impl Assembly {
             None => format!("{}.bin", self.stem()),
             Some(b) => format!("{}-{}.bin", self.stem(), b),
         }
+    }
+
+    /// Whether `output` gets a loadable file by default: there is a `.machine`, and the output is not a ROM
+    /// image (`size=`), which stays a raw `.bin` unless asked otherwise.
+    pub fn wants_loadable(&self, output: usize) -> bool {
+        self.machine.is_some() && !self.outputs[output].sized
     }
 
     /// The readable listing.

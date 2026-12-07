@@ -23,12 +23,6 @@ pub struct Loadable {
 }
 
 impl Assembly {
-    /// Whether `output` gets a loadable file by default: there is a `.machine`, and the output is not a ROM
-    /// image (`size=`), which stays a raw `.bin` unless asked otherwise.
-    pub fn wants_loadable(&self, output: usize) -> bool {
-        self.machine.is_some() && !self.outputs[output].sized
-    }
-
     /// The loadable file of `output` for the source's `.machine`. `name` is the name for the header (default:
     /// the source's stem); it is written in upper case and cut to the format's length.
     /// Errors and the name warning point at the output's `.org` (or `.bank`).
