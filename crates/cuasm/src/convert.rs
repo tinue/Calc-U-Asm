@@ -4,6 +4,9 @@
 //! with a line and column, so nothing is converted by guess. Comments are kept verbatim, and so is the column of
 //! each comment wherever the converted code still fits in front of it. One line in gives one line out, so line
 //! numbers do not move.
+//!
+//! sc61: a file with an `ORG` is a program and gets `.cpu sc61860`; one without is an include (sc61 assembles no
+//! byte before an `ORG`), whose program gives the CPU, since cuasm takes `.cpu` once.
 
 /// A refusal or a remark, at a 1-based line and column of the input.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -268,6 +271,7 @@ fn sc61(text: &str) -> Result<Conversion, Vec<ConvertMessage>> {
     // `.cpu sc61860` goes on the first empty line before any code, so that line numbers stay; else on top.
     let mut cpu_line: Option<usize> = None;
     let mut seen_code = false;
+    let mut has_org = false;
     let mnemonics: Vec<&str> = SC61_MNEMONICS.split_whitespace().collect();
 
     for (n, raw) in text.lines().enumerate() {
@@ -329,7 +333,10 @@ fn sc61(text: &str) -> Result<Conversion, Vec<ConvertMessage>> {
                         conv(&mut ln).map(|o| (name.to_string(), "=", o))
                     }
                 }
-                "ORG" => conv(&mut ln).map(|o| (label.clone(), ".org", o)),
+                "ORG" => {
+                    has_org = true;
+                    conv(&mut ln).map(|o| (label.clone(), ".org", o))
+                }
                 "DB" => sc61_operands(operands, ops_col, true, &mut ln).map(|o| (label.clone(), ".db", o)),
                 "DW" => conv(&mut ln).map(|o| (label.clone(), ".dw", o)),
                 "DL" => conv(&mut ln).map(|o| (label.clone(), ".case", o)),
@@ -385,10 +392,12 @@ fn sc61(text: &str) -> Result<Conversion, Vec<ConvertMessage>> {
     if !errors.is_empty() {
         return Err(errors);
     }
-    let cpu = "        .cpu     sc61860".to_string();
-    match cpu_line {
-        Some(i) => out[i] = cpu,
-        None => out.insert(0, cpu),
+    if has_org {
+        let cpu = "        .cpu     sc61860".to_string();
+        match cpu_line {
+            Some(i) => out[i] = cpu,
+            None => out.insert(0, cpu),
+        }
     }
     let mut text = out.join("\n");
     text.push('\n');
@@ -448,17 +457,7 @@ mod tests {
     fn numbers_and_selectors() {
         assert_eq!(
             conv("\tLIA &1F\n\tLIA &B101\n\tLIA 007\n\tLIA X.H\n\tLIB X.L+1\n\tLIA 'A'"),
-            [
-                "        .cpu     sc61860",
-                "\tlia 0x1F",
-                "\tlia 0b101",
-                "\tlia 7",
-                "\tlia hi(X)",
-                "\tlib lo(X)+1",
-                "\tlia 'A'"
-            ]
-            .join("\n")
-                + "\n"
+            ["\tlia 0x1F", "\tlia 0b101", "\tlia 7", "\tlia hi(X)", "\tlib lo(X)+1", "\tlia 'A'"].join("\n") + "\n"
         );
     }
 
@@ -483,20 +482,21 @@ mod tests {
     fn db_strings_are_their_bytes() {
         assert_eq!(
             conv("TXT:\tDB \"HELLO; WORLD\",0 ; c\n\tDB 'say \"hi\"','A', \"a\\\\b\""),
-            [
-                "        .cpu     sc61860",
-                "TXT:\t.db \"HELLO; WORLD\",0 ; c",
-                "\t.db \"say \\\"hi\\\"\",'A', \"a\\\\\\\\b\"",
-            ]
-            .join("\n")
-                + "\n"
+            ["TXT:\t.db \"HELLO; WORLD\",0 ; c", "\t.db \"say \\\"hi\\\"\",'A', \"a\\\\\\\\b\"",].join("\n") + "\n"
         );
+    }
+
+    #[test]
+    fn cpu_only_in_a_program() {
+        // An include (no ORG) takes its program's CPU: cuasm refuses a second `.cpu`.
+        assert_eq!(conv("; inc\n\nX EQU 1\n"), "; inc\n\nX = 1\n");
+        assert_eq!(conv("\tORG $8000\n\tRTN\n"), "        .cpu     sc61860\n\t.org 0x8000\n\trtn\n");
     }
 
     #[test]
     fn cpid_keeps_its_bytes() {
         let c = convert("sc61", "\tCPID 1").unwrap();
-        assert_eq!(c.text, "        .cpu     sc61860\n\ttsid 1\n");
+        assert_eq!(c.text, "\ttsid 1\n");
         assert_eq!(c.warnings[0].message, "sc61 assembles CPID as D6, which is TSID: written as `tsid` (CPID is D7)");
     }
 }
