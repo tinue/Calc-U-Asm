@@ -259,10 +259,10 @@ fn includes_nest_and_detect_cycles() {
 
 #[test]
 fn cpu_selection() {
-    assert_eq!(first_error(".cpu pdp11"), "unknown cpu `pdp11`; known: none (sc61860, lh5801, lh5803 and z80 follow)");
+    assert_eq!(first_error(".cpu pdp11"), "unknown cpu `pdp11`; known: none, sc61860 (lh5801, lh5803 and z80 follow)");
     assert_eq!(
-        first_error(".cpu sc61860"),
-        "cpu `sc61860` is not available yet (milestone M1); this build knows `none`"
+        first_error(".cpu lh5801"),
+        "cpu `lh5801` is not available yet (milestone M2); this build knows `none`, `sc61860`"
     );
     assert_eq!(first_error(".cpu none\n.cpu none"), "`.cpu` is given twice");
     assert_eq!(first_error(".db 1\n.cpu none"), "`.cpu` must come before the first byte");

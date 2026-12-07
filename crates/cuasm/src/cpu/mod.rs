@@ -7,6 +7,7 @@
 use crate::diag::Span;
 use crate::expr::{Expr, Operand};
 
+pub(crate) mod sc61860;
 #[cfg(test)]
 pub(crate) mod test8;
 
@@ -74,6 +75,7 @@ static NONE: NoCpu = NoCpu;
 pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
     match name.to_ascii_lowercase().as_str() {
         "none" => Some(&NONE),
+        "sc61860" => Some(&sc61860::SC61860),
         #[cfg(test)]
         "test8" => Some(&test8::TEST8),
         _ => None,
@@ -83,7 +85,6 @@ pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
 /// CPU names the plan promises for later milestones, for a clearer error until they exist.
 pub fn planned(name: &str) -> Option<&'static str> {
     match name.to_ascii_lowercase().as_str() {
-        "sc61860" => Some("M1"),
         "lh5801" | "lh5803" => Some("M2"),
         "z80" | "z80u" => Some("M3"),
         _ => None,

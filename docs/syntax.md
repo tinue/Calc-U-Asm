@@ -71,7 +71,7 @@ defined: `LEN = $ - TEXT`.
 
 | Directive | Meaning |
 |---|---|
-| `.cpu NAME` | Once, before the first byte. `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian **(M0)**). Planned: `sc61860` (M1), `lh5801`, `lh5803` (M2), `z80` (M3). |
+| `.cpu NAME` | Once, before the first byte. `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian **(M0)**), `sc61860` (big-endian). Planned: `lh5801`, `lh5803` (M2), `z80` (M3). |
 | `.machine NAME` | A machine's fixed pseudo-instructions. `pc1600` (with `.cpu z80`) enables `farcall` (M3). |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
 | `.bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]` | Starts or continues an output with its own address space (§6). |

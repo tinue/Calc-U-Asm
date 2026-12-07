@@ -370,8 +370,8 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
 
 fn unknown_cpu(name: &str) -> String {
     match cpu::planned(name) {
-        Some(m) => format!("cpu `{name}` is not available yet (milestone {m}); this build knows `none`"),
-        None => format!("unknown cpu `{name}`; known: none (sc61860, lh5801, lh5803 and z80 follow)"),
+        Some(m) => format!("cpu `{name}` is not available yet (milestone {m}); this build knows `none`, `sc61860`"),
+        None => format!("unknown cpu `{name}`; known: none, sc61860 (lh5801, lh5803 and z80 follow)"),
     }
 }
 
