@@ -5,9 +5,10 @@
 #[cfg(feature = "loadable")]
 use crate::{Loadable, Output};
 
-/// Builds the loadable file of an output with the header name asked for and the run address (`.entry`), if any.
+/// Builds the loadable file of an output with the header name asked for and the run address (`.entry`) with the
+/// bank of its symbol (`bank()`), if any.
 #[cfg(feature = "loadable")]
-pub(crate) type Build = fn(&Output, &str, Option<u32>) -> Result<Loadable, String>;
+pub(crate) type Build = fn(&Output, &str, Option<(u32, Option<i64>)>) -> Result<Loadable, String>;
 
 pub struct Machine {
     pub name: &'static str,
@@ -55,11 +56,11 @@ const MACHINES: &[Machine] = &[
     Machine {
         name: "pc1600",
         cpu: "z80",
-        milestone: Some("M3"),
+        milestone: None,
         extension: "pc1600.bin",
         runs: true,
         #[cfg(feature = "loadable")]
-        build: None,
+        build: Some(crate::loadable::pc1600),
     },
 ];
 

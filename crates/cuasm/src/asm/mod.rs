@@ -115,6 +115,8 @@ struct Asm<'a> {
     machine: Option<(String, Span)>,
     /// `.entry`: the run address and the directive, set in pass 2.
     entry: Option<(u32, Span)>,
+    /// `bank()` of the `.entry` symbol, when it has one.
+    entry_bank: Option<i64>,
     // pass 1
     outs: Vec<OutState>,
     cur: usize,
@@ -154,6 +156,7 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         cpu_span: None,
         machine: None,
         entry: None,
+        entry_bank: None,
         outs: vec![OutState { fill: 0xFF, ..Default::default() }],
         cur: 0,
         phase: None,

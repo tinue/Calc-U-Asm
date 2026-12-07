@@ -9,6 +9,10 @@
   follows zasm where zasm is unusual: `defb 1234H` writes two bytes, `"AB"+80H` adds to the last byte, gaps under
   `#target bin` are 0x00; an expression zasm would group otherwise than C (zasm ranks `&` above `+`) is refused.
   The 14 PC-1600 and CE-1600P Z80 ROM sources convert and assemble to their dumps.
+- **PC-1600 files:** with `.machine pc1600` and `.cpu z80` the program is written as a PC-1600 file
+  (`X.pc1600.bin`: header and bytes, as `sde` sends it). Its addresses carry the bank in the top byte: the load bank
+  is the `.bank`'s `number=` (0 without a `.bank`), the run bank that of the `.entry` symbol (`GO = 0x8000 @ 6`),
+  else the load bank; without `.entry` the program does not start by itself.
 
 ## [0.3.0] - 2026-12-07
 - **LH5801 and LH5803** (PC-1500, the PC-1600's second CPU): `.cpu lh5801` (or `lh5803`, the same instructions)

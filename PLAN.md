@@ -804,6 +804,13 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
   refused; `defb 1234H` = two bytes; 0x00 gaps under `#target bin`; `#code N, A, S` → `.bank N, base=A, size=S`, a
   second `#code` refused); `oracle/m3_zasm.py` 14/14 IDENTICAL (the SDK's v0.3.0 sources). The bus-ROM template,
   hostdrive.asm and the fixtures page-b and pc1600-rom-dumper also convert to zasm's bytes (not yet a gate).
+  **Banked constants, `farcall` and `X.pc1600.bin` done 2026-12-07:** `export-inc-pc1600.py --syntax=cuasm` writes
+  the three includes (604/2064/1978 names; banked routines as `NAME = 0x4008 @ 3`, one `farcall` macro) to
+  ROM-Dev's `disasm/build/cuasm/pc1600/`, and `check-inc-z80.py` checks them with cuasm (3/3 OK; the committed zasm
+  includes stay the default until the ROM-Dev switch). `.machine pc1600` with `.cpu z80` writes `X.pc1600.bin`:
+  load bank = the output's `number=` (0 without), run bank = `bank()` of the `.entry` symbol, else the load bank;
+  without `.entry` the load bank's `FFFF`. Round trip through `header::find`; byte-identical to `sde convert -d
+  pc1600 --start-address … [--run-address …]`.
 - **Then:** the `build.py` emitter, `export-asm-pc1600.py` and `export-inc-pc1600.py` (with `check-inc-z80.py` adapted), the SDK's pc1600 parts.
 - **Freeze** (§8.1): gate 1's zasm answers, gate 2's z80dasm forms and gate 4's zasm outputs become expected files.
 
