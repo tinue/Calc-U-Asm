@@ -522,11 +522,17 @@ A CPU switches over only when **all four** gates pass. Each gate is a script in 
    The converter's output is **not** committed at this stage. The gate is that conversion and assembly together reproduce every dump.
 4. **Debugger parity.** For the templates and Calc-U's fixture programs, the map address→(file, line) from the old listing, as the emulator's parser reads it, must equal the map from `.dbg.json`. A small test in Calc-U loads both through `Listing.hpp` and compares them. Symbols are compared the same way.
 
-The old assemblers stay in `install.sh` as oracles until the last CPU has switched, and for one SDK release after that, behind `./install.sh --oracles`.
+**Frozen at the switch (decided 2026-12-07).** When a CPU switches, every gate that runs an old tool (the old
+assembler, z80dasm, an old-syntax source) is frozen: what the oracle answered is committed as expected files in the
+cuasm repo (the sweep's bytes and rejections per line, the round-trip forms, the templates' and fixtures' binaries,
+line maps and symbols), and the gate compares cuasm against them from then on. From the switch on, the gates, the
+release checks and `tools/check` need cuasm and the dumps only; no old assembler, no PC-1403-Material checkout. The
+old tools stay as oracles only while their CPU is being switched, and are removed for good in the cleanup after M3
+(§11). The converters stay (§8.2).
 
 ### 8.2 Converting the corpora
 
-**The converters** (`cuasm convert --from …`) are part of the cuasm repo. They cover each dialect's subset that the corpora and user programs use, and they refuse anything else with a clear error: macros, `.if`, relocatable `.area`. Comments and column layout are kept.
+**The converters** (`cuasm convert --from …`) are part of the cuasm repo, and stay after the cleanup (decided 2026-12-07): they need no old tool. They cover each dialect's subset that the corpora and user programs use, and they refuse anything else with a clear error: macros, `.if`, relocatable `.area`. Comments and column layout are kept.
 
 | From | Rewrites |
 |---|---|
@@ -559,15 +565,15 @@ For each CPU, in this order:
 2. The generators and exporters switch.
 3. The SDK switches its `disasm/`, `include/`, templates, `tools/check`, the extension's build and problem matcher, and CHANGELOG.
 4. The skill docs switch.
-5. The old assembler moves to `--oracles`.
+5. The gates that ran the old tools are frozen (§8.1); the old assembler is then needed by nothing but the cleanup.
 
-zasm stays the Z80 assembler until milestone 4 is done, as you decided.
+zasm stays the Z80 assembler until M3 (the fourth milestone, Z80) is done, as you decided; the cleanup after M3 removes it.
 
 ### 8.4 Docs
 
 | Where | What changes |
 |---|---|
-| sharp skill | <ul><li>`references/toolchain.md`: one table row per CPU → cuasm; zasm/z80asm/sdas only "oracle"</li><li>`references/lh5801-build.md`: the three-tool pipeline becomes `cuasm X.asm`; the `.ihx` address trick goes</li><li>`pc1403.md` and `pc1600-disassembly.md`: the build and verify commands</li></ul> |
+| sharp skill | <ul><li>`references/toolchain.md`: one table row per CPU → cuasm; zasm/z80asm/sdas only "oracle" until the cleanup after M3, then gone</li><li>`references/lh5801-build.md`: the three-tool pipeline becomes `cuasm X.asm`; the `.ihx` address trick goes</li><li>`pc1403.md` and `pc1600-disassembly.md`: the build and verify commands</li></ul> |
 | SDK | README (the assembler table), AGENTS.md (include syntax `.include "PC1403.inc"`, far-call usage), `docs/getting-started.md`, CLAUDE.md ("the assemblers are built…"), CHANGELOG |
 | ROM-Dev | `disasm/README.md`, STATUS.md, `PC-1500.md` |
 | Calc-U | `docs/DAP.md` **first**: a listing may be `calcu-asm-debug` JSON, per the SDK rule, before the extension sends one; the listing parser table; `examples/machine-code` (memtest via `?=`) |
@@ -647,6 +653,7 @@ Each milestone ends with a proof that can be shown.
   - gate 4, the template and the 5 Calc-U sc61 fixtures.
 - **Also:** `.machine pc1403` and `.tap` output (§6.1), the template's default output becomes `X.tap`, checked by loading it into Calc-U-1403.
 - **Then:** the `sc61860.py` cuasm emitter, `export-inc.py`, the SDK's pc1403 disasm, include and template, `tools/check`, the extension's c1403 build (still through the `cuasm` program). Calc-U: the JSON listing reader and DAP.md.
+- **Freeze** (§8.1): gate 1's sc61 answers and gate 4's sc61 outputs become expected files; `release.yaml` and `tools/check` no longer run sc61.
 
 **M1b: full names (right after M1, decided)**
 
@@ -682,7 +689,24 @@ Each milestone ends with a proof that can be shown.
 - `X.pc1600.bin` output with 24-bit (bank) addresses (§6.1).
 - **Proof:** gate 1, an **exhaustive** sweep against zasm for every documented form; gate 2 with z80dasm; **gate 3, 14/14 IDENTICAL**; gate 4, the 2 templates, hostdrive.asm and the zasm fixtures.
 - **Then:** the `build.py` emitter, `export-asm-pc1600.py` and `export-inc-pc1600.py` (with `check-inc-z80.py` adapted), the SDK's pc1600 parts.
-- **The end of M3** retires the oracles to `--oracles` and updates the sharp skill completely.
+- **Freeze** (§8.1): gate 1's zasm answers, gate 2's z80dasm forms and gate 4's zasm outputs become expected files.
+
+**Cleanup (the end of M3, before M4; decided 2026-12-07)**
+
+Every CPU has switched and its gates are frozen, so the old toolchains go completely; nobody keeps them working or
+checks out a repo for them:
+
+- **SDK:** sc61, sdaslh5801/sdld/makebin and zasm leave `install.sh` (no `--oracles`); every old-syntax file, rule
+  and mention goes from templates, `tools/check`, the extension and the docs.
+- **ROM-Dev and the PC-1600/PC-1500 generators:** the old emitters (`--syntax sc61` and its sdas and zasm
+  counterparts), `build-sc61.sh` and the other oracle builds, `cuasm-gate.py` and its counterparts.
+- **cuasm:** the oracle runners in `oracle/` that call an old tool; the frozen expected files and the converters stay.
+- **Calc-U:** the readers of the old assemblers' listings (sc61 `.lst`, sdas `.rst`, zasm `.lst`), their fixtures
+  (`fixtures/sc61/` and the like) and the parity tests; the `.dbg.json` reader and its fixtures stay.
+- **Docs:** the sharp skill (toolchain, pc1403, lh5801-build, pc1600-disassembly), the SDK's and ROM-Dev's READMEs,
+  CLAUDE.md and AGENTS.md files name cuasm only; the old assemblers appear as history at most.
+- **Proof:** a fresh checkout of cuasm, the SDK, ROM-Dev and Calc-U without PC-1403-Material and without any old
+  assembler on PATH passes every gate, `tools/check` and Calc-U's tests.
 
 **M4: embedding and ROM debug files**
 
@@ -697,7 +721,7 @@ Each milestone ends with a proof that can be shown.
 |---|---|
 | Hidden reliance on oracle quirks (sc61 CPID, sdas truncation in `.db X-.-1`, sdas zero-displacement direction, zasm `jr z,$+84` to targets outside the image) | Gate 1 lists every disagreement; the allow-list is reviewed; gate 3 proves the corpus is unaffected. |
 | The Z80 table has no data source and no corpus covers it fully | Exhaustive sweep against zasm plus a z80dasm round trip; undocumented forms behind `z80u`. |
-| Three repos change for one switch (cuasm, ROM-Dev, SDK; Calc-U for the reader) | The Calc-U reader lands first. Its format is versioned and the old parsers stay, so old projects keep debugging. The SDK switches per CPU. |
+| Three repos change for one switch (cuasm, ROM-Dev, SDK; Calc-U for the reader) | The Calc-U reader lands first. Its format is versioned; the old parsers stay until the cleanup after M3, so old projects keep debugging meanwhile (and can be converted). The SDK switches per CPU. |
 | A strict syntax (`$`, no truncation, colons) annoys people coming from sc61 or sdas | The converters do it mechanically; the diagnostics name the old form ("`<x` is `lo(x)` here"). |
 | Scope creep (macros, `if`, linker) | Out of scope by decision. `.assert`, `?=` and banked constants cover the known needs; anything else is a new decision. |
 | Generator emitters are tangled (`lh5801.py` `main()`) | Refactor first, behind the old dialect's own verify, before the second emitter. |
@@ -726,7 +750,7 @@ Each milestone ends with a proof that can be shown.
 | 9d | SC61860 names | the Ref CSV's names only, no sc61 aliases |
 | 10 | SC61860 gate | all 47 images |
 | 11 | LH5803 | an alias of `lh5801` |
-| 12 | Old syntax | converters only; the old assemblers stay as `--oracles` for one release after M3 |
+| 12 | Old syntax | converters only, and they stay; the old assemblers are oracles only while their CPU switches, the gates are then frozen into expected files (§8.1), and the cleanup after M3 removes every old toolchain, emitter, listing reader and doc mention, no `--oracles` (changed 2026-12-07) |
 | 13 | Loadable files | `.tap` (PC-1403), CE-158 (PC-1500) and PC-1600 headers through sharpdx, the CLI's default output under `.machine`; added 2026-12-06 (§6.1) |
 | 13b | sharpdx licence | GPL-3.0 from its next release; cuasm pins that release or later: v0.4.3 (2026-12-07, GPL-3.0-only) |
 | 13c | ROM images | outputs with `size=` (ROM extensions, bus ROMs, corpus) stay raw `.bin` |
