@@ -496,7 +496,7 @@ impl Assembly {
 
 ### 8.1 What "IDENTICAL" means for a CPU
 
-A CPU switches over only when **all four** gates pass. Each gate is a script in the cuasm repo's CI and a part of the SDK's `tools/check`.
+A CPU switches over only when **all four** gates pass. Each gate is a script in the cuasm repo, run by `release` before every pre-release (`checks:` in `release.yaml`), and a part of the SDK's `tools/check`.
 
 1. **Instruction sweep against the oracle.** A generator writes, for every table form, one instruction with boundary operands, in both the old syntax and the new:
    - 0, max and max+1 for each field;
@@ -599,7 +599,7 @@ oracle/             sweep generators, corpus runner (finds the ROM-Dev and SDK c
 | Consumer | How |
 |---|---|
 | **sharpdx** | not a consumer but a dependency: cuasm pins a sharpdx tag for the loadable files (§6.1). |
-| **SDK** | `install.sh` pins a commit and runs `cargo build --release --locked` into `toolchain/bin/cuasm`. **Decided:** with cargo present it builds from the pinned commit (`cargo build --release --locked`); otherwise it downloads that version's release binary and checks its SHA-256 (as Calc-U does for sharpdx). So cuasm's release CI builds macOS arm64, Linux x86_64/arm64 and Windows x86_64/arm64 from M1 on. `tools/check` and the templates use it. |
+| **SDK** | `install.sh` pins a commit and runs `cargo build --release --locked` into `toolchain/bin/cuasm`. **Decided:** with cargo present it builds from the pinned commit (`cargo build --release --locked`); otherwise it downloads that version's release binary and checks its SHA-256 (as Calc-U does for sharpdx). So cuasm's release workflow builds macOS arm64 (signed, notarized, also as a `.pkg`), Linux x86_64/arm64 and Windows x86_64/arm64 from M1 on, with `SHA256SUMS`. `tools/check` and the templates use it. |
 | **Extension** | **The WASM build** (decided, §6.2): assembly in memory from the editor's text, diagnostics while typing, programs loaded over DAP, edit and continue. Only until M1c it runs `cuasm … --debug` as a process task (no shell, so Windows works) and passes `listing: X.dbg.json`; the program stays for builds from the command line, `tools/check` and scripts. |
 | **Emulators** | Read `.dbg.json` through a new entry in the `ListingFormats` table (C++, `DapJson` is there). From M4 (decided) they also **link the library** through its C ABI, vendored like sharpdx (static libraries per platform plus `wasm32-unknown-emscripten`), for in-app assembly: Open a `.asm`, a mini-assembler in the debugger console. |
 | **Test kit** | Calls the CLI, or loads `.bin` + `.dbg.json` that the user built. |
@@ -631,7 +631,7 @@ Each milestone ends with a proof that can be shown.
 
 **M0: Core, no CPU (about 1–2 weeks)**
 
-- Repo, workspace and CI.
+- Repo and workspace; releases by decision 16.
 - Lexer, parser, expressions, symbols and scopes, all directives, banks and phase, the outputs, the three output formats, diagnostics.
 - A pseudo-CPU `none` that only has data directives.
 - **Proof:** every one of the 69 corpus dumps, written as a `.db`-only source by a script, reassembles to its MD5. This exercises outputs, `.org`, fill and size. In addition: golden tests for the listing and JSON, and a parser fuzz run with no panic in 1 hour.
@@ -639,7 +639,7 @@ Each milestone ends with a proof that can be shown.
 
 **M1: SC61860 (switches PC-1403)**
 
-- `tables/sc61860.toml` from the Ref CSV and its additions; hooks for direction, `lp`, `cal`, `ptc`/`dtc` and `.case`; the sc61 converter. The release CI publishes binaries for 5 platforms.
+- `tables/sc61860.toml` from the Ref CSV and its additions; hooks for direction, `lp`, `cal`, `ptc`/`dtc` and `.case`; the sc61 converter. Releases through ReleaseIt's `release` (`release.yaml`; decision 16): its checks run every gate locally, the `-pre` tag's workflow publishes binaries for 5 platforms.
 - **Proof:**
   - gate 1, the sweep against sc61, with the CPID allow-list;
   - gate 2, against the CSV;
@@ -659,7 +659,7 @@ Each milestone ends with a proof that can be shown.
   shows diagnostics while typing, and stops calling the `cuasm` program. The CLI path of M1 is retired in the
   extension; M2 and M3 then reach the extension with no change there.
 - **Proof:** the c1403 template and the Calc-U sc61 fixtures give byte-identical outputs and the same debug info
-  through WASM as through the CLI (a test in cuasm's CI runs both); the extension works with no `toolchain/bin/cuasm`.
+  through WASM as through the CLI (a test among `release`'s checks runs both); the extension works with no `toolchain/bin/cuasm`.
 
 **M1d: load over DAP, edit and continue (after M1c; mostly Calc-U work)**
 
@@ -702,7 +702,7 @@ Each milestone ends with a proof that can be shown.
 | Scope creep (macros, `if`, linker) | Out of scope by decision. `.assert`, `?=` and banked constants cover the known needs; anything else is a new decision. |
 | Generator emitters are tangled (`lh5801.py` `main()`) | Refactor first, behind the old dialect's own verify, before the second emitter. |
 | sharpdx changes a header format or its API | Pinned tag; the round-trip tests fail on drift; one owner for both. |
-| Release binaries for five platforms must be kept working | cuasm CI builds and smoke-tests them on every tag; `install.sh` falls back to cargo. |
+| Release binaries for five platforms must be kept working | the release workflow tests, builds and smoke-tests them on every `-pre` tag; `install.sh` falls back to cargo. |
 
 ---
 
@@ -733,6 +733,8 @@ Each milestone ends with a proof that can be shown.
 | 13d | PC-1600 LH5803 code | PC-1500 code, loaded through the CE-158: CE-158 header |
 | 14 | The extension's binding | the library in WebAssembly, in memory, with diagnostics while typing and edit and continue over DAP (M1c, M1d); the `cuasm` program only until M1c |
 | 15 | Syntax spec | `docs/syntax.md` frozen 2026-12-07 after review (edge cases written down as cuasm behaves; strict 64-bit overflow, constants compared by value); later changes are recorded here |
+| 15b | Spec changes after the freeze | 2026-12-07: every path in `.dbg.json` is relative to the `.dbg.json`'s directory |
+| 16 | CI and releases | no CI on push; ReleaseIt's `release` with `release.yaml` (preset `cargo`, `dev-X.Y.Z` branches): its `checks` run fmt, clippy, tests, a fuzz minute and gates 0–4 on the Mac; `.github/workflows/release.yml`, triggered by the `-pre` tag, tests and builds 5 platforms, signs and notarizes macOS like sharpdx (`.pkg` too, secrets per `.github/macos-signing.md`), and publishes with `SHA256SUMS` (2026-12-07) |
 
 **Still open:** nothing.
 
