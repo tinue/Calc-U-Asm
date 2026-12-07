@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0] - work in progress
+## [0.1.0] - 2026-12-07
 - **First version:** `cuasm`, one assembler with one syntax (`docs/syntax.md`) for the Sharp pocket computers'
   CPUs, as a command-line program for macOS, Linux and Windows. This version: the SC61860 (PC-1403 and its family)
   and data-only sources (`.cpu none`).
