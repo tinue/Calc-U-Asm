@@ -14,6 +14,7 @@ mod lexer;
 mod listing;
 #[cfg(feature = "loadable")]
 mod loadable;
+pub mod machine;
 mod md5;
 mod parser;
 

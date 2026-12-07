@@ -18,7 +18,8 @@ use crate::parser::{
     parse_endm, parse_line_ext, parse_macro_head,
 };
 use crate::{
-    ADDRESS_LIMIT, Assembly, LineRecord, Options, Output, Phase, Resolver, Row, SourceFile, Symbol, SymbolKind, md5,
+    ADDRESS_LIMIT, Assembly, LineRecord, Options, Output, Phase, Resolver, Row, SourceFile, Symbol, SymbolKind,
+    machine, md5,
 };
 
 const MAX_INCLUDE_DEPTH: usize = 32;
@@ -1418,22 +1419,17 @@ impl<'a> Asm<'a> {
                 (true, 0, false)
             }
             Dir::Machine(name, name_span) => {
-                // The machine, the CPU it needs, and the milestone that brings it.
-                let (needs, later) = match name.as_str() {
-                    "pc1403" => ("sc61860", None),
-                    "pc1500" => ("lh5801", Some("M2")),
-                    "pc1600" => ("z80", Some("M3")),
-                    _ => {
-                        self.diags.error(*name_span, format!("unknown machine `{name}`; known: pc1403"));
-                        return fail;
-                    }
+                let Some(m) = machine::by_name(name) else {
+                    let known: Vec<&str> = machine::available().map(|m| m.name).collect();
+                    self.diags.error(*name_span, format!("unknown machine `{name}`; known: {}", known.join(", ")));
+                    return fail;
                 };
-                if let Some(m) = later {
-                    self.diags.error(*name_span, format!("`.machine {name}` is not available yet (milestone {m})"));
+                if let Some(ms) = m.milestone {
+                    self.diags.error(*name_span, format!("`.machine {name}` is not available yet (milestone {ms})"));
                     return fail;
                 }
-                if self.cpu.map(|c| c.name()) != Some(needs) {
-                    self.diags.error(*name_span, format!("`.machine {name}` needs cpu {needs}"));
+                if self.cpu.map(|c| c.name()) != Some(m.cpu) {
+                    self.diags.error(*name_span, format!("`.machine {name}` needs cpu {}", m.cpu));
                     return fail;
                 }
                 (true, 0, false)

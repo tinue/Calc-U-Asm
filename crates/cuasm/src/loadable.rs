@@ -3,7 +3,7 @@
 //! Only `.machine pc1403` so far: a `CSAVE M` tape image (`X.tap`), which carries a name (7 characters) and the
 //! start address, and no run address. `pc1500` and `pc1600` follow with their CPUs (M2, M3).
 
-use crate::Assembly;
+use crate::{Assembly, Output, machine};
 
 /// The loadable file of one output.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,26 +34,24 @@ impl Assembly {
     pub fn loadable(&self, output: usize, name: Option<&str>) -> Result<Loadable, String> {
         let o = self.outputs.get(output).ok_or_else(|| format!("there is no output {output}"))?;
         let wanted = name.map(str::to_string).unwrap_or_else(|| self.stem());
-        match self.machine.as_deref() {
-            Some("pc1403") => {
-                let header_name = sharpdx::pc1403::tape_name(Some(&wanted));
-                let bytes = sharpdx::pc1403::machine_tape(&o.bytes, Some(&header_name), o.start, None)
-                    .map_err(|e| format!("cannot write the PC-1403 tape: {e}"))?;
-                let name_note = (header_name != wanted.to_uppercase())
-                    .then(|| format!("the tape name is `{header_name}`: a PC-1403 tape name has at most 7 characters"));
-                Ok(Loadable {
-                    bytes,
-                    extension: "tap",
-                    format: "pc1403-tap",
-                    header_len: None,
-                    name: header_name,
-                    name_note,
-                })
-            }
-            Some(m) => Err(format!("no loadable file for machine {m} yet")),
-            None => Err("no `.machine`: there is no loadable file to write; write the plain .bin".into()),
+        let Some(m) = self.machine.as_deref() else {
+            return Err("no `.machine`: there is no loadable file to write; write the plain .bin".into());
+        };
+        match machine::by_name(m).and_then(|m| m.build) {
+            Some(build) => build(o, &wanted),
+            None => Err(format!("no loadable file for machine {m} yet")),
         }
     }
+}
+
+/// `.machine pc1403`: a `CSAVE M` tape image.
+pub(crate) fn pc1403_tape(o: &Output, wanted: &str) -> Result<Loadable, String> {
+    let header_name = sharpdx::pc1403::tape_name(Some(wanted));
+    let bytes = sharpdx::pc1403::machine_tape(&o.bytes, Some(&header_name), o.start, None)
+        .map_err(|e| format!("cannot write the PC-1403 tape: {e}"))?;
+    let name_note = (header_name != wanted.to_uppercase())
+        .then(|| format!("the tape name is `{header_name}`: a PC-1403 tape name has at most 7 characters"));
+    Ok(Loadable { bytes, extension: "tap", format: "pc1403-tap", header_len: None, name: header_name, name_note })
 }
 
 #[cfg(test)]

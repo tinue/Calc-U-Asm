@@ -5,6 +5,13 @@ use std::process::ExitCode;
 
 use cuasm::{Assembly, Options, Resolver, SourceText, normalize_path, relative_path};
 
+/// The help text; the loadable files come from the machines this build has.
+fn usage() -> String {
+    let files: Vec<String> = cuasm::machine::available().map(|m| format!("{}: .{}", m.name, m.extension)).collect();
+    let exts: Vec<String> = cuasm::machine::available().map(|m| format!("SOURCE.{}", m.extension)).collect();
+    USAGE.replace("{loadables}", &files.join(", ")).replace("{loadable_files}", &exts.join(" or "))
+}
+
 const USAGE: &str = "\
 usage: cuasm [options] SOURCE.asm
        cuasm convert --from sc61 IN.asm [-o OUT.asm]   (sdas: M2, zasm: M3; default output: stdout)
@@ -13,10 +20,10 @@ options:
   --cpu NAME          the CPU when the source has no .cpu (none)
   -I DIR              look for includes in DIR as well (after the including file's directory)
   -D NAME=VALUE       set a `NAME ?= default` constant, and NAME for .if/.ifdef; -D NAME is NAME=1
-  -o FILE             the main output's file (default: SOURCE.bin, or SOURCE.tap, beside the source)
+  -o FILE             the main output's file (default: SOURCE.bin, or {loadable_files}, beside the source)
   -o BANK=FILE        the file of bank BANK (default: SOURCE-BANK.bin)
   -f bin|load|bin,load  what to write per output: the plain bytes, the loadable file of the .machine
-                      (pc1403: .tap), or both. Default: load with .machine (outputs with size= stay bin), else bin
+                      ({loadables}), or both. Default: load with .machine (outputs with size= stay bin), else bin
   --raw               the same as -f bin
   --name NAME         the name in the loadable file's header (default: the source's stem, upper case)
   --list              also write SOURCE.lst
@@ -109,7 +116,7 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
         let arg = argv[i].as_str();
         match arg {
             "-h" | "--help" => {
-                println!("{USAGE}");
+                println!("{}", usage());
                 return Ok(None);
             }
             "-V" | "--version" => {
@@ -364,7 +371,7 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("cuasm: error: {e}");
             if e.contains("needs a value") || e.starts_with("unknown option") || e.starts_with("no source") {
-                eprintln!("{USAGE}");
+                eprintln!("{}", usage());
             }
             ExitCode::from(2)
         }
