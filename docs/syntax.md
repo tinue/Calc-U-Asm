@@ -2,7 +2,8 @@
 
 *Frozen 2026-12-07 after review. A change to what is written here is a decision of its own, recorded in PLAN.md
 §13. Features PLAN.md has already decided (the later CPUs, `.machine` and `.entry`, loadable files) are added here
-when they are built.*
+when they are built. Changed after the freeze (PLAN §13, 15b): conditional assembly (§10) and macros (§11),
+2026-12-07.*
 
 One syntax for every CPU; only mnemonics and operand forms differ. Mnemonics, register names and directives are
 case-insensitive and written in lower case; symbols are case-sensitive.
@@ -67,7 +68,9 @@ A string is a `.db` item of its own: `.db "AB", 0` is fine; `"A" + 1`, `.dw "AB"
 `!`, `&&` and `||` also give 0 or 1.
 12. `c ? a : b`
 
-Functions: `lo(x)` = `x & 0xFF`, `hi(x)` = `(x >> 8) & 0xFF`, `bank(sym)` (§7).
+Functions: `lo(x)` = `x & 0xFF`, `hi(x)` = `(x >> 8) & 0xFF`, `bank(sym)` (§7); `hasbank(sym)` is 1 when
+`bank(sym)` has a value and 0 when the symbol has none (an undefined symbol is still an error); `defined(NAME)`,
+only in conditions (§10).
 
 **No silent truncation.** A byte field takes −128..255, a word field −32768..65535; anything else is an error that
 names the value and the field. Byte fields are `.db` items, the `.ds` fill, a CPU's byte operands and the key of
@@ -100,6 +103,9 @@ defined: `LEN = $ - TEXT`.
 | `.ds N [, fill]` | N bytes of `fill` (default: the output's fill byte). They count as written. |
 | `.case K, ADDR` | sc61860 only (an error with any other CPU): a jump-table entry, byte K then the big-endian word ADDR. |
 | `.assert expr [, "message"]` | An error when expr is 0, checked in pass 2. |
+| `.if EXPR`, `.elif EXPR`, `.else`, `.endif` | Conditional assembly (§10). |
+| `.ifdef NAME`, `.ifndef NAME` | The same, on whether NAME is defined (§10). |
+| `.macro NAME [param, …]` … `.endm` | A macro definition (§11). |
 | `NAME = expr [@ bank]` | A constant, optionally with a bank (§7). `bank` is an expression whose value is the bank number, not a `.bank` name. |
 | `NAME ?= expr` | A constant whose value `-D NAME=value` replaces. It takes no `@ bank`. |
 
@@ -107,7 +113,7 @@ A constant may be defined again with the same value (an include read twice); ano
 compared once evaluated, so `A = B + 1` twice is fine wherever `B` is defined, and so is `A = 3` after `A = 1 + 2`.
 `-D NAME=…` for a constant defined with `=` is an error; a `-D` no `?=` uses is a warning.
 
-Not in the language: `.if`/`.else`, macros, `.area`, `.globl`, relocation, `.end`, `.list`/`.nolist`, `.align`.
+Not in the language: macro loops (`.rept`, `.irp`), `.area`, `.globl`, relocation, `.end`, `.list`/`.nolist`, `.align`.
 
 ## 6. Outputs, banks and phases
 
@@ -149,7 +155,11 @@ Listings show banked values as `3:4008`.
 `file:line:col: error|warning|note: message`, then the source line and a caret; notes follow the same way
 ("first defined here"). Errors do not stop the run; up to 100 are reported (`--max-errors`). They are sorted by
 their place in the source as assembled: an included file's lines stand where it is included (a file included again
-by the same path is read once, §5), and diagnostics without a place come last. The exit code is 1 on any error, and then nothing is written.
+by the same path is read once, §5), and diagnostics without a place come last.
+
+**In a macro expansion** a diagnostic is placed at the call line, in the source as written (the caret under the
+call), with one note per level: `in macro NAME` at the body line, then `called from macro OUTER` for each enclosing
+call. Notes it has anyway ("first defined here") are placed the same way. It sorts by the call line. The exit code is 1 on any error, and then nothing is written.
 
 ## 9. Output files
 
@@ -157,7 +167,7 @@ by the same path is read once, §5), and diagnostics without a place come last. 
 |---|---|---|
 | `X.bin`, `X-BANK.bin` | without `.machine`, `-f bin`, `--raw` | the bytes of each output, gaps filled |
 | `X.tap`, `X-BANK.tap` | with `.machine pc1403`, `-f load` | the loadable file: a `CSAVE M` tape image (name, start address, the bytes with their checksums), built by sharpdx |
-| `X.lst` | `--list` | every source line with address and bytes (4 per row), includes and banks marked, symbols by name and by value |
+| `X.lst` | `--list` | every source line with address and bytes (4 per row), includes and banks marked, skipped lines and macro expansions shown (§10, §11), symbols by name and by value |
 | `X.sym` | `--sym` | `.SYMBOLS:` then `HHHH name` per symbol in 0..FFFF, by address (the format Calc-U reads); see below |
 | `X.dbg.json` | `--debug` | `calcu-asm-debug` version 1, below |
 
@@ -186,7 +196,10 @@ character is an error.
 ```
 
 - `lines` has one entry per source line that produced bytes; `line` and `col` are 1-based, `col` is the column of
-  the mnemonic or directive.
+  the mnemonic or directive. A macro call's expansion maps to the call line (the outermost call, `col` of the
+  macro name): one entry per run of adjacent bytes in one output, normally one per call, so a debugger steps over a
+  call like one instruction. Skipped lines (§10) map nothing.
+- Symbols defined in a macro expansion carry the call line's `source` and `line`.
 - `symbols[].kind` is `label`, `local` or `const`; `output` is set for labels; `bank` is the number of §7,
   `null` for a symbol without one (a label in an output without `number=`, a constant without `@`).
 - `outputs[].loadable` is present when a loadable file was written beside the output: `{"file", "format",
@@ -201,3 +214,107 @@ the same address each get their line, and the bank is in the debug info.
 - Every path in it (`sources[].path`, `outputs[].file`, `outputs[].loadable.file`) is relative to the directory of
   the `.dbg.json`, so a reader finds the files from that file alone, wherever the assembler ran. A source on another
   root (another drive) keeps its absolute path.
+
+## 10. Conditional assembly
+
+```
+        .if     EXPR            ; or .ifdef NAME, .ifndef NAME
+        …
+        .elif   EXPR            ; any number of them
+        …
+        .else                   ; at most one, the last branch
+        …
+        .endif
+```
+
+- **When.** Conditions are decided while the source is read, line by line, before pass 1. A line in a branch not
+  taken (a *skipped* line) does not exist for the rest of the assembler: no bytes, no symbols, no `.include`, no
+  macro definition or call, no diagnostics. Skipped lines are not parsed; only their first word is looked at, to
+  follow the nesting.
+- **What a condition may use:** numbers, characters, the operators and functions of §4 (`bank()` of a constant),
+  constants defined **above** the line, and names given with `-D`. A value is true when it is not 0. Errors:
+  - a name not defined above the line ("`X` is not defined above this line; `.ifdef X` tests whether it is"):
+    defined later does not count;
+  - a label, also through a constant whose value needs one: a label's address is known only after the conditions
+    are decided (a check on addresses is an `.assert`);
+  - `$`.
+- **`-D NAME=value`** (and `-D NAME`, which is `NAME=1`) reaches conditions even without a `NAME ?=`; with one, the
+  condition sees the `-D` value, as everything does. A `-D` that only a condition reads counts as used. Outside
+  conditions nothing changes: an operand needs the `?=`.
+- **`.ifdef NAME` / `.ifndef NAME`** test whether NAME is a symbol (label, constant, or `.x` in the current scope)
+  defined above, or given with `-D`. `defined(NAME)` is the same test as a value, so conditions combine:
+  `.if defined(A) && !defined(B)`. Macro names are not symbols.
+- **`.elif`** is evaluated only when no branch before it was taken; in a skipped block nothing is evaluated. When a
+  condition has an error, no branch of its `.if` is taken.
+- **Form.** A condition directive stands alone: no label on its line. Nesting has no limit.
+- **Balance.** An `.if` is closed in the file that opens it (an include, the main source) and, in a macro, in the
+  same body. Errors: `.elif`, `.else` or `.endif` without `.if`; `.elif` or `.else` after `.else`; an `.if` still
+  open at the end of its file.
+- **Anything may be conditional:** instructions, data, labels, constants (`?=` too), `.org`, `.bank`, `.phase`,
+  `.cpu`, `.machine`, `.include`, macro definitions and calls. Two branches may define the same name.
+
+Listing: a skipped line shows `skip` in the address column. A condition line shows its value, `=1` or `=0`, in the
+bytes column (blank when it was not evaluated).
+
+## 11. Macros
+
+```
+        .macro  NAME [param {, param}]
+        …body…
+        .endm
+
+        NAME    [arg {, arg}]
+```
+
+**Definition.**
+
+- `NAME` is a name without a dot. It may not be a mnemonic or a register of the current CPU, in any case (checked
+  at the definition and, for macros defined before it, at `.cpu`). Macro names are case-sensitive and kept apart
+  from symbols: a macro and a constant may share a name.
+- Parameters are distinct names without a dot, not registers or mnemonics of the current CPU.
+- The body is every line up to `.endm`, kept as text. Its lines are lexed at the definition (a lexer error is
+  reported there), and these are errors: a `.macro` in a body (no nested definitions), an `.include` in a body,
+  condition directives that do not balance within the body, a label on the `.macro` or `.endm` line, a `.macro`
+  without `.endm` in the same file, an `.endm` without `.macro`.
+- A macro exists from its definition on, in every file. A call above the definition is an error that names it.
+- Defining a macro again with the same parameters and the same body text is allowed (an include read twice); a
+  different definition is an error. There is no way to remove a macro.
+
+**Call.** A statement whose word is a macro name: `[label:] NAME args`. A label on the call line gets the address
+where the expansion starts. `NAME = …` is a constant, never a call.
+
+- **Arguments** are the text after the name up to the comment, split at the commas that are not inside `( )`, a
+  string or a character literal, each trimmed. There must be one per parameter; an empty argument is an error.
+- **Local names in an argument** are made full at the call: `.loop`, passed in the scope of `COPY`, arrives as
+  `COPY.loop`.
+
+**Expansion.** Each body line, with every parameter replaced by its argument, is read as if it stood in place of
+the call.
+
+- Replacement is by whole names, outside strings, character literals and comments, and it is plain text: write
+  `(n)` in the body where precedence matters (`.db (n) * 2`). A `Global.local` name is not replaced.
+- **Locals.** In a body, a `.name` (label or constant) belongs to the expansion, not to the caller's scope. Its full
+  name is `NAME#N.name`, where N counts the expansions of that macro from 1 in the order of assembly; listings,
+  `.sym` and debug info show it so. Any other label in a body is an ordinary label: a second expansion that
+  defines it again is an error. An expansion does not change the caller's scope.
+- Conditions in a body are decided at each expansion and can test the arguments (constants and `-D` only).
+- `$` in an expanded statement is the address of that statement.
+- A body may call macros (looked up when it is expanded), nested up to 32 deep. A macro that calls itself, directly
+  or through others, is an error. Expansions that grow beyond 1,000,000 lines in all are an error.
+
+Listing: the call line shows its address; the expanded lines follow it without a line number, with address and
+bytes, the text after a `+` per level of nesting. A definition is listed as written, without addresses.
+
+Example, the PC-1600's far call:
+
+```asm
+        .macro  farcall target
+        .assert hasbank(target), "farcall needs a constant with a bank: use call"
+        rst     0x20
+        .db     hasbank(target) ? bank(target) : 0      ; one error, not two
+        .dw     target
+        .endm
+
+B3RDSK  = 0x4008 @ 3
+        farcall B3RDSK          ; E7 03 08 40
+```

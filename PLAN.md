@@ -269,7 +269,8 @@ file, the CE-158 ROM (github.com/Jeff-Birt/Sharp_CE-158: about 100 `#IFDEF`/`#EL
 `BUGFIX`, `CE158V2`, `ENBPD`, `CE158_48` …) and the PC-1500 ROM (A01–A04 from one source). With conditions in cuasm,
 the converters keep every variant and `-D` picks one.
 
-Scope (the exact syntax is fixed in the spec session before M1b's code, in `docs/syntax.md` as a recorded change):
+Scope (the exact syntax: `docs/syntax.md` §10, specified and approved 2026-12-07; labels and `$` are refused in a
+condition, `-D` reaches conditions without `?=`, `-D NAME` is `NAME=1`):
 
 - `.if EXPR`, `.elif EXPR`, `.else`, `.endif`, and `.ifdef NAME` / `.ifndef NAME`; nested.
 - Evaluated while the source is read (the loader), as TASM's and zasm's preprocessors do: a condition may only use
@@ -285,24 +286,25 @@ For the PC-1600, `export-inc-pc1600.py` writes the roughly 2,500 far-call macros
 constants, and the include defines **one generic macro** (decided 2026-12-07, replacing the built-in pseudo-instruction):
 
 ```asm
-        .macro  farcall, target    ; the exact macro syntax: the M1b spec
-        .assert bank(target) >= 0, "farcall needs a constant with a bank: use call"
+        .macro  farcall target
+        .assert hasbank(target), "farcall needs a constant with a bank: use call"
         rst     0x20
-        .db     bank(target)
+        .db     hasbank(target) ? bank(target) : 0      ; one error, not two
         .dw     target
         .endm
 ```
 
 A program calls `farcall B3RDSK`. AGENTS.md keeps "use the include's `farcall`", now one macro instead of one per
-routine. A constant without a bank must still be an error with that message: the spec decides how `bank()` of a
-bankless constant behaves so that the `.assert` (or an equivalent) can say so.
+routine. A constant without a bank is an error with that message, at the call line (M1b spec: `hasbank()` is 0 for
+a symbol without a bank, where `bank()` fails).
 
 ### 3.4 Macros (added 2026-12-07, M1b)
 
 Needed for the same TASM sources (`#define ABRF(n8) .BYTE n8 - $ - 1`, calls continued over lines with `\`) and
-for `farcall`. Scope (exact syntax: the spec session):
+for `farcall`. Scope (the exact syntax: `docs/syntax.md` §11, approved 2026-12-07; `.macro NAME p1, p2`, `.x` in
+a body is local to the expansion, full name `NAME#N.x`):
 
-- `.macro NAME [, params]` … `.endm`, called like an instruction: `NAME args`. Arguments are substituted as text.
+- `.macro NAME [params]` … `.endm`, called like an instruction: `NAME args`. Arguments are substituted as text.
 - Defined before use; expanded by the loader; nested calls up to a fixed depth; recursion is an error.
 - Labels local to one expansion, so a macro can be used twice.
 - Diagnostics inside an expansion point at the call line, with a note naming the macro's line.
@@ -571,10 +573,10 @@ old tools stay as oracles only while their CPU is being switched, and are remove
 
 | From | Rewrites |
 |---|---|
-| sc61 | <ul><li>`ORG` → `.org`, `EQU` → `=`, `DB`/`DW` → `.db`/`.dw`</li><li>`DL k,a` → `.case k, a`; `CASE1 k,r` → `ptc k, r`; `CASE2` → `dtc`</li><li>`INCLUDE (f)` → `.include "f"`</li><li>`$`/`&` hex → `0x`, `&B` → `0b`</li><li>sc61 names → the Ref CSV's (`MVWP` → `data` …); `DB $xx ; <mnem>` → the instruction</li><li>mnemonics to lower case</li></ul> |
-| sdas | <ul><li>`.area … (ABS)` dropped; `.org`, `.db`, `.dw` kept</li><li>`.ascii` → `.db "…"`, `.equ` / `=` → `=`</li><li>`.` → `$`, `<x` / `>x` → `lo(x)` / `hi(x)`</li><li>`n$` → `.Ln`</li></ul> |
-| zasm | <ul><li>`org`, `equ`, `defb`/`db`, `defw`/`dw`, `defs`/`ds` → the new directives; `defm` → `.db`</li><li>`NNNNH` → `0xNNNN`</li><li>`#include` → `.include`; `#target bin` dropped</li><li>`#code N,A[,S]` → `.bank N, size=S` + `.org A`; `end` dropped</li><li>`if`/`macro` → cuasm's (M1b)</li></ul> |
-| tasm (added 2026-12-07, M2) | TASM 3.2 with its `-5801` table (Jeff Birt's CE-158 and PC-1500 sources): <ul><li>`.ORG`, `.BYTE`, `.WORD`, `.TEXT "…\r"` (escapes), `.FILL`, `EQU`/`.EQU`/`=` → the new directives; `.END` dropped; `.MSFIRST` → nothing (LH5801 is big-endian)</li><li>`#INCLUDE`, `#DEFINE`, `#IFDEF`/`#IFNDEF`/`#ELSE`/`#ENDIF` → `.include`, constants, cuasm's conditions</li><li>`#define F(a) …` → a macro; `\` line continuation joined; `$` inside a continued line rewritten to the line's start</li><li>`.EXPORT` + the `.exp` file the other bank includes → constants</li><li>Sharp's mnemonics (`VEJ (C4)`, `#(…)` for ME1) → the lh5801 table's forms</li></ul> |
+| sc61 | <ul><li>`ORG` → `.org`, `EQU` → `=`, `DB`/`DW` → `.db`/`.dw`</li><li>`DL k,a` → `.case k, a`; `CASE1 k,r` → `ptc k, r`; `CASE2` → `dtc`</li><li>`INCLUDE (f)` → `.include "f"`</li><li>`$`/`&` hex → `0x`, `&B` → `0b`</li><li>sc61 names → the Ref CSV's (`MVWP` → `data` …); `DB $xx ; <mnem>` → the instruction</li><li>mnemonics to lower case</li><li>`IF e` / `ELSE` / `ENDIF` → `.if e` / `.else` / `.endif` (M1b; sc61 has no `ELIF`, `IFDEF` or macros)</li></ul> |
+| sdas | <ul><li>`.area … (ABS)` dropped; `.org`, `.db`, `.dw` kept</li><li>`.ascii` → `.db "…"`, `.equ` / `=` → `=`</li><li>`.` → `$`, `<x` / `>x` → `lo(x)` / `hi(x)`</li><li>`n$` → `.Ln`</li><li>`.if`/`.else`/`.endif`, `.ifdef`/`.ifndef` kept, `.ifeq x` … `.ifle x` → `.if x == 0` …; `.macro n, a` → `.macro n a`, `?x` locals → `.x`; `.rept`, `.irp`, `.mexit`, `.narg`, `.iif` refused</li></ul> |
+| zasm | <ul><li>`org`, `equ`, `defb`/`db`, `defw`/`dw`, `defs`/`ds` → the new directives; `defm` → `.db`</li><li>`NNNNH` → `0xNNNN`</li><li>`#include` → `.include`; `#target bin` dropped</li><li>`#code N,A[,S]` → `.bank N, size=S` + `.org A`; `end` dropped</li><li>`#if`/`#elif`/`#else`/`#endif` and `if`/`endif` → `.if` …; `N macro a,b` … `endm` → `.macro N a, b` … `.endm` with `&a` → `a`</li></ul> |
+| tasm (added 2026-12-07, M2) | TASM 3.2 with its `-5801` table (Jeff Birt's CE-158 and PC-1500 sources): <ul><li>`.ORG`, `.BYTE`, `.WORD`, `.TEXT "…\r"` (escapes), `.FILL`, `EQU`/`.EQU`/`=` → the new directives; `.END` dropped; `.MSFIRST` → nothing (LH5801 is big-endian)</li><li>`#INCLUDE`, `#DEFINE`, `#IFDEF`/`#IFNDEF`/`#ELSE`/`#ENDIF` → `.include`, constants, cuasm's conditions</li><li>`#define F(a) stmt \ stmt` (and `#DEFCONT`) → `.macro F a` with one body line per statement, a call `F(x)` → `F x`; expression-only defines (`HB(n)`, `LB`, `HBO`, `LBO`) inlined as parenthesised text</li><li>flags: `#DEFINE X` → `X ?= 1`, a flag only tested or commented out → `X ?= 0`; `#IFDEF X` → `.if X`, so `-D X=0/1` switches every variant</li><li>`a \ b \ c` on one line → one statement per line, the label on the first; `$` needs no rewrite: TASM's `$` is the statement's own address (CE-158 low bank, 0x801F: `ABRF($811F)` after `VEJ (C4) \ ABYT($AF) \` gives FF)</li><li>`ADDRCHK`'s `#if ($ > a) … #endif` → `.assert $ <= a, "…"`</li><li>`.EXPORT` + the `.exp` file the other bank includes → constants</li><li>Sharp's mnemonics (`VEJ (C4)`, `#(…)` for ME1) → the lh5801 table's forms</li></ul> |
 
 **The generators** then become the real source. Each ROM-Dev generator gets a second emitter. Today's emitters are not isolated:
 
@@ -803,7 +805,7 @@ checks out a repo for them:
 | 13d | PC-1600 LH5803 code | PC-1500 code, loaded through the CE-158: CE-158 header |
 | 14 | The extension's binding | the library in WebAssembly, in memory, with diagnostics while typing and edit and continue over DAP (M1c, M1d); the `cuasm` program only until M1c |
 | 15 | Syntax spec | `docs/syntax.md` frozen 2026-12-07 after review (edge cases written down as cuasm behaves; strict 64-bit overflow, constants compared by value); later changes are recorded here |
-| 15b | Spec changes after the freeze | 2026-12-07: every path in `.dbg.json` is relative to the `.dbg.json`'s directory |
+| 15b | Spec changes after the freeze | 2026-12-07: every path in `.dbg.json` is relative to the `.dbg.json`'s directory; 2026-12-07: conditional assembly (§10) and macros (§11), `hasbank()` and `defined()`, `-D NAME` (M1b spec, approved) |
 | 16 | CI and releases | no CI on push; ReleaseIt's `release` with `release.yaml` (preset `cargo`, `dev-X.Y.Z` branches): its `checks` run fmt, clippy, tests, a fuzz minute and gates 0–4 on the Mac; `.github/workflows/release.yml`, triggered by the `-pre` tag, tests and builds 5 platforms, signs and notarizes macOS like sharpdx (`.pkg` too, secrets per `.github/macos-signing.md`), and publishes with `SHA256SUMS` (2026-12-07) |
 | 17 | More converters | `--from tasm` (TASM 3.2, `-5801` table) in M2, proven on Jeff Birt's CE-158 and PC-1500 sources (2026-12-07) |
 

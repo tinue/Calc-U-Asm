@@ -10,4 +10,7 @@
   PC-1403 or Calc-U-1403.
 - **sc61 sources:** `cuasm convert --from sc61` turns a source of the SC61860 cross assembler sc61 into cuasm syntax,
   line for line; what it cannot convert exactly it refuses with line and column.
+- **Conditional assembly and macros:** `.if`/`.elif`/`.else`/`.endif`, `.ifdef`/`.ifndef` decided while the source
+  is read (`-D NAME` picks a variant), and text macros (`.macro NAME params` … `.endm`) with labels local to each
+  expansion; errors in an expansion point at the call. `hasbank(sym)` tells whether a symbol has a bank.
 - **Diagnostics** as `file:line:col: error|warning|note: message`, up to 100 errors per run; exit code 1 on any error.
