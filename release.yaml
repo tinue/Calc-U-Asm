@@ -35,6 +35,9 @@ checks:
   - python3 oracle/m2_sweep.py
   - python3 oracle/m2_roundtrip.py
   - python3 oracle/m2_sdas.py           # gate 3: the 8 sdas sources (Calc-U-SDK beside), converted, IDENTICAL
+  # The tasm converter: Jeff Birt's CE-158 and PC-1500 TASM sources (read-only clones in
+  # ~/Development/3rdparty/jeff-birt, or $CUASM_BIRT), converted and assembled per variant: 8/8 IDENTICAL
+  - python3 oracle/m2_tasm.py
   # M1c: the WASM build (the SDK extension's) writes what the CLI writes; needs the wasm32 target, the pinned
   # wasm-bindgen CLI and node (tools/build-wasm.sh says how)
   - tools/build-wasm.sh

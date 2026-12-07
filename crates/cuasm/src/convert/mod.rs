@@ -9,6 +9,7 @@ use crate::{Diagnostic, Span};
 
 mod sc61;
 mod sdas;
+mod tasm;
 
 /// The converted text and the remarks worth reading (nothing was refused).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,12 +20,23 @@ pub struct Conversion {
 }
 
 /// The dialects `convert` knows, by `--from` name.
-pub const DIALECTS: [&str; 2] = ["sc61", "sdas"];
+pub const DIALECTS: [&str; 3] = ["sc61", "sdas", "tasm"];
 
 /// Converts `text` from the dialect `from`. On refusal, every refused line is reported, at its place in source 0
 /// (the input); a refusal of the whole input has no place.
 pub fn convert(from: &str, text: &str) -> Result<Conversion, Vec<Diagnostic>> {
+    convert_with(from, text, &|_| None)
+}
+
+/// [`convert`], with a reader of the files the source includes (by the name the source gives): the tasm
+/// converter reads the `#define`s in them. A file it cannot read is reported as a warning.
+pub fn convert_with(
+    from: &str,
+    text: &str,
+    read: &dyn Fn(&str) -> Option<String>,
+) -> Result<Conversion, Vec<Diagnostic>> {
     match from {
+        "tasm" => tasm::convert(text, read),
         "sc61" => sc61::convert(text),
         "sdas" => sdas::convert(text),
         "zasm" => Err(vec![Diagnostic::error(None, "converting from zasm arrives with milestone M3")]),
@@ -39,6 +51,9 @@ pub(super) struct Line<'a> {
 }
 
 impl Line<'_> {
+    pub fn span(no: u32, col: usize) -> Option<Span> {
+        Some(Span::new(0, no, col as u32 + 1, 1))
+    }
     pub fn at(&self, col: usize) -> Option<Span> {
         Some(Span::new(0, self.no, col as u32 + 1, 1))
     }

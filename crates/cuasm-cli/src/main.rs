@@ -14,7 +14,7 @@ fn usage() -> String {
 
 const USAGE: &str = "\
 usage: cuasm [options] SOURCE.asm
-       cuasm convert --from sc61|sdas IN.asm [-o OUT.asm]   (zasm: M3; default output: stdout)
+       cuasm convert --from sc61|sdas|tasm IN.asm [-o OUT.asm]   (zasm: M3; default output: stdout)
 
 options:
   --cpu NAME          the CPU when the source has no .cpu (none)
@@ -208,11 +208,14 @@ fn convert(argv: &[String]) -> Result<ExitCode, String> {
         }
         i += 1;
     }
-    let from = from.ok_or("convert: --from DIALECT is needed (sc61, sdas)")?;
+    let from = from.ok_or("convert: --from DIALECT is needed (sc61, sdas, tasm)")?;
     let input = input.ok_or("no source file given")?;
     let bytes = std::fs::read(&input).map_err(|e| format!("cannot read {input}: {e}"))?;
     let text = String::from_utf8(bytes).map_err(|_| format!("{input} is not UTF-8 text"))?;
-    let result = cuasm::convert::convert(&from, &text);
+    // Included files are looked up beside the source (TASM looks in the folder it runs in, the source's).
+    let dir = Path::new(&input).parent().map(Path::to_path_buf).unwrap_or_default();
+    let read = |name: &str| std::fs::read(dir.join(name)).ok().and_then(|b| String::from_utf8(b).ok());
+    let result = cuasm::convert::convert_with(&from, &text, &read);
     // The messages' places are in source 0: the input.
     let sources = [cuasm::SourceFile::new(0, input, text)];
     match result {

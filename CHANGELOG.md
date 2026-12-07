@@ -8,6 +8,12 @@
   (`.area NAME (ABS)` → `.cpu lh5801`, `.ascii` → `.db "…"`, `.` → `$`, `<x`/`>x` → `lo(x)`/`hi(x)`, `n$` → `.Ln`,
   sdas's conditions and macros); what it cannot convert exactly it refuses with line and column. The PC-1500,
   CE-150, CE-158 and PC-1600 LH5803 ROM sources convert and assemble to their dumps.
+- **TASM sources:** `cuasm convert --from tasm` turns a TASM 3.2 source for its `-5801` table into cuasm syntax:
+  `#DEFINE` flags become `NAME ?= 1` (or `?= 0`), `#IFDEF` becomes `.if`, so `-D NAME=0/1` picks each variant;
+  defines made of statements become macros, expression defines are inlined (the defines of included files are
+  read); `a \ b` gives one line per statement; a later `.ORG` becomes a `.phase`, as TASM's binary output holds the
+  bytes in the order assembled. Jeff Birt's PC-1500 ROM source (A01, A03, A04) and CE-158 sources convert and
+  assemble to his binaries.
 
 ## [0.2.0] - 2026-12-07
 - **cuasm in WebAssembly:** `cuasm-wasm.tar.gz`, a new release asset, holds cuasm as a WebAssembly module with its

@@ -95,7 +95,8 @@ mod table {
 pub(crate) use table::OPS;
 
 /// Register and condition names, the operand words that are not symbols.
-const REGISTERS: [&str; 15] = ["a", "xl", "xh", "yl", "yh", "ul", "uh", "vl", "vh", "x", "y", "u", "v", "s", "p"];
+pub(crate) const REGISTERS: [&str; 15] =
+    ["a", "xl", "xh", "yl", "yh", "ul", "uh", "vl", "vh", "x", "y", "u", "v", "s", "p"];
 
 pub struct Lh5801 {
     name: &'static str,
