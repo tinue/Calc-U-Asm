@@ -785,7 +785,7 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
   binaries and their `.FMap`s predate the low bank's last edits (13 more lines before `RXCOM END` in today's
   source; with ENBPD it no longer fits), so the high bank takes the low bank's addresses from Jeff's `.exp` and
   that build's `.FMap`. TASM's binary output is sequential, so a later `.ORG` converts to a `.phase`.
-- **Proof:** gates 1–2 against sdaslh5801 and `lh5801.py`; **gate 3, 8/8 IDENTICAL**; gate 4 against the `.rst` maps of the 2 templates, memtest and the DAP fixture `pc1500-bus-rom/rom.asm`.
+- **Proof:** gates 1–2 against sdaslh5801 and `lh5801.py`; **gate 3, 8/8 IDENTICAL**; gate 4 against the `.rst` maps of the 2 templates, memtest and the DAP fixture `pc1500-bus-rom/rom.asm`. **Gate 4 done 2026-12-07** (`oracle/m2_gate4.py`, Calc-U-1600's `cuasm_listing_parity_with_sdas`): 4/4 binaries IDENTICAL, the same lines and symbols; it found a bug in Calc-U's sdas reader (a relocated first byte after an 8-digit address dropped the line), fixed there.
 - **Also:** `.machine pc1500`, `.entry` and `X.ce158.bin` output (§6.1), loaded into Calc-U-1600 (PC-1500 mode) or a real PC-1500 through sde.
 - **Then:** the `lh5801.py` emitter, the exports, the SDK's pc1500 and pc1600-LH5803 parts.
 
