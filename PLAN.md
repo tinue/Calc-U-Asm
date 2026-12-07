@@ -464,24 +464,26 @@ written to disk on that path:
   in memory as data.
 - **Diagnostics while typing.** The extension re-assembles shortly after each edit (debounced, about 200 ms) and
   shows the errors in place. Templates and programs take milliseconds; a 16 KB ROM source well under a second.
-- **Load without files.** A debug session gets the program as data over DAP: a new request (working name
-  `calcu/loadProgram`: the outputs' bytes, start and bank, and the `calcu-asm-debug` record as JSON) that the
-  emulator writes into memory, replacing its line map and symbols. Defined in Calc-U's `docs/DAP.md` first, as the
+- **Load without files.** A debug session gets the program as data over DAP: the launch configuration's (and
+  `<p>/load`'s) `program.debugInfo`, the `calcu-asm-debug` record as JSON with each output's bytes in `data`, which
+  the emulator writes into memory, replacing its line map and symbols. Defined in Calc-U's `docs/DAP.md` first, as the
   SDK's rule requires. Loadable files (§6.1) are for sde and real machines; this path does not need them.
 
 **Edit and continue.** With a session running, the edited program goes into the calculator at once (on save by
 default; setting `liveApply: onSave | onEdit | manual`). Stopped at a breakpoint, it goes in **in place**:
 
-1. The emulator maps the PC to its source line through the *old* line map (file, line, offset into the line's
-   bytes), then to the same line's address through the *new* map, and moves the PC there. Breakpoints are bound again
+1. The request is `<p>/apply` (Calc-U `docs/DAP.md`, *Edit and continue*). The emulator maps the PC to its source
+   line through the *old* line map (file, line, offset into the line's bytes), through the client's line edits since
+   the last load (`changes`) to the new line, then to that line's address through the *new* map, and moves the PC
+   there. Breakpoints are bound again
    by line.
 2. It refuses, keeping the old code, when the PC's line is gone or the instruction under the PC changed, and says why.
 3. **What cannot move:** return addresses on the stack and addresses stored in RAM (vectors, hooks, pointers) are not
    rewritten. An edit that changes bytes but no label's address is always safe. When labels move, the emulator
-   lists the first moved label ("labels from COUNT (line 24) on moved by +2: return addresses on the stack may be
-   stale") and applies or refuses per setting. The library provides the comparison: `Assembly::moved_symbols(&old)`.
-4. Only outputs that land in RAM are written; an output over ROM (a ROM extension, a bus ROM) is refused unless the
-   emulator runs that ROM as writable.
+   lists the first moved label ("Labels moved by +2 from COUNT (main.asm:24) on: return addresses on the stack and
+   addresses kept in RAM may be stale.") and applies or refuses per setting. The emulator compares the old and the
+   new record's labels itself (decided 2026-12-07; no `Assembly::moved_symbols`).
+4. Only outputs that land in RAM are written; an output over ROM (a ROM extension, a bus ROM) is refused.
 
 ---
 
@@ -728,8 +730,8 @@ Each milestone ends with a proof that can be shown.
 
 **M1d: load over DAP, edit and continue (after M1c; mostly Calc-U work)**
 
-- `calcu/loadProgram` in Calc-U's `docs/DAP.md`, then in the emulators; the extension loads over it; edit and
-  continue as in §6.2, with `Assembly::moved_symbols`.
+- `program.debugInfo` and `<p>/apply` in Calc-U's `docs/DAP.md` (branch `dap-apply`, reviewed 2026-12-07), then
+  in the emulators; the extension loads over it; edit and continue as in §6.2.
 - **No files from F5** (decision 20): the program and its debug info reach the emulator in memory, so a debug
   session writes nothing; the `.tap` (for a real PC-1403) is written only on request (the Build task, or an export
   command).
