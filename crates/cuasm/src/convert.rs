@@ -8,47 +8,29 @@
 //! sc61: a file with an `ORG` is a program and gets `.cpu sc61860`; one without is an include (sc61 assembles no
 //! byte before an `ORG`), whose program gives the CPU, since cuasm takes `.cpu` once.
 
-/// A refusal or a remark, at a 1-based line and column of the input.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ConvertMessage {
-    pub line: u32,
-    pub col: u32,
-    pub message: String,
-}
-
-impl std::fmt::Display for ConvertMessage {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}:{}: {}", self.line, self.col, self.message)
-    }
-}
+use crate::{Diagnostic, Span};
 
 /// The converted text and the remarks worth reading (nothing was refused).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Conversion {
     pub text: String,
-    pub warnings: Vec<ConvertMessage>,
+    /// Remarks, at places in source 0 (the input).
+    pub warnings: Vec<Diagnostic>,
 }
 
 /// The dialects `convert` knows, by `--from` name.
 pub const DIALECTS: [&str; 1] = ["sc61"];
 
-/// Converts `text` from the dialect `from`. On refusal, every refused line is reported.
-pub fn convert(from: &str, text: &str) -> Result<Conversion, Vec<ConvertMessage>> {
+/// Converts `text` from the dialect `from`. On refusal, every refused line is reported, at its place in source 0
+/// (the input); a refusal of the whole input has no place.
+pub fn convert(from: &str, text: &str) -> Result<Conversion, Vec<Diagnostic>> {
     match from {
         "sc61" => sc61(text),
-        "sdas" | "zasm" => Err(vec![ConvertMessage {
-            line: 0,
-            col: 0,
-            message: format!(
-                "converting from {from} arrives with milestone {}",
-                if from == "sdas" { "M2" } else { "M3" }
-            ),
-        }]),
-        _ => Err(vec![ConvertMessage {
-            line: 0,
-            col: 0,
-            message: format!("unknown dialect `{from}`; known: {}", DIALECTS.join(", ")),
-        }]),
+        "sdas" | "zasm" => Err(vec![Diagnostic::error(
+            None,
+            format!("converting from {from} arrives with milestone {}", if from == "sdas" { "M2" } else { "M3" }),
+        )]),
+        _ => Err(vec![Diagnostic::error(None, format!("unknown dialect `{from}`; known: {}", DIALECTS.join(", ")))]),
     }
 }
 
@@ -79,16 +61,19 @@ const SC61_MNEMONICS: &str = "lii lij lia lib ix dx iy dy mvw exw mvb exb adn sb
 
 struct Line<'a> {
     no: u32,
-    errors: &'a mut Vec<ConvertMessage>,
-    warnings: &'a mut Vec<ConvertMessage>,
+    errors: &'a mut Vec<Diagnostic>,
+    warnings: &'a mut Vec<Diagnostic>,
 }
 
 impl Line<'_> {
+    fn at(&self, col: usize) -> Option<Span> {
+        Some(Span::new(0, self.no, col as u32 + 1, 1))
+    }
     fn refuse(&mut self, col: usize, msg: impl Into<String>) {
-        self.errors.push(ConvertMessage { line: self.no, col: col as u32 + 1, message: msg.into() });
+        self.errors.push(Diagnostic::error(self.at(col), msg));
     }
     fn warn(&mut self, col: usize, msg: impl Into<String>) {
-        self.warnings.push(ConvertMessage { line: self.no, col: col as u32 + 1, message: msg.into() });
+        self.warnings.push(Diagnostic::warning(self.at(col), msg));
     }
 }
 
@@ -264,7 +249,7 @@ fn sc61_operands(s: &str, at: usize, db: bool, ln: &mut Line) -> Option<String> 
     ok.then_some(out)
 }
 
-fn sc61(text: &str) -> Result<Conversion, Vec<ConvertMessage>> {
+fn sc61(text: &str) -> Result<Conversion, Vec<Diagnostic>> {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
     let mut out: Vec<String> = Vec::new();
@@ -425,7 +410,9 @@ mod tests {
     }
 
     fn refused(s: &str) -> String {
-        convert("sc61", s).expect_err("should be refused")[0].to_string()
+        let e = &convert("sc61", s).expect_err("should be refused")[0];
+        let at = e.span.expect("a refused line");
+        format!("{}:{}: {}", at.line, at.col, e.message)
     }
 
     #[test]

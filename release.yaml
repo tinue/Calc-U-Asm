@@ -3,8 +3,8 @@
 #
 # There is no CI on push: the checks below run on this Mac before every
 # pre-release, gates 0-4 included (they need the sharp repositories, Calc-U
-# and Calc-U-SDK beside this one; no sc61: gates 1 and 4 are frozen, PLAN §8.1). The platform binaries are built only
-# by .github/workflows/release.yml, triggered by the "vX.Y.Z-pre" tag push,
+# and Calc-U-SDK beside this one; no sc61: gates 1 and 4 are frozen, PLAN §8.1). The platform binaries and
+# cuasm-wasm.tar.gz are built only by .github/workflows/release.yml, triggered by the "vX.Y.Z-pre" tag push,
 # which also publishes the GitHub pre-release. Its macOS job Developer-ID-signs
 # and notarizes `cuasm` and builds a notarized .pkg; it needs the APPLE_*
 # repository secrets of .github/macos-signing.md.
@@ -30,6 +30,10 @@ checks:
   - python3 oracle/m1_sweep.py          # gate 1: the SC61860 sweep against sc61's frozen answers
   - python3 oracle/m1_sc61860.py        # gate 3: 47/47 images IDENTICAL
   - python3 oracle/m1_gate4.py --check  # gate 4's inputs; the parity itself is Calc-U's cuasm_listing tests
+  # M1c: the WASM build (the SDK extension's) writes what the CLI writes; needs the wasm32 target, the pinned
+  # wasm-bindgen CLI and node (tools/build-wasm.sh says how)
+  - tools/build-wasm.sh
+  - node oracle/m1c_wasm.js
   # PLAN §8.2: ROM-Dev's sc61860.py cuasm emitter: 47/47 assemble to the dumps and equal the converter's output
   - CUASM=target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1403/PC-1403-ROM-Dev/disasm/tools/cuasm-gate.py"
 

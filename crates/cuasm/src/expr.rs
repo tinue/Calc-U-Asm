@@ -44,15 +44,11 @@ pub enum Func {
 }
 
 impl Func {
+    /// Every function (an editor highlights their names).
+    pub const ALL: [Func; 5] = [Func::Lo, Func::Hi, Func::Bank, Func::HasBank, Func::Defined];
+
     pub fn from_name(name: &str) -> Option<Func> {
-        match name {
-            "lo" => Some(Func::Lo),
-            "hi" => Some(Func::Hi),
-            "bank" => Some(Func::Bank),
-            "hasbank" => Some(Func::HasBank),
-            "defined" => Some(Func::Defined),
-            _ => None,
-        }
+        Func::ALL.into_iter().find(|f| f.name() == name)
     }
 
     pub fn name(self) -> &'static str {
@@ -104,25 +100,44 @@ impl Expr {
         }
     }
 
-    /// Calls `f` on every name in the expression (not inside `bank(…)` when `skip_bank`).
-    pub fn for_each_sym(&self, skip_bank: bool, f: &mut dyn FnMut(&str, Span)) {
+    /// Calls `f` on every name in the expression, except the name inside `bank(…)` and the other functions that
+    /// take a name.
+    pub fn for_each_sym(&self, f: &mut dyn FnMut(&str, Span)) {
         match &self.kind {
             ExprKind::Sym(s) => f(s, self.span),
             ExprKind::Num(_) | ExprKind::Char(_) | ExprKind::Dollar => {}
-            ExprKind::Unary(_, a) | ExprKind::Paren(a) => a.for_each_sym(skip_bank, f),
+            ExprKind::Unary(_, a) | ExprKind::Paren(a) => a.for_each_sym(f),
             ExprKind::Call(func, a) => {
-                if !(skip_bank && func.takes_name()) {
-                    a.for_each_sym(skip_bank, f)
+                if !func.takes_name() {
+                    a.for_each_sym(f)
                 }
             }
             ExprKind::Binary(_, a, b) => {
-                a.for_each_sym(skip_bank, f);
-                b.for_each_sym(skip_bank, f);
+                a.for_each_sym(f);
+                b.for_each_sym(f);
             }
             ExprKind::Cond(a, b, c) => {
-                a.for_each_sym(skip_bank, f);
-                b.for_each_sym(skip_bank, f);
-                c.for_each_sym(skip_bank, f);
+                a.for_each_sym(f);
+                b.for_each_sym(f);
+                c.for_each_sym(f);
+            }
+        }
+    }
+
+    /// Calls `f` on every name in the expression, the names inside `bank(…)` and the like included.
+    pub fn for_each_name(&self, f: &mut dyn FnMut(&str, Span)) {
+        match &self.kind {
+            ExprKind::Sym(s) => f(s, self.span),
+            ExprKind::Num(_) | ExprKind::Char(_) | ExprKind::Dollar => {}
+            ExprKind::Unary(_, a) | ExprKind::Paren(a) | ExprKind::Call(_, a) => a.for_each_name(f),
+            ExprKind::Binary(_, a, b) => {
+                a.for_each_name(f);
+                b.for_each_name(f);
+            }
+            ExprKind::Cond(a, b, c) => {
+                a.for_each_name(f);
+                b.for_each_name(f);
+                c.for_each_name(f);
             }
         }
     }

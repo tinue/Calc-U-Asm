@@ -76,7 +76,7 @@ pub(crate) fn debug_json(
             .iter()
             .enumerate()
             .map(|(i, o)| {
-                let file = files.get(i).map(|f| str(f)).unwrap_or_else(|| "null".into());
+                let file = opt_str(files.get(i).map(String::as_str));
                 // Only when a loadable file is written, so sources without `.machine` keep their JSON.
                 let loadable = match loadables.get(i) {
                     Some(Some(l)) => format!(

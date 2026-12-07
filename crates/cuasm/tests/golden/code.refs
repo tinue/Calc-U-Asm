@@ -1,0 +1,6 @@
+code.asm:6:21 DATA -> label DATA (code.asm:8:1)
+code.asm:7:17 .loop -> local PROMPT.loop (code.asm:6:1)
+code.asm:8:17 PROMPT.loop -> local PROMPT.loop (code.asm:6:1)
+code.asm:12:17 PROMPT -> label PROMPT (code.asm:5:1)
+code.asm:13:25 PROMPT -> label PROMPT (code.asm:5:1)
+code.asm:14:17 .loop -> local MAIN.loop (code.asm:14:1)

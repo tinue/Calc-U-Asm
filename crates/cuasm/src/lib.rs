@@ -9,11 +9,13 @@ pub mod convert;
 pub mod cpu;
 mod diag;
 mod expr;
+mod files;
 mod json;
 mod lexer;
 mod listing;
 #[cfg(feature = "loadable")]
 mod loadable;
+pub mod machine;
 mod md5;
 mod parser;
 
@@ -24,8 +26,10 @@ use std::collections::HashMap;
 
 pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
 pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
+pub use files::{FileOptions, Files, FilesError, OutFile};
 #[cfg(feature = "loadable")]
 pub use loadable::Loadable;
+pub use parser::DIRECTIVES;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -44,7 +48,8 @@ pub struct SourceText {
 pub trait Resolver {
     /// `from` is the path of the including file (None for the main source).
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String>;
-    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<Vec<u8>, String>;
+    /// The path found (as [`SourceText::path`] names a source) and the bytes.
+    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<(String, Vec<u8>), String>;
 }
 
 /// Files held in memory, looked up relative to the including file's directory first, then as given.
@@ -87,8 +92,38 @@ impl Resolver for MemResolver {
         Ok(SourceText { path: p, text })
     }
 
-    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<Vec<u8>, String> {
-        Ok(self.find(from, path)?.1.clone())
+    fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<(String, Vec<u8>), String> {
+        let (p, bytes) = self.find(from, path)?;
+        Ok((p, bytes.clone()))
+    }
+}
+
+/// Whether the `/`-separated `p` is absolute: `/x`, or a Windows `C:/x`.
+pub(crate) fn is_absolute(p: &str) -> bool {
+    let b = p.as_bytes();
+    p.starts_with('/') || (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'/')
+}
+
+/// `name` taken from the directory `dir` (`/` separators): `name` itself when absolute or when `dir` is empty.
+pub fn join_path(dir: &str, name: &str) -> String {
+    if dir.is_empty() || is_absolute(name) { name.to_string() } else { format!("{}/{name}", dir.trim_end_matches('/')) }
+}
+
+/// The directory part of the `/`-separated `p` (empty for a bare name, `/` for a file at the root).
+pub fn dir_of(p: &str) -> &str {
+    p.rfind('/').map_or("", |i| if i == 0 { "/" } else { &p[..i] })
+}
+
+/// Where a file-system resolver looks for `path`, in order (the CLI's and the WASM build's search): as given when
+/// absolute or for the main source (`from` None), else beside the including file, then in each `-I` directory.
+/// Paths use `/`; a relative one is relative to the working directory.
+pub fn search_paths(from: Option<&str>, path: &str, include_dirs: &[String]) -> Vec<String> {
+    let path = path.replace('\\', "/");
+    match from {
+        Some(f) if !is_absolute(&path) => std::iter::once(join_path(dir_of(&f.replace('\\', "/")), &path))
+            .chain(include_dirs.iter().map(|d| join_path(&d.replace('\\', "/"), &path)))
+            .collect(),
+        _ => vec![path],
     }
 }
 
@@ -167,6 +202,9 @@ pub struct Output {
     pub fill: u8,
     /// The output has a `size=`: a ROM image, which stays a raw `.bin` by default (PLAN §6.1).
     pub sized: bool,
+    /// The statement that places the output: its first `.org`, else its `.bank`. Errors about the output as a
+    /// whole (its loadable file) point there.
+    pub origin: Option<Span>,
 }
 
 /// The loadable file written beside an output, as the debug info records it (`outputs[].loadable`).
@@ -208,6 +246,46 @@ pub struct Symbol {
     pub defined_at: Span,
 }
 
+/// A macro (syntax §11), for the editor: its parameters and the local labels of its body, each where it is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MacroInfo {
+    pub name: String,
+    /// The name on the `.macro` line.
+    pub defined_at: Span,
+    pub params: Vec<(String, Span)>,
+    /// The body's `.x:` labels: every expansion has its own (`NAME#N.x`), defined here.
+    pub locals: Vec<(String, Span)>,
+}
+
+/// What a name in the source stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// Index into [`Assembly::symbols`].
+    Symbol(usize),
+    /// Index into [`Assembly::macros`].
+    Macro(usize),
+    /// A parameter, used in its macro's body: the macro and the parameter's index.
+    Param(usize, usize),
+    /// A local label of a macro body, used in that body: the macro and the index into its `locals`.
+    MacroLocal(usize, usize),
+}
+
+/// A use of a name, where it is written in a source file: in a statement, in a macro call's arguments, or in a
+/// macro body (for every expansion at once). Definitions are not uses; names on lines not assembled have none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reference {
+    pub span: Span,
+    pub target: Target,
+}
+
+/// An `.include` or `.incbin`: its file name in the source, and the file the resolver found for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Include {
+    pub span: Span,
+    pub path: String,
+    pub binary: bool,
+}
+
 /// One source line that produced bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineRecord {
@@ -237,6 +315,12 @@ pub struct SourceFile {
     pub md5: String,
 }
 
+impl SourceFile {
+    pub fn new(id: SourceId, path: String, text: String) -> SourceFile {
+        SourceFile { id, md5: md5::hex(text.as_bytes()), path, text }
+    }
+}
+
 /// The listing's view of one source line.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Row {
@@ -249,8 +333,8 @@ pub(crate) struct Row {
     /// The address only marks the output (a `.bank` line); the listing does not print it.
     pub hide_addr: bool,
     pub bytes: Vec<u8>,
-    /// Bytes beyond `bytes` that the listing leaves out (`.ds`).
-    pub elided: u32,
+    /// A `.ds` line, in place of `bytes`: its fill byte and count.
+    pub fill: Option<(u8, u32)>,
     /// A constant's value.
     pub value: Option<i64>,
     /// A condition's value, when it was evaluated.
@@ -273,6 +357,11 @@ pub struct Assembly {
     pub phases: Vec<Phase>,
     pub sources: Vec<SourceFile>,
     pub diagnostics: Vec<Diagnostic>,
+    /// For the editor (go to definition, references, hover): the macros, every use of a name in source order, and
+    /// every include's file.
+    pub macros: Vec<MacroInfo>,
+    pub references: Vec<Reference>,
+    pub includes: Vec<Include>,
     pub(crate) rows: Vec<Row>,
 }
 
@@ -285,6 +374,30 @@ pub fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) -> Asse
 pub fn parse_value(text: &str) -> Result<i64, String> {
     let e = parser::parse_expr_text(text)?;
     asm::eval_constant(&e)
+}
+
+/// Parses a `-D` definition: `NAME=VALUE`, or `NAME` alone for `NAME=1` (syntax §10).
+pub fn parse_define(text: &str) -> Result<(String, i64), String> {
+    let (name, v) = text.split_once('=').unwrap_or((text, "1"));
+    Ok((name.trim().to_string(), parse_value(v)?))
+}
+
+/// `-f bin,load` as [`FileOptions::formats`]: (plain binary, loadable file).
+pub fn parse_formats(text: &str) -> Result<(bool, bool), String> {
+    let (mut bin, mut load) = (false, false);
+    for p in text.split(',').map(str::trim) {
+        match p {
+            "bin" => bin = true,
+            "load" => load = true,
+            _ => return Err(format!("-f {text}: unknown format `{p}`; known: bin, load")),
+        }
+    }
+    Ok((bin, load))
+}
+
+/// The line that ends a run with errors (without the newline).
+pub fn nothing_written(errors: usize) -> String {
+    format!("cuasm: {errors} error{}; nothing written", if errors == 1 { "" } else { "s" })
 }
 
 impl Assembly {
@@ -319,6 +432,12 @@ impl Assembly {
             None => format!("{}.bin", self.stem()),
             Some(b) => format!("{}-{}.bin", self.stem(), b),
         }
+    }
+
+    /// Whether `output` gets a loadable file by default: there is a `.machine`, and the output is not a ROM
+    /// image (`size=`), which stays a raw `.bin` unless asked otherwise.
+    pub fn wants_loadable(&self, output: usize) -> bool {
+        self.machine.is_some() && !self.outputs[output].sized
     }
 
     /// The readable listing.

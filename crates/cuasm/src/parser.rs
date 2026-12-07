@@ -1,6 +1,6 @@
 //! One source line into a [`Line`]: an optional label and one statement (syntax §2.1).
 
-use crate::diag::{SourceId, Span};
+use crate::diag::{Diagnostic, SourceId, Span};
 use crate::expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 use crate::lexer::{LexError, P, Tok, Token, lex_line, lex_line_ext};
 
@@ -75,6 +75,29 @@ impl Line {
     pub fn empty() -> Line {
         Line { labels: Vec::new(), body: Body::Empty }
     }
+
+    /// Calls `f` on every expression of the statement.
+    pub fn for_each_expr(&self, f: &mut dyn FnMut(&Expr)) {
+        match &self.body {
+            Body::Empty => {}
+            Body::Const { expr, bank, .. } => std::iter::once(expr).chain(bank).for_each(f),
+            Body::Insn { ops, .. } => ops.iter().for_each(|o| o.for_each_expr(f)),
+            Body::Dir { dir, .. } => match dir {
+                Dir::Case(a, b) => [a, b].into_iter().for_each(f),
+                Dir::Org(e) | Dir::Phase(e) | Dir::Assert(e, _) => f(e),
+                Dir::Bank { opts, .. } => opts.iter().for_each(|o| f(&o.value)),
+                Dir::Incbin { offset, len, .. } => offset.iter().chain(len).for_each(f),
+                Dir::Db(items) => items.iter().for_each(|i| {
+                    if let DataItem::Expr(e) = i {
+                        f(e)
+                    }
+                }),
+                Dir::Dw(es) => es.iter().for_each(f),
+                Dir::Ds(n, fill) => std::iter::once(n).chain(fill).for_each(f),
+                Dir::Cpu(..) | Dir::Machine(..) | Dir::Dephase | Dir::Include(..) => {}
+            },
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,10 +106,21 @@ pub struct ParseError {
     pub msg: String,
 }
 
+impl From<ParseError> for Diagnostic {
+    fn from(e: ParseError) -> Diagnostic {
+        Diagnostic::error(Some(e.span), e.msg)
+    }
+}
+
 pub const DIRECTIVES: &[&str] = &[
     ".cpu", ".machine", ".case", ".org", ".bank", ".phase", ".dephase", ".include", ".incbin", ".db", ".byte", ".dw",
     ".word", ".ds", ".assert", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro", ".endm",
 ];
+
+/// Whether `name` (any case) is one of [`DIRECTIVES`].
+pub fn is_directive(name: &str) -> bool {
+    DIRECTIVES.iter().any(|d| d.eq_ignore_ascii_case(name))
+}
 
 /// The condition directives (syntax §10), which the loader handles.
 pub const COND_DIRECTIVES: &[&str] = &[".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef"];
@@ -275,7 +309,7 @@ impl<'a> Cursor<'a> {
                     let span = here.to(self.prev_span());
                     return Ok(Expr { kind: ExprKind::Call(f, Box::new(arg)), span });
                 }
-                if name.starts_with('.') && DIRECTIVES.contains(&name.to_ascii_lowercase().as_str()) {
+                if name.starts_with('.') && is_directive(name) {
                     return self.error(here, format!("`{name}` is a directive, not a value"));
                 }
                 ExprKind::Sym(name.clone())
@@ -434,7 +468,7 @@ pub fn parse_line_ext(text: &str, source: SourceId, line: u32, internal: bool) -
     let mut labels = Vec::new();
     while let (Some(Tok::Ident(name)), Some(Tok::Punct(P::Colon))) = (c.peek(), c.peek_at(1)) {
         let span = c.here();
-        if DIRECTIVES.contains(&name.to_ascii_lowercase().as_str()) {
+        if is_directive(name) {
             return c.error(span, format!("`{name}` is a directive, not a label"));
         }
         labels.push(Label { name: name.clone(), span });
@@ -481,7 +515,7 @@ pub fn parse_line_ext(text: &str, source: SourceId, line: u32, internal: bool) -
     }
 
     if lower.starts_with('.') {
-        if !DIRECTIVES.contains(&lower.as_str()) {
+        if !is_directive(&lower) {
             if let Some(hint) = old_directive(&lower) {
                 return c.error(here, format!("`{word}` is {hint} here"));
             }
@@ -509,6 +543,22 @@ pub fn parse_line_ext(text: &str, source: SourceId, line: u32, internal: bool) -
     Ok(Line { labels, body: Body::Insn { mnem: lower, span: here, ops } })
 }
 
+/// The index of the token after a line's leading `label:` pairs.
+pub fn label_end(toks: &[Token]) -> usize {
+    let mut w = 0;
+    while let (Some(Tok::Ident(_)), Some(Tok::Punct(P::Colon))) =
+        (toks.get(w).map(|t| &t.tok), toks.get(w + 1).map(|t| &t.tok))
+    {
+        w += 2;
+    }
+    w
+}
+
+/// Whether the word at `word` is followed by `=` or `?=` (a constant, never a call).
+pub fn defines_const(toks: &[Token], word: usize) -> bool {
+    matches!(toks.get(word + 1).map(|t| &t.tok), Some(Tok::Punct(P::Assign | P::QAssign)))
+}
+
 /// A lexed line and the index of its statement word (the first token after any `label:` pairs), when that
 /// token is a name. None when the line does not lex or has no such word.
 pub struct Head {
@@ -519,12 +569,7 @@ pub struct Head {
 impl Head {
     pub fn of(text: &str, internal: bool) -> Option<Head> {
         let toks = lex_line_ext(text, internal).ok()?;
-        let mut w = 0;
-        while let (Some(Tok::Ident(_)), Some(Tok::Punct(P::Colon))) =
-            (toks.get(w).map(|t| &t.tok), toks.get(w + 1).map(|t| &t.tok))
-        {
-            w += 2;
-        }
+        let w = label_end(&toks);
         matches!(toks.get(w).map(|t| &t.tok), Some(Tok::Ident(_))).then_some(Head { toks, word: w })
     }
 
@@ -542,7 +587,7 @@ impl Head {
 
     /// Whether the word is followed by `=` or `?=` (a constant, never a call).
     pub fn is_const(&self) -> bool {
-        matches!(self.toks.get(self.word + 1).map(|t| &t.tok), Some(Tok::Punct(P::Assign | P::QAssign)))
+        defines_const(&self.toks, self.word)
     }
 
     pub fn word_span(&self, source: SourceId, line: u32) -> Span {
@@ -576,8 +621,8 @@ impl Head {
 /// A condition directive (syntax §10).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cond {
-    If(Expr),
-    Elif(Expr),
+    /// `.if` or `.elif` and its expression.
+    Expr(Expr),
     Else,
     Endif,
     /// `.ifdef` (false) or `.ifndef` (true), and the name.
@@ -590,8 +635,7 @@ pub fn parse_cond(h: &Head, text: &str, source: SourceId, line: u32) -> Result<C
     h.no_label(source, line, &word)?;
     let mut c = h.cursor(source, line, text);
     let cond = match word.as_str() {
-        ".if" => Cond::If(c.expr()?),
-        ".elif" => Cond::Elif(c.expr()?),
+        ".if" | ".elif" => Cond::Expr(c.expr()?),
         ".else" => Cond::Else,
         ".endif" => Cond::Endif,
         _ => {
@@ -666,40 +710,8 @@ mod tests {
         parse_line(s, 0, 1).unwrap_err().msg
     }
 
-    fn ev(e: &Expr) -> i64 {
-        // A tiny evaluator for literal-only trees, to check precedence.
-        match &e.kind {
-            ExprKind::Num(v) | ExprKind::Char(v) => *v,
-            ExprKind::Paren(a) => ev(a),
-            ExprKind::Unary(UnOp::Neg, a) => -ev(a),
-            ExprKind::Unary(UnOp::Not, a) => !ev(a),
-            ExprKind::Binary(op, a, b) => {
-                let (a, b) = (ev(a), ev(b));
-                match op {
-                    BinOp::Add => a + b,
-                    BinOp::Sub => a - b,
-                    BinOp::Mul => a * b,
-                    BinOp::Shl => a << b,
-                    BinOp::Or => a | b,
-                    BinOp::And => a & b,
-                    BinOp::Eq => (a == b) as i64,
-                    BinOp::LogAnd => (a != 0 && b != 0) as i64,
-                    _ => unimplemented!(),
-                }
-            }
-            ExprKind::Cond(c, a, b) => {
-                if ev(c) != 0 {
-                    ev(a)
-                } else {
-                    ev(b)
-                }
-            }
-            _ => unimplemented!(),
-        }
-    }
-
     fn val(s: &str) -> i64 {
-        ev(&parse_expr_text(s).unwrap())
+        crate::parse_value(s).unwrap()
     }
 
     #[test]

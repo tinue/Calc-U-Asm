@@ -439,11 +439,15 @@ the machine loads, wrapped by **sharpdx**:
 - **Debug info.** `outputs[]` gains `"loadable": {"file", "format", "header_len"}` beside the raw `file`. The
   extension keeps passing the raw `.bin` to the emulator (it still writes one with `--debug`), until Calc-U's DAP
   loads a loadable file directly (Calc-U links sharpdx already and can strip the header; `docs/DAP.md` first).
-- **Where it lives.** The library gets `Assembly::loadable(output, name) -> Result<Loadable { bytes, extension },
-  Diagnostic>` behind a Cargo feature `loadable` (default on), so the CLI, the WASM build and the C ABI all have
+- **Where it lives.** The library gets `Assembly::loadable(output, name: Option<&str>) -> Result<Loadable { bytes,
+  extension }, Diagnostic>` (the Diagnostic at `Output::origin`, the output's `.org` or the macro call holding it)
+  behind a Cargo feature `loadable` (default on), so the CLI, the WASM build and the C ABI all have
   it; an embedder that already has sharpdx (the emulators) can switch it off. The dependency is
   `sharpdx = { git = "…/Sharp-Data-Exchange", tag = <its first GPL-3.0 release>, default-features = false }`,
   pinned like every other upstream. It adds `anyhow` and nothing else.
+- **One machine registry** (`machine.rs`, since 0.2.0): each `.machine` is one row with its CPU, the milestone that
+  brings it, its loadable file's extension and its builder in `loadable.rs`. The `.machine` checks, `loadable` and
+  the CLI help read it, so M2 and M3 each fill in a builder (pc1500 and pc1600 have rows without one).
 - **Proof.** A round trip in cuasm's tests: `header::find` (CE-158, PC-1600) and the tape reader (`.tap`) give back
   the payload, start and run of each test source. Then once per format on a real machine or in Calc-U: the
   template's loadable file loads and runs (`LOAD M`/`CLOAD M` and `CALL`).
@@ -460,24 +464,26 @@ written to disk on that path:
   in memory as data.
 - **Diagnostics while typing.** The extension re-assembles shortly after each edit (debounced, about 200 ms) and
   shows the errors in place. Templates and programs take milliseconds; a 16 KB ROM source well under a second.
-- **Load without files.** A debug session gets the program as data over DAP: a new request (working name
-  `calcu/loadProgram`: the outputs' bytes, start and bank, and the `calcu-asm-debug` record as JSON) that the
-  emulator writes into memory, replacing its line map and symbols. Defined in Calc-U's `docs/DAP.md` first, as the
+- **Load without files.** A debug session gets the program as data over DAP: the launch configuration's (and
+  `<p>/load`'s) `program.debugInfo`, the `calcu-asm-debug` record as JSON with each output's bytes in `data`, which
+  the emulator writes into memory, replacing its line map and symbols. Defined in Calc-U's `docs/DAP.md` first, as the
   SDK's rule requires. Loadable files (§6.1) are for sde and real machines; this path does not need them.
 
 **Edit and continue.** With a session running, the edited program goes into the calculator at once (on save by
 default; setting `liveApply: onSave | onEdit | manual`). Stopped at a breakpoint, it goes in **in place**:
 
-1. The emulator maps the PC to its source line through the *old* line map (file, line, offset into the line's
-   bytes), then to the same line's address through the *new* map, and moves the PC there. Breakpoints are bound again
+1. The request is `<p>/apply` (Calc-U `docs/DAP.md`, *Edit and continue*). The emulator maps the PC to its source
+   line through the *old* line map (file, line, offset into the line's bytes), through the client's line edits since
+   the last load (`changes`) to the new line, then to that line's address through the *new* map, and moves the PC
+   there. Breakpoints are bound again
    by line.
 2. It refuses, keeping the old code, when the PC's line is gone or the instruction under the PC changed, and says why.
 3. **What cannot move:** return addresses on the stack and addresses stored in RAM (vectors, hooks, pointers) are not
    rewritten. An edit that changes bytes but no label's address is always safe. When labels move, the emulator
-   lists the first moved label ("labels from COUNT (line 24) on moved by +2: return addresses on the stack may be
-   stale") and applies or refuses per setting. The library provides the comparison: `Assembly::moved_symbols(&old)`.
-4. Only outputs that land in RAM are written; an output over ROM (a ROM extension, a bus ROM) is refused unless the
-   emulator runs that ROM as writable.
+   lists the first moved label ("Labels moved by +2 from COUNT (main.asm:24) on: return addresses on the stack and
+   addresses kept in RAM may be stale.") and applies or refuses per setting. The emulator compares the old and the
+   new record's labels itself (decided 2026-12-07; no `Assembly::moved_symbols`).
+4. Only outputs that land in RAM are written; an output over ROM (a ROM extension, a bus ROM) is refused.
 
 ---
 
@@ -501,7 +507,7 @@ pub trait Resolver {
 pub fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) -> Assembly;
 
 pub struct Assembly {
-    pub outputs: Vec<Output>,             // { bank: Option<String>, start: u32, bytes: Vec<u8>, fill: u8 }
+    pub outputs: Vec<Output>,             // { bank: Option<String>, start: u32, bytes: Vec<u8>, fill: u8, origin: Option<Span> }
     pub symbols: Vec<Symbol>,             // { name, value: i64, bank, kind, defined_at: Span }
     pub lines: Vec<LineRecord>,           // { output, load: u32, run: u32, len: u16, span: Span }
     pub sources: Vec<SourceFile>,         // id, path, text (for the listing), md5
@@ -709,16 +715,62 @@ Each milestone ends with a proof that can be shown.
 - `cuasm-wasm` (wasm-bindgen), packed into the `.vsix`; the extension assembles in memory from the editor's text,
   shows diagnostics while typing, and stops calling the `cuasm` program. The CLI path of M1 is retired in the
   extension; M2 and M3 then reach the extension with no change there.
+- **Where the `.wasm` comes from** (decided 2026-12-07): **cuasm builds it, the SDK only downloads it.** The
+  `.wasm` is the same on every platform, so cuasm's release publishes one `cuasm-wasm.tar.gz` asset (`.wasm` + JS
+  glue, from `wasm-bindgen` at the version `Cargo.lock` pins) listed in `SHA256SUMS`, and its `release` checks run
+  the WASM-vs-CLI test (Proof). The SDK pins that release and the asset's SHA-256 beside the `cuasm` pin; its
+  `install.sh` downloads and checks it into `toolchain/wasm/`, never builds it (no Rust or wasm toolchain needed).
+  `package_vscode_extension.py` takes it from there and fails without it; a released `.vsix` carries it, so its
+  users download nothing. For work across both repos before a cuasm release, `CUASM_WASM_DIR` points the SDK at a
+  local build instead (never used by `release`). The SDK commits no `.wasm`. Order: cuasm v0.2.0 with the asset,
+  then the SDK re-pins and releases 0.2.0 with the WASM extension. `c1403.cuasmPath` / `$CALCU_CUASM` and the
+  `c1403-cuasm` problem matcher leave the extension.
 - **Proof:** the c1403 template and the Calc-U sc61 fixtures give byte-identical outputs and the same debug info
-  through WASM as through the CLI (a test among `release`'s checks runs both); the extension works with no `toolchain/bin/cuasm`.
+  through WASM as through the CLI (a test among cuasm's `release` checks runs both under node); the extension works with no `toolchain/bin/cuasm`.
 
 **M1d: load over DAP, edit and continue (after M1c; mostly Calc-U work)**
 
-- `calcu/loadProgram` in Calc-U's `docs/DAP.md`, then in the emulators; the extension loads over it; edit and
-  continue as in §6.2, with `Assembly::moved_symbols`.
+- `program.debugInfo` and `<p>/apply` in Calc-U's `docs/DAP.md` (branch `dap-apply`, reviewed 2026-12-07), then
+  in the emulators; the extension loads over it; edit and continue as in §6.2.
+- **No files from F5** (decision 20): the program and its debug info reach the emulator in memory, so a debug
+  session writes nothing; the `.tap` (for a real PC-1403) is written only on request (the Build task, or an export
+  command).
 - **Proof:** in Calc-U-1403, stopped at a breakpoint in the template, an edit that changes a constant, one that adds
   an instruction before the PC, and one that deletes the PC's line: applied, applied with the PC moved and the
   moved-labels note, refused.
+
+**M1e: language features in the extension (after M1c, beside M1d; added 2026-12-07)**
+
+The extension assembles every cuasm source in memory after each edit (M1c), so it can answer what the editor asks
+from the same assembly. The assembler keeps the knowledge: the scoping of local labels, macro parameters and
+expansions stays in the library, so M2 and M3 reach these features with no change in the extension.
+
+- **Library: references.** While evaluating, the assembler records each use of a name with its span and the symbol
+  it resolved to (locals by their scope, names in a macro expansion at the call's place as for diagnostics), and
+  each `.include`/`.incbin` with the file it found. `Assembly` gains `references`; the WASM answer gains `symbols`
+  (name, value, bank, kind, defined at), `references` (span → symbol) and `includes` (span → resolved path). Macros
+  count as symbols (defined at `.macro`).
+- **Extension** (one cached answer per main source, the one the check while typing made):
+  - **Go to definition** (Cmd-click, F12) on a label, local label, constant or macro, across the program's files,
+    `PC1403.inc` included; **Find all references**; **hover** with the value, bank and place of definition.
+  - **Include links:** `.include "X"` opens the file the assembler used (the CLI's search, `-I` included).
+  - **Into the ROM:** a name of `PC1403.inc` that is a ROM routine or variable jumps on into the SDK's commented
+    ROM source. ~~The include says where each name comes from, written by `export-inc.py`~~ (changed 2026-12-07,
+    done in SDK `cdbe90d`): the extension assembles the machine's ROM sources (cuasm sources, packed in
+    `machines/`) once and takes the name's label there (by value when several banks have one), else a constant of
+    that value; no export format and no ROM-Dev change. The same for the PC-1500/1600 includes when their sources
+    switch to cuasm (M2, M3).
+  - **A `cuasm` language:** language id, file extensions, comment and bracket rules, and a TextMate grammar
+    (directives, mnemonics from the CPU tables, registers, numbers, strings, local labels), so `.asm` files get
+    highlighting and breakpoints without `debug.allowBreakpointsEverywhere`. Until M2 and M3 switch the PC-1500
+    and PC-1600 sources to cuasm, `.asm` is shared with zasm and sdas: the extension gives the `cuasm` language
+    only to a file that names a `.cpu` or `.machine` cuasm has (as the check while typing decides) or that a cuasm
+    assembly read. That is temporary: after M3 every `.asm` of the SDK is cuasm and the language goes by
+    extension (part of the cleanup milestone).
+- **Proof:** in the c1403 template and a PC-1403 ROM source: Cmd-click from a call to a routine of the program, a
+  local label, a constant of `PC1403.inc` (opens it), and a ROM routine (opens the ROM source at its line);
+  references of a label found in all files; the `.include` link; highlighting; a golden test for `references`
+  (locals, macro arguments and expansions, includes, a forward reference) and a WASM test for the new fields.
 
 **M2: LH5801/LH5803 (switches PC-1500 and the PC-1600's LH5803)**
 
@@ -751,6 +803,8 @@ checks out a repo for them:
 - **cuasm:** the oracle runners in `oracle/` that call an old tool; the frozen expected files and the converters stay.
 - **Calc-U:** the readers of the old assemblers' listings (sc61 `.lst`, sdas `.rst`, zasm `.lst`), their fixtures
   (`fixtures/sc61/` and the like) and the parity tests; the `.dbg.json` reader and its fixtures stay.
+- **Extension:** every `.asm` is cuasm now, so the `cuasm` language goes by file extension (M1e's guess from the
+  `.cpu`/`.machine` line goes), and the zasm/sdas problem matchers and tool settings go.
 - **Docs:** the sharp skill (toolchain, pc1403, lh5801-build, pc1600-disassembly), the SDK's and ROM-Dev's READMEs,
   CLAUDE.md and AGENTS.md files name cuasm only; the old assemblers appear as history at most.
 - **Proof:** a fresh checkout of cuasm, the SDK, ROM-Dev and Calc-U without PC-1403-Material and without any old
@@ -808,6 +862,9 @@ checks out a repo for them:
 | 15b | Spec changes after the freeze | 2026-12-07: every path in `.dbg.json` is relative to the `.dbg.json`'s directory; 2026-12-07: conditional assembly (§10) and macros (§11), `hasbank()` and `defined()`, `-D NAME` (M1b spec, approved); 2026-12-07, after a review: `_` in numbers only between two digits (was: anywhere after the first), and clarifications of what cuasm already did (includes read again, `<<` as ·2ⁿ, case-insensitive options and names, the dot in names, `.cpu` before the first *written* byte, `hasbank()` forward references, calls without arguments) |
 | 16 | CI and releases | no CI on push; ReleaseIt's `release` with `release.yaml` (preset `cargo`, `dev-X.Y.Z` branches): its `checks` run fmt, clippy, tests, a fuzz minute and gates 0–4 on the Mac; `.github/workflows/release.yml`, triggered by the `-pre` tag, tests and builds 5 platforms, signs and notarizes macOS like sharpdx (`.pkg` too, secrets per `.github/macos-signing.md`), and publishes with `SHA256SUMS` (2026-12-07) |
 | 17 | More converters | `--from tasm` (TASM 3.2, `-5801` table) in M2, proven on Jeff Birt's CE-158 and PC-1500 sources (2026-12-07) |
+| 18 | Language features | M1e: go to definition, references, hover, include links, jumps into the ROM sources and a `cuasm` language, answered from the library's references through WASM; `.asm` shared with zasm/sdas only until M3 (2026-12-07) |
+| 19 | Releases in M1 | cuasm 0.2.0 only when M1 is finished, M1c to M1e included (2026-12-07) |
+| 20 | A project's files | only what the user writes is visible (2026-12-07). *Create Debug Project…* asks for the project's name, makes that subfolder with `main.asm` in it; one command (*Create Debug Project Here…* goes). No copy of the machine's include: the extension searches the SDK's `machines/<m>/include/` (a copy beside the source still wins). A `c1403.includeDirs` setting adds folders before the SDK's. No `launch.json`: F5 is "Debug current file". No preset for a program (the bundled one); a ROM extension's preset (the bus ROM plugged in) goes to `.calcu/`, its own `debug:` block deciding what is loaded. PC-1500/1600 keep copying their includes until M2/M3. Build outputs (`.bin`, `.dbg.json`, `.tap`) stay beside the source until M1d, then F5 writes none. Done in SDK `b504d13` |
 
 **Still open:** nothing.
 

@@ -10,7 +10,7 @@
 //! The CPU has no register operands, so no name is reserved. A whole operand in parentheses is a value:
 //! there is no memory operand to tell it from.
 
-use super::{Cpu, Endian, Env, InsnError};
+use super::{Cpu, Endian, Env, InsnError, fit_byte, fit_word, fmt_hex};
 use crate::expr::{Expr, Operand};
 
 /// How the bytes after the opcode are made (see the header of `tables/sc61860.toml`).
@@ -80,9 +80,8 @@ fn pair(mnem: &str) -> Option<(&'static Op, &'static Op)> {
     if !DIRECTION_FREE.contains(&mnem) {
         return None;
     }
-    let p = lookup(&format!("{mnem}p")).expect("table has every forward jump");
-    let m = lookup(&format!("{mnem}m")).expect("table has every backward jump");
-    Some((p, m))
+    let with = |suffix| OPS.iter().find(|o| !o.alt && o.mnem.strip_prefix(mnem) == Some(suffix));
+    Some((with("p").expect("table has every forward jump"), with("m").expect("table has every backward jump")))
 }
 
 pub struct Sc61860;
@@ -96,29 +95,11 @@ fn value(op: &Operand) -> Result<&Expr, InsnError> {
 }
 
 fn byte(v: i64, e: &Expr, what: &str) -> Result<u8, InsnError> {
-    if (-128..=255).contains(&v) {
-        Ok(v as u8)
-    } else {
-        Err(InsnError::At(
-            Some(e.span),
-            format!("{v} ({}) does not fit in {what} (-128..255); write lo(x) or x & 0xFF to truncate", hex(v)),
-        ))
-    }
+    fit_byte(v, what).map_err(|m| InsnError::At(Some(e.span), m))
 }
 
 fn word(v: i64, e: &Expr, what: &str) -> Result<[u8; 2], InsnError> {
-    if (-32768..=65535).contains(&v) {
-        Ok((v as u16).to_be_bytes())
-    } else {
-        Err(InsnError::At(
-            Some(e.span),
-            format!("{v} ({}) does not fit in {what} (-32768..65535); write x & 0xFFFF to truncate", hex(v)),
-        ))
-    }
-}
-
-fn hex(v: i64) -> String {
-    if v < 0 { format!("-0x{:X}", v.unsigned_abs()) } else { format!("0x{v:X}") }
+    fit_word(v, what).map(u16::to_be_bytes).map_err(|m| InsnError::At(Some(e.span), m))
 }
 
 /// Checks the operand count and shape; the row the mnemonic stands for (the forward one of a pair).
@@ -153,6 +134,18 @@ impl Cpu for Sc61860 {
     fn is_register(&self, _: &str) -> bool {
         false
     }
+    fn registers(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+    fn has_case_tables(&self) -> bool {
+        true
+    }
+    fn mnemonics(&self) -> Vec<&'static str> {
+        let mut m: Vec<&'static str> = OPS.iter().map(|o| o.mnem).chain(DIRECTION_FREE).collect();
+        m.sort_unstable();
+        m.dedup();
+        m
+    }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         row(mnem, ops).map(|o| o.operand.size())
     }
@@ -186,35 +179,24 @@ impl Cpu for Sc61860 {
                             (m.code, -d)
                         }
                     }
-                    None if op.operand == Kind::RelFwd => {
-                        if d < 0 {
-                            let stem = &mnem[..mnem.len() - 1];
-                            let hint = if DIRECTION_FREE.contains(&stem) {
-                                format!("; use `{stem}m`, or `{stem}` to pick the direction")
-                            } else {
-                                String::new()
-                            };
-                            return Err(InsnError::At(
-                                Some(e.span),
-                                format!("`{mnem}` jumps forward, but the target is {} bytes back{hint}", -d),
-                            ));
-                        }
-                        (op.code, d)
-                    }
                     None => {
-                        if d > 0 {
+                        let fwd = op.operand == Kind::RelFwd;
+                        let n = if fwd { d } else { -d };
+                        if n < 0 {
+                            let (wrong, other) = if fwd {
+                                (format!("jumps forward, but the target is {} bytes back", -d), 'm')
+                            } else {
+                                (format!("jumps backward, but the target is {d} bytes ahead"), 'p')
+                            };
                             let stem = &mnem[..mnem.len() - 1];
                             let hint = if DIRECTION_FREE.contains(&stem) {
-                                format!("; use `{stem}p`, or `{stem}` to pick the direction")
+                                format!("; use `{stem}{other}`, or `{stem}` to pick the direction")
                             } else {
                                 String::new()
                             };
-                            return Err(InsnError::At(
-                                Some(e.span),
-                                format!("`{mnem}` jumps backward, but the target is {d} bytes ahead{hint}"),
-                            ));
+                            return Err(InsnError::At(Some(e.span), format!("`{mnem}` {wrong}{hint}")));
                         }
-                        (op.code, -d)
+                        (op.code, n)
                     }
                 };
                 if n > 255 {
@@ -232,7 +214,7 @@ impl Cpu for Sc61860 {
                 if !(0..=0x3F).contains(&v) {
                     return Err(InsnError::At(
                         Some(e.span),
-                        format!("{v} ({}) is not an `lp` address (0..63); use `lip` for the others", hex(v)),
+                        format!("{v} ({}) is not an `lp` address (0..63); use `lip` for the others", fmt_hex(v)),
                     ));
                 }
                 out.push(op.code + v as u8);
@@ -243,7 +225,7 @@ impl Cpu for Sc61860 {
                 if !(0..=0x1FFF).contains(&v) {
                     return Err(InsnError::At(
                         Some(e.span),
-                        format!("`cal` reaches 0x0000..0x1FFF, not {}; use `call`", hex(v)),
+                        format!("`cal` reaches 0x0000..0x1FFF, not {}; use `call`", fmt_hex(v)),
                     ));
                 }
                 out.extend([op.code | (v >> 8) as u8, v as u8]);
@@ -294,24 +276,12 @@ mod tests {
 
     // ------------------------------------------------------------ through the assembler
 
-    use crate::{MemResolver, Options, Severity, assemble};
-
-    fn asm(src: &str) -> crate::Assembly {
-        let mut r = MemResolver::new();
-        r.add("m.asm", format!(".cpu sc61860\n{src}").as_bytes());
-        assemble("m.asm", &mut r, &Options::default())
-    }
-
     fn bytes(src: &str) -> Vec<u8> {
-        let a = asm(src);
-        assert!(a.ok(), "{}", a.render_diagnostics());
-        a.outputs[0].bytes.clone()
+        crate::tests::bytes(&format!(".cpu sc61860\n{src}"))
     }
 
     fn first_error(src: &str) -> String {
-        let a = asm(src);
-        let e = a.diagnostics.iter().find(|d| d.severity == Severity::Error);
-        e.map(|d| d.message.clone()).unwrap_or_else(|| "(no error)".into())
+        crate::tests::first_error(&format!(".cpu sc61860\n{src}"))
     }
 
     #[test]

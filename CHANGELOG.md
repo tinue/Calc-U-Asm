@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0] - 2026-12-07
+- **cuasm in WebAssembly:** `cuasm-wasm.tar.gz`, a new release asset, holds cuasm as a WebAssembly module with its
+  Node.js glue, for the Calc-U-SDK's VS Code extension: it assembles in memory and gives the same files and
+  diagnostics as the `cuasm` program. Its answer also lists the symbols and macros, every use of a name and every
+  include's file, for the extension's go to definition, references and hover.
+- **Diagnostics:** an error writing a loadable file (such as a tape name the PC-1403 cannot show) and the warning
+  for a shortened tape name point at the output's `.org` (or the macro call that holds it) and show the line, and
+  `cuasm convert` shows each refused line with a caret under the column, as assembly errors do.
+
 ## [0.1.0] - 2026-12-07
 - **First version:** `cuasm`, one assembler with one syntax (`docs/syntax.md`) for the Sharp pocket computers'
   CPUs, as a command-line program for macOS, Linux and Windows. This version: the SC61860 (PC-1403 and its family)

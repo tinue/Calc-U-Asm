@@ -1,0 +1,3 @@
+errors.asm:9:1 A -> const A (errors.asm:8:1)
+errors.asm:10:17 LATER -> const LATER (errors.asm:11:1)
+errors.asm:12:17 A -> const A (errors.asm:8:1)

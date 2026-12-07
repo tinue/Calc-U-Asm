@@ -1,0 +1,57 @@
+cuasm {VERSION}   refs.asm   cpu test8
+
+  Line  Addr  Bytes        Source
+     1                     ; References for the editor (PLAN §11 M1e): uses of labels, locals, constants and macros across files, a forward
+     2                     ; reference, names in conditions and macro arguments, a macro body's parameters and locals, the include's file.
+     3                             .cpu    test8
+     4                             .include "refs.inc"
+                           ; ---- refs.inc (included at line 4)
+     1                     ; An include with a constant and a macro.
+     2        =0020        PORT    = 0x20
+     3                             .macro  wait    n, back
+     4                     .again: ld      a, lo(n)
+     5                             jr      .again
+     6                             jp      back
+     7                             .endm
+                           ; ---- back in refs.asm
+     5  4000                       .org    0x4000
+     6  4000  03 0F 40     START:  jp      LATER           ; a forward reference
+     7  4003  02 20 00     .loop:  ld      a, (PORT)
+     8  4006  04 FB                jr      .loop
+     9        =1                   .if     PORT > 0x10     ; a name in a condition
+    10  4008                       wait    COUNT, START.loop
+        4008  01 03        + .again: ld      a, lo(COUNT)
+        400A  04 FC        + jr      .again
+        400C  03 03 40     + jp      START.loop
+    11                             .endif
+    12        =0                   .ifdef  LATER           ; not defined above: no reference
+    13  skip                       nop
+    14                             .endif
+    15        =0003        COUNT   = 3
+    16        =0003        COUNT   = 3                     ; the same constant again: a use of the first
+    17  400F               LATER:  wait    .tail, PORT     ; an argument that is a local of the caller
+        400F  01 16        + .again: ld      a, lo(LATER.tail)
+        4011  04 FC        + jr      .again
+        4013  03 20 00     + jp      PORT
+    18  4016  00           .tail:  nop
+    19  4017  00 00 0F 00          .dw     hasbank(START), lo(LATER)
+
+Symbols by name
+  COUNT         0003  const  refs.asm:15
+  LATER         400F  label  refs.asm:17
+  LATER.tail    4016  local  refs.asm:18
+  PORT          0020  const  refs.inc:2
+  START         4000  label  refs.asm:6
+  START.loop    4003  local  refs.asm:7
+  wait#1.again  4008  local  refs.asm:10
+  wait#2.again  400F  local  refs.asm:17
+
+Symbols by value
+  COUNT         0003  const  refs.asm:15
+  PORT          0020  const  refs.inc:2
+  START         4000  label  refs.asm:6
+  START.loop    4003  local  refs.asm:7
+  wait#1.again  4008  local  refs.asm:10
+  LATER         400F  label  refs.asm:17
+  wait#2.again  400F  local  refs.asm:17
+  LATER.tail    4016  local  refs.asm:18

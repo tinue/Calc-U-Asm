@@ -95,6 +95,8 @@ fn convert_from_sc61_then_assemble() {
     let (code, err) = cuasm(&d, &["convert", "--from", "sc61", "bad.asm", "-o", "bad2.asm"]);
     assert_eq!(code, 1);
     assert!(err.starts_with("bad.asm:2:9: error: sc61 `DS` is not converted"), "{err}");
+    // The refused line is shown with a caret under the column, as for assembly errors.
+    assert!(err.contains("    2 |         DS 3\n      |         ^\n"), "{err}");
     assert!(!d.join("bad2.asm").exists());
     let (code, err) = cuasm(&d, &["convert", "--from", "zasm", "old.asm"]);
     assert_eq!((code, err.trim()), (1, "cuasm: error: converting from zasm arrives with milestone M3"));
@@ -141,7 +143,11 @@ fn machine_pc1403_writes_a_tape() {
     assert_eq!(ls(&d), ["count-ROM.bin", "w.tap"]);
     let (code, err) = cuasm(&d, &["--name", "toolongname", "count.asm"]);
     assert_eq!(code, 0);
-    assert_eq!(err, "cuasm: warning: the tape name is `TOOLONG`: a PC-1403 tape name has at most 7 characters\n");
+    // The warning points at the output's `.org`.
+    assert_eq!(
+        err,
+        "count.asm:3:1: warning: the tape name is `TOOLONG`: a PC-1403 tape name has at most 7 characters\n    3 | .org 0x8030\n      | ^~~~\n"
+    );
     ls(&d);
 
     std::fs::write(d.join("plain.asm"), ".cpu sc61860\n.org 0\nrtn\n").unwrap();

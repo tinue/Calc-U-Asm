@@ -1,4 +1,4 @@
-cuasm 0.1.0   code.asm   cpu test8
+cuasm {VERSION}   code.asm   cpu test8
 
   Line  Addr  Bytes        Source
      1                     ; Instructions through the test CPU, local labels, and a cross-bank reference.

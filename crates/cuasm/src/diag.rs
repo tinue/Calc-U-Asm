@@ -146,6 +146,15 @@ impl Diags {
         self.list.push(d);
     }
 
+    pub fn has_errors(&self) -> bool {
+        self.errors > 0
+    }
+
+    /// The value, or None with the error recorded.
+    pub fn take<T, E: Into<Diagnostic>>(&mut self, r: Result<T, E>) -> Option<T> {
+        r.map_err(|e| self.push(e.into())).ok()
+    }
+
     pub fn error(&mut self, span: Span, message: impl Into<String>) {
         self.push(Diagnostic::error(Some(span), message));
     }

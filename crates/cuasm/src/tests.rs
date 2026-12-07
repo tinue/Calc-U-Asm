@@ -1,8 +1,8 @@
 //! Tests of the passes, through the public API, with the `none` and `test8` CPUs.
 
-use crate::{Assembly, MemResolver, Options, Severity, SymbolKind, assemble};
+use crate::{Assembly, MemResolver, Options, Severity, Span, SymbolKind, Target, assemble};
 
-fn asm_with(files: &[(&str, &str)], opts: &Options) -> Assembly {
+pub(crate) fn asm_with(files: &[(&str, &str)], opts: &Options) -> Assembly {
     let mut r = MemResolver::new();
     for (p, t) in files {
         r.add(p, t.as_bytes());
@@ -10,12 +10,12 @@ fn asm_with(files: &[(&str, &str)], opts: &Options) -> Assembly {
     assemble(files[0].0, &mut r, opts)
 }
 
-fn asm(src: &str) -> Assembly {
+pub(crate) fn asm(src: &str) -> Assembly {
     asm_with(&[("main.asm", src)], &Options::default())
 }
 
 /// The bytes of the single output, or panics with the diagnostics.
-fn bytes(src: &str) -> Vec<u8> {
+pub(crate) fn bytes(src: &str) -> Vec<u8> {
     let a = asm(src);
     assert!(a.ok(), "{}", a.render_diagnostics());
     assert_eq!(a.outputs.len(), 1, "outputs: {:?}", a.outputs);
@@ -23,11 +23,11 @@ fn bytes(src: &str) -> Vec<u8> {
 }
 
 /// The messages of all errors.
-fn errors(src: &str) -> Vec<String> {
+pub(crate) fn errors(src: &str) -> Vec<String> {
     asm(src).diagnostics.iter().filter(|d| d.severity == Severity::Error).map(|d| d.message.clone()).collect()
 }
 
-fn first_error(src: &str) -> String {
+pub(crate) fn first_error(src: &str) -> String {
     errors(src).into_iter().next().unwrap_or_else(|| "(no error)".into())
 }
 
@@ -608,11 +608,95 @@ fn farcall_as_a_macro() {
     assert_eq!(errs, ["assertion failed: farcall needs a constant with a bank: use call"]);
 }
 
+// ---------------------------------------------------------------- references (M1e; more in golden/refs.asm)
+
+#[test]
+fn references_of_incbin_nested_macros_and_skipped_lines() {
+    let src = "\
+.cpu test8
+.macro inner v
+.db v
+.endm
+.macro outer w
+inner w
+.endm
+X = 1
+outer X
+.if 0
+.db X
+.endif
+.incbin \"sub/f.bin\"
+";
+    let a = asm_with(&[("main.asm", src), ("sub/f.bin", "\u{1}")], &Options::default());
+    assert!(a.ok(), "{}", a.render_diagnostics());
+    let refs: Vec<(u32, u32, Target)> = a.references.iter().map(|r| (r.span.line, r.span.col, r.target)).collect();
+    let x = Target::Symbol(a.symbols.iter().position(|s| s.name == "X").unwrap());
+    assert_eq!(
+        refs,
+        [
+            (3, 5, Target::Param(0, 0)), // `v` in inner's body
+            (6, 1, Target::Macro(0)),    // `inner` called in outer's body
+            (6, 7, Target::Param(1, 0)), // `w` there
+            (9, 1, Target::Macro(1)),    // the call in the file
+            (9, 7, x),                   // its argument, once (not again from the expansions)
+        ]
+    );
+    assert_eq!((a.includes[0].path.as_str(), a.includes[0].binary, a.includes[0].span.line), ("sub/f.bin", true, 13));
+}
+
+#[test]
+fn the_editor_lists_agree_with_the_assembler() {
+    for name in crate::cpu::KNOWN.iter().chain(&["test8"]) {
+        let c = crate::cpu::by_name(name).unwrap();
+        for m in c.mnemonics() {
+            assert!(c.is_mnemonic(m), "{name}: {m} listed but not a mnemonic");
+        }
+        for r in c.registers() {
+            assert!(c.is_register(r), "{name}: {r} listed but not a register");
+        }
+    }
+    assert!(crate::cpu::by_name("sc61860").unwrap().mnemonics().len() > 100);
+}
+
 // ---------------------------------------------------------------- golden files
 
+/// The references and includes, one per line: `file:line:col text -> what it stands for (where it is defined)`.
+fn refs_text(a: &Assembly) -> String {
+    let at = |s: Span| format!("{}:{}:{}", a.sources[s.source as usize].path, s.line, s.col);
+    let text = |s: Span| {
+        let line = a.sources[s.source as usize].text.lines().nth(s.line as usize - 1).unwrap_or("");
+        line.get(s.col as usize - 1..(s.col + s.len) as usize - 1).unwrap_or("?").to_string()
+    };
+    let mut out = String::new();
+    for r in &a.references {
+        let what = match r.target {
+            Target::Symbol(i) => {
+                let s = &a.symbols[i];
+                format!("{} {} ({})", s.kind.as_str(), s.name, at(s.defined_at))
+            }
+            Target::Macro(m) => format!("macro {} ({})", a.macros[m].name, at(a.macros[m].defined_at)),
+            Target::Param(m, k) => {
+                let (p, s) = &a.macros[m].params[k];
+                format!("param {p} of {} ({})", a.macros[m].name, at(*s))
+            }
+            Target::MacroLocal(m, k) => {
+                let (l, s) = &a.macros[m].locals[k];
+                format!("macro-local {l} of {} ({})", a.macros[m].name, at(*s))
+            }
+        };
+        out.push_str(&format!("{} {} -> {what}\n", at(r.span), text(r.span)));
+    }
+    for i in &a.includes {
+        let kind = if i.binary { "incbin" } else { "include" };
+        out.push_str(&format!("{} {} -> {kind} {}\n", at(i.span), text(i.span), i.path));
+    }
+    out
+}
+
 /// Each `tests/golden/X.asm` is assembled with the other files of the folder available; the listing, debug
-/// info, symbol file, diagnostics and bytes must equal `X.lst`, `X.dbg.json`, `X.sym`, `X.err`, `X.hex`.
-/// `CUASM_BLESS=1 cargo test golden` rewrites them.
+/// info, symbol file, diagnostics, bytes and references must equal `X.lst`, `X.dbg.json`, `X.sym`, `X.err`,
+/// `X.hex`, `X.refs`.
+/// `CUASM_BLESS=1 cargo test golden` rewrites them. The tool version appears as `cuasm {VERSION}`.
 #[test]
 fn golden() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
@@ -638,8 +722,7 @@ fn golden() {
         let mut opts = Options::default();
         if let Some(args) = text.lines().next().and_then(|l| l.strip_prefix("; golden:")) {
             for d in args.split("-D").map(str::trim).filter(|d| !d.is_empty()) {
-                let (n, v) = d.split_once('=').unwrap_or((d, "1"));
-                opts.defines.push((n.to_string(), crate::parse_value(v).unwrap()));
+                opts.defines.push(crate::parse_define(d).unwrap());
             }
         }
         let a = assemble(main, &mut r.clone(), &opts);
@@ -658,7 +741,10 @@ fn golden() {
             ("sym", a.sym_file()),
             ("err", a.render_diagnostics()),
             ("hex", hex),
+            ("refs", refs_text(&a)),
         ] {
+            // The tool version is a placeholder so that a release bump does not touch every golden file.
+            let got = got.replace(concat!("cuasm ", env!("CARGO_PKG_VERSION")), "cuasm {VERSION}");
             let path = dir.join(format!("{stem}.{ext}"));
             if bless {
                 std::fs::write(&path, &got).unwrap();

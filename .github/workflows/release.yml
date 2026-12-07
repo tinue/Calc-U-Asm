@@ -11,7 +11,9 @@ name: Release
 # a tag only rebuilds (recovering from a botched promotion).
 #
 # Assets: cuasm-<platform>.tar.gz / .zip (the binary, LICENSE, README.md,
-# CHANGELOG.md, syntax.md), the macOS cuasm-X.Y.Z.pkg, and SHA256SUMS, which
+# CHANGELOG.md, syntax.md), the macOS cuasm-X.Y.Z.pkg, cuasm-wasm.tar.gz (the
+# library in WebAssembly with its Node.js glue, for the SDK's VS Code
+# extension: the same on every platform, built once), and SHA256SUMS, which
 # Calc-U-SDK's install.sh checks a downloaded archive against.
 #
 # build-macos Developer-ID-signs `cuasm` (hardened runtime), notarizes it and
@@ -99,6 +101,54 @@ jobs:
         with:
           name: ${{ matrix.archive }}
           path: ${{ matrix.archive }}
+          if-no-files-found: error
+
+  build-wasm:
+    name: build wasm (VS Code extension)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install the wasm-bindgen CLI crates/cuasm-wasm pins
+        run: |
+          set -euo pipefail
+          v=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' crates/cuasm-wasm/Cargo.toml)
+          cargo install wasm-bindgen-cli --version "$v" --locked
+
+      - name: Build
+        run: tools/build-wasm.sh
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          printf '.cpu sc61860\n.org 0x8030\nstart: lia 5\n  rtn\n' > smoke.asm
+          node -e '
+            const w = require("./target/cuasm-wasm/cuasm_wasm.js");
+            const fs = require("fs");
+            const a = JSON.parse(w.assemble(JSON.stringify({source: "smoke.asm", cwd: process.cwd()}),
+                                            p => { try { return fs.readFileSync(p); } catch { return null; } }));
+            const bin = Buffer.from(a.files[0].base64, "base64").toString("hex");
+            console.log("cuasm", w.version(), "in WASM:", bin);
+            if (!a.ok || bin !== "020537") { console.error(JSON.stringify(a)); process.exit(1); }'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cuasm-wasm.tar.gz
+          path: target/cuasm-wasm.tar.gz
           if-no-files-found: error
 
   build-macos:
@@ -252,7 +302,7 @@ jobs:
 
   publish:
     name: publish release
-    needs: [build, build-macos]
+    needs: [build, build-wasm, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -1,7 +1,7 @@
 {
   "format": "calcu-asm-debug",
   "version": 1,
-  "tool": "cuasm 0.1.0",
+  "tool": "cuasm {VERSION}",
   "cpu": "none",
   "sources": [
     {"id": 0, "path": "errors.asm", "md5": "c6474aa5827150417ea8e5d0e2d6c100"}

@@ -29,6 +29,12 @@ impl Cpu for Test8 {
     fn is_register(&self, ident: &str) -> bool {
         ident.eq_ignore_ascii_case("a")
     }
+    fn mnemonics(&self) -> Vec<&'static str> {
+        vec!["jp", "jr", "ld", "nop"]
+    }
+    fn registers(&self) -> Vec<&'static str> {
+        vec!["a"]
+    }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         match (mnem, ops) {
             ("nop", []) => Ok(1),

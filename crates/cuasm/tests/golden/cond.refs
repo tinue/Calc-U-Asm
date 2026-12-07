@@ -1,0 +1,6 @@
+cond.asm:6:17 SIZE -> const SIZE (cond.asm:5:1)
+cond.asm:11:17 SIZE -> const SIZE (cond.asm:5:1)
+cond.asm:22:17 START -> label START (cond.asm:6:1)
+cond.inc:2:34 SIZE -> const SIZE (cond.asm:5:1)
+cond.inc:4:17 .x -> const START.x (cond.inc:3:1)
+cond.asm:25:18 "cond.inc" -> include cond.inc

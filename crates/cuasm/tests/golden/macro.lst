@@ -1,4 +1,4 @@
-cuasm 0.1.0   macro.asm   cpu sc61860
+cuasm {VERSION}   macro.asm   cpu sc61860
 
   Line  Addr  Bytes        Source
      1                     ; Macros (syntax §11): arguments, locals per expansion, nesting, a condition in a body, the listing and the
