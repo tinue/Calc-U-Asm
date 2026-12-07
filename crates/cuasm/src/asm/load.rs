@@ -698,7 +698,7 @@ impl Asm<'_> {
                         q(a);
                         q(b);
                     }
-                    Dir::Org(e) | Dir::Phase(e) | Dir::Assert(e, _) => q(e),
+                    Dir::Org(e) | Dir::Phase(e) | Dir::Assert(e, _) | Dir::Entry(e) => q(e),
                     Dir::Bank { opts, .. } => opts.iter_mut().for_each(|o| q(&mut o.value)),
                     Dir::Incbin { offset, len, .. } => {
                         offset.iter_mut().chain(len.iter_mut()).for_each(q);

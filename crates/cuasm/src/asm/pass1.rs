@@ -188,17 +188,8 @@ impl Asm<'_> {
                 (true, 0, false)
             }
             Dir::Machine(name, name_span) => {
-                let Some(m) = machine::by_name(name) else {
-                    let known: Vec<&str> = machine::available().map(|m| m.name).collect();
-                    self.diags.error(*name_span, format!("unknown machine `{name}`; known: {}", known.join(", ")));
-                    return fail;
-                };
-                if let Some(ms) = m.milestone {
-                    self.diags.error(*name_span, format!("`.machine {name}` is not available yet (milestone {ms})"));
-                    return fail;
-                }
-                if self.cpu.map(|c| c.name()) != Some(m.cpu) {
-                    self.diags.error(*name_span, format!("`.machine {name}` needs cpu {}", m.cpu));
+                if let Some(e) = machine::check(name, self.cpu.map(|c| c.name())) {
+                    self.diags.error(*name_span, e);
                     return fail;
                 }
                 (true, 0, false)
@@ -248,7 +239,7 @@ impl Asm<'_> {
                 self.phases.push(Phase { output: p.out, load: p.load, run: p.run, size });
                 (true, 0, true)
             }
-            Dir::Include(..) | Dir::Assert(..) => (true, 0, false),
+            Dir::Include(..) | Dir::Assert(..) | Dir::Entry(..) => (true, 0, false),
             Dir::Incbin { offset, len, .. } => {
                 let Some(total) = self.lines[i].incbin.as_ref().map(|b| b.len()) else { return fail };
                 let off = match offset {

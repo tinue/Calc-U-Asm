@@ -5,7 +5,7 @@ a `.SYMBOLS:` file and `calcu-asm-debug` JSON for the Calc-U debugger. The plan 
 syntax in [docs/syntax.md](docs/syntax.md).
 
 **Status: milestone M2 in progress.** SC61860 (PC-1403) is done and released (M1); LH5801/LH5803 instructions
-and the sdas and tasm converters are in (M2; the PC-1500 loadable file follows); Z80 follows in M3.
+the sdas and tasm converters and the PC-1500's CE-158 file are in (M2); Z80 follows in M3.
 
 ## Build and use
 

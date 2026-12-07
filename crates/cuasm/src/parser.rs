@@ -29,15 +29,26 @@ pub enum Dir {
     Machine(String, Span),
     Case(Expr, Expr),
     Org(Expr),
-    Bank { name: String, name_span: Span, opts: Vec<BankOpt> },
+    Bank {
+        name: String,
+        name_span: Span,
+        opts: Vec<BankOpt>,
+    },
     Phase(Expr),
     Dephase,
     Include(String, Span),
-    Incbin { path: String, path_span: Span, offset: Option<Expr>, len: Option<Expr> },
+    Incbin {
+        path: String,
+        path_span: Span,
+        offset: Option<Expr>,
+        len: Option<Expr>,
+    },
     Db(Vec<DataItem>),
     Dw(Vec<Expr>),
     Ds(Expr, Option<Expr>),
     Assert(Expr, Option<String>),
+    /// `.entry EXPR`: the run address of the loadable file.
+    Entry(Expr),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,7 +95,7 @@ impl Line {
             Body::Insn { ops, .. } => ops.iter().for_each(|o| o.for_each_expr(f)),
             Body::Dir { dir, .. } => match dir {
                 Dir::Case(a, b) => [a, b].into_iter().for_each(f),
-                Dir::Org(e) | Dir::Phase(e) | Dir::Assert(e, _) => f(e),
+                Dir::Org(e) | Dir::Phase(e) | Dir::Assert(e, _) | Dir::Entry(e) => f(e),
                 Dir::Bank { opts, .. } => opts.iter().for_each(|o| f(&o.value)),
                 Dir::Incbin { offset, len, .. } => offset.iter().chain(len).for_each(f),
                 Dir::Db(items) => items.iter().for_each(|i| {
@@ -114,7 +125,7 @@ impl From<ParseError> for Diagnostic {
 
 pub const DIRECTIVES: &[&str] = &[
     ".cpu", ".machine", ".case", ".org", ".bank", ".phase", ".dephase", ".include", ".incbin", ".db", ".byte", ".dw",
-    ".word", ".ds", ".assert", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro", ".endm",
+    ".word", ".ds", ".assert", ".entry", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro", ".endm",
 ];
 
 /// Whether `name` (any case) is one of [`DIRECTIVES`].
@@ -429,6 +440,7 @@ impl<'a> Cursor<'a> {
                 let msg = if self.eat(P::Comma) { Some(self.string("a message")?.0) } else { None };
                 Dir::Assert(e, msg)
             }
+            ".entry" => Dir::Entry(self.expr()?),
             _ => return self.error(span, format!("unknown directive `{word}`")),
         };
         Ok(dir)

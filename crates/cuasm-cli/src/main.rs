@@ -7,8 +7,10 @@ use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_pa
 
 /// The help text; the loadable files come from the machines this build has.
 fn usage() -> String {
-    let files: Vec<String> = cuasm::machine::available().map(|m| format!("{}: .{}", m.name, m.extension)).collect();
-    let exts: Vec<String> = cuasm::machine::available().map(|m| format!("SOURCE.{}", m.extension)).collect();
+    let files: Vec<String> =
+        cuasm::machine::available().map(|m| format!("{} ({}): .{}", m.name, m.cpu, m.extension)).collect();
+    let mut exts: Vec<String> = cuasm::machine::available().map(|m| format!("SOURCE.{}", m.extension)).collect();
+    exts.dedup();
     USAGE.replace("{loadables}", &files.join(", ")).replace("{loadable_files}", &exts.join(" or "))
 }
 
@@ -22,8 +24,9 @@ options:
   -D NAME=VALUE       set a `NAME ?= default` constant, and NAME for .if/.ifdef; -D NAME is NAME=1
   -o FILE             the main output's file (default: SOURCE.bin, or {loadable_files}, beside the source)
   -o BANK=FILE        the file of bank BANK (default: SOURCE-BANK.bin)
-  -f bin|load|bin,load  what to write per output: the plain bytes, the loadable file of the .machine
-                      ({loadables}), or both. Default: load with .machine (outputs with size= stay bin), else bin
+  -f bin|load|bin,load  what to write per output: the plain bytes, the loadable file of the .machine,
+                      or both. Default: load with .machine (outputs with size= stay bin), else bin.
+                      Loadable files: {loadables}
   --raw               the same as -f bin
   --name NAME         the name in the loadable file's header (default: the source's stem, upper case)
   --list              also write SOURCE.lst

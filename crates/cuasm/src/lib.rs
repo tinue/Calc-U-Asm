@@ -351,6 +351,8 @@ pub struct Assembly {
     pub cpu: Option<String>,
     /// The `.machine`, which chooses the loadable file format.
     pub machine: Option<String>,
+    /// `.entry`: the run address written into the loadable file's header, and the directive.
+    pub entry: Option<(u32, Span)>,
     pub outputs: Vec<Output>,
     pub symbols: Vec<Symbol>,
     pub lines: Vec<LineRecord>,

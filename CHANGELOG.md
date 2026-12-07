@@ -14,6 +14,9 @@
   read); `a \ b` gives one line per statement; a later `.ORG` becomes a `.phase`, as TASM's binary output holds the
   bytes in the order assembled. Jeff Birt's PC-1500 ROM source (A01, A03, A04) and CE-158 sources convert and
   assemble to his binaries.
+- **PC-1500 files:** with `.machine pc1500` (or `.machine pc1600` and `.cpu lh5803`) the program is written as a
+  CE-158 file (`X.ce158.bin`: header and bytes, as `sde` sends it) to load into a PC-1500 or Calc-U-1600.
+  `.entry ADDR` sets its run address, so the program starts after loading.
 
 ## [0.2.0] - 2026-12-07
 - **cuasm in WebAssembly:** `cuasm-wasm.tar.gz`, a new release asset, holds cuasm as a WebAssembly module with its
