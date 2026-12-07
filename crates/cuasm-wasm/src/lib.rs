@@ -16,8 +16,8 @@
 //!
 //! Answer: `{"ok", "exit" (the CLI's exit code: 0, 1 errors, 2 a bad request), "error" (a bad request's message),
 //! "diagnostics": [{"severity", "file" (absolute), "line", "col", "len", "message", "notes": [{"file", "line",
-//! "col", "len", "message"}]}], "rendered" (what the CLI prints to stderr), "files": [{"path" (absolute),
-//! "base64"}]}`. Lines and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
+//! "col", "len", "message"}]}], "rendered" (what the CLI prints to stderr), "sources" (every file read, absolute,
+//! the main source first), "files": [{"path" (absolute), "base64"}]}`. Lines and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
 
 use cuasm::{Diagnostic, FileOptions, FilesError, Options, Resolver, SourceText, join_path, normalize_path};
 use serde::Deserialize;
@@ -48,6 +48,14 @@ struct Request {
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn version() -> String {
     cuasm::VERSION.to_string()
+}
+
+/// What this build assembles: `{"version", "cpus": [...], "machines": [...]}`, the `.cpu` and `.machine` names. The
+/// extension checks only sources that name one of them, so a new CPU reaches it with no change there.
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn capabilities() -> String {
+    let machines: Vec<&str> = cuasm::machine::available().map(|m| m.name).collect();
+    json!({"version": cuasm::VERSION, "cpus": cuasm::cpu::KNOWN, "machines": machines}).to_string()
 }
 
 /// Assembles as `cuasm` would; see the crate's documentation for the request and the answer.
@@ -206,6 +214,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
         "exit": exit,
         "error": null,
         "diagnostics": diags.iter().map(to_json).collect::<Vec<_>>(),
+        "sources": (0..asm.sources.len() as u32).filter_map(absolute).collect::<Vec<_>>(),
         "rendered": rendered,
         "files": files,
     }))
@@ -236,6 +245,12 @@ mod tests {
     }
 
     #[test]
+    fn capabilities_name_the_cpus_and_machines() {
+        let c: Value = serde_json::from_str(&capabilities()).unwrap();
+        assert_eq!((c["cpus"][1].as_str(), c["machines"][0].as_str()), (Some("sc61860"), Some("pc1403")));
+    }
+
+    #[test]
     fn base64_encodes() {
         assert_eq!(
             [base64(b""), base64(b"f"), base64(b"fo"), base64(b"foo"), base64(b"foob")],
@@ -252,6 +267,7 @@ mod tests {
         let paths: Vec<&str> = a["files"].as_array().unwrap().iter().map(|f| f["path"].as_str().unwrap()).collect();
         assert_eq!(paths, ["/w/main.tap", "/w/main.bin", "/w/main.dbg.json"]);
         assert_eq!(a["files"][1]["base64"], "AkE3"); // 02 41 37: lia 0x41, rtn
+        assert_eq!(a["sources"], json!(["/w/main.asm", "/w/x.inc"]));
 
         // An error in the include names the include by its absolute path; nothing is returned.
         let a = call(json!({"source": "main.asm", "cwd": "/w"}), &[("/w/main.asm", src), ("/w/x.inc", "X = \n")]);
