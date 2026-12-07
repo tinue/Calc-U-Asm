@@ -55,7 +55,7 @@ impl Line<'_> {
         Some(Span::new(0, no, col as u32 + 1, 1))
     }
     pub fn at(&self, col: usize) -> Option<Span> {
-        Some(Span::new(0, self.no, col as u32 + 1, 1))
+        Line::span(self.no, col)
     }
     pub fn refuse(&mut self, col: usize, msg: impl Into<String>) {
         self.errors.push(Diagnostic::error(self.at(col), msg));
@@ -63,6 +63,20 @@ impl Line<'_> {
     pub fn warn(&mut self, col: usize, msg: impl Into<String>) {
         self.warnings.push(Diagnostic::warning(self.at(col), msg));
     }
+}
+
+/// The end of every converter: the refusals, or the lines out with the remarks.
+pub(super) fn finish(
+    out: Vec<String>,
+    errors: Vec<Diagnostic>,
+    warnings: Vec<Diagnostic>,
+) -> Result<Conversion, Vec<Diagnostic>> {
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    let mut text = out.join("\n");
+    text.push('\n');
+    Ok(Conversion { text, warnings })
 }
 
 /// The byte offset of the comment's `;`, outside character literals and strings.

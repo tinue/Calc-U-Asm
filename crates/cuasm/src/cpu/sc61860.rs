@@ -10,7 +10,7 @@
 //! The CPU has no register operands, so no name is reserved. A whole operand in parentheses is a value:
 //! there is no memory operand to tell it from.
 
-use super::{Cpu, Endian, Env, InsnError, fit_byte, fit_word, fmt_hex};
+use super::{Cpu, Endian, Env, InsnError, byte, fmt_hex, word};
 use crate::expr::{Expr, Operand};
 
 /// How the bytes after the opcode are made (see the header of `tables/sc61860.toml`).
@@ -92,14 +92,6 @@ fn value(op: &Operand) -> Result<&Expr, InsnError> {
         Operand::Expr(e) | Operand::Indirect(e, _) => Ok(e),
         Operand::Hash(_, s) => Err(InsnError::At(Some(*s), "sc61860 has no `#` operands".into())),
     }
-}
-
-fn byte(v: i64, e: &Expr, what: &str) -> Result<u8, InsnError> {
-    fit_byte(v, what).map_err(|m| InsnError::At(Some(e.span), m))
-}
-
-fn word(v: i64, e: &Expr, what: &str) -> Result<[u8; 2], InsnError> {
-    fit_word(v, what).map(u16::to_be_bytes).map_err(|m| InsnError::At(Some(e.span), m))
 }
 
 /// Checks the operand count and shape; the row the mnemonic stands for (the forward one of a pair).

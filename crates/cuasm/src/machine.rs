@@ -80,8 +80,12 @@ pub fn available() -> impl Iterator<Item = &'static Machine> {
 
 /// The names of the machines this build has, each once.
 pub fn available_names() -> Vec<&'static str> {
-    let mut names: Vec<&str> = available().map(|m| m.name).collect();
-    names.dedup();
+    let mut names: Vec<&str> = Vec::new();
+    for m in available() {
+        if !names.contains(&m.name) {
+            names.push(m.name);
+        }
+    }
     names
 }
 

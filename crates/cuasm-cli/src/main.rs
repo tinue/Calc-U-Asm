@@ -9,8 +9,13 @@ use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_pa
 fn usage() -> String {
     let files: Vec<String> =
         cuasm::machine::available().map(|m| format!("{} ({}): .{}", m.name, m.cpu, m.extension)).collect();
-    let mut exts: Vec<String> = cuasm::machine::available().map(|m| format!("SOURCE.{}", m.extension)).collect();
-    exts.dedup();
+    let mut exts: Vec<String> = Vec::new();
+    for m in cuasm::machine::available() {
+        let e = format!("SOURCE.{}", m.extension);
+        if !exts.contains(&e) {
+            exts.push(e);
+        }
+    }
     USAGE.replace("{loadables}", &files.join(", ")).replace("{loadable_files}", &exts.join(" or "))
 }
 

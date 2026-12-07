@@ -25,16 +25,17 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from m2_gate4 import ihx_image
 
 REPO = Path(__file__).resolve().parent.parent
 EXPECTED = REPO / "oracle" / "expected" / "m2_sweep_sdas.txt"
 TABLE = REPO / "tables" / "lh5801.toml"
 ORG = 0x4000
 
-ROW = re.compile(r'page = 0x(\w+), code = 0x(\w+),(?: last = 0x\w+,)? mnem = "(\w+)", ops = "([^"]*)"'
-                 r'(?:, dir = "(\w+)")?(, undoc = true)?')
 
 UNDOC_WHY = "an undocumented V-register opcode: sdaslh5801 does not know it, cuasm has it (lh5801.py's UNDOC)"
 # Known disagreements, line -> reason. Filled from the rows below and the cases that follow.
@@ -48,10 +49,9 @@ TRUNC = re.compile(r"(?<![0-9A-Fa-fx])(0x100|0x10000|256)(?![0-9A-Fa-f])")
 
 def rows():
     out = []
-    for m in ROW.finditer(TABLE.read_text()):
-        page, code, mnem, ops, dir_, undoc = m.groups()
-        ops = [o.strip() for o in ops.split(",") if o.strip()]
-        out.append((int(page, 16), int(code, 16), mnem, ops, dir_, bool(undoc)))
+    for r in tomllib.loads(TABLE.read_text())["op"]:
+        ops = [o.strip() for o in r.get("ops", "").split(",") if o.strip()]
+        out.append((r["page"], r["code"], r["mnem"], ops, r.get("dir"), r.get("undoc", False)))
     return out
 
 
@@ -106,13 +106,7 @@ def sdas(bindir: Path, d: Path, line: str):
     r = subprocess.run([str(bindir / "sdld"), "-nf", "s"], cwd=d, capture_output=True, text=True, encoding="latin-1")
     if r.returncode != 0 or not (d / "s.ihx").exists():
         return None
-    mem = {}
-    for row in (d / "s.ihx").read_text().splitlines():
-        if row.startswith(":") and row[7:9] == "00":
-            n, a = int(row[1:3], 16), int(row[3:7], 16)
-            for i in range(n):
-                mem[a + i] = int(row[9 + 2 * i:11 + 2 * i], 16)
-    return bytes(mem.get(a, 0xFF) for a in range(min(mem), max(mem) + 1)) if mem else b""
+    return ihx_image(d / "s.ihx")
 
 
 def cuasm(tool, d: Path, line: str):

@@ -3,7 +3,7 @@
 //! A file with an `ORG` is a program and gets `.cpu sc61860`; one without is an include (sc61 assembles no byte
 //! before an `ORG`), whose program gives the CPU, since cuasm takes `.cpu` once.
 
-use super::{Conversion, Line, comment_start, is_ident, is_ident_start};
+use super::{Conversion, Line, comment_start, finish, is_ident, is_ident_start};
 use crate::Diagnostic;
 
 /// sc61's names that differ from the Ref CSV's, and what cuasm calls them.
@@ -316,9 +316,6 @@ pub(super) fn convert(text: &str) -> Result<Conversion, Vec<Diagnostic>> {
             out.push(format!("{line}{}{comment}", " ".repeat(pad)));
         }
     }
-    if !errors.is_empty() {
-        return Err(errors);
-    }
     if has_org {
         let cpu = "        .cpu     sc61860".to_string();
         match cpu_line {
@@ -326,9 +323,7 @@ pub(super) fn convert(text: &str) -> Result<Conversion, Vec<Diagnostic>> {
             None => out.insert(0, cpu),
         }
     }
-    let mut text = out.join("\n");
-    text.push('\n');
-    Ok(Conversion { text, warnings })
+    finish(out, errors, warnings)
 }
 
 #[cfg(test)]

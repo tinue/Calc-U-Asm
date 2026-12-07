@@ -45,6 +45,16 @@ pub(crate) fn fit_word(v: i64, what: &str) -> Result<u16, String> {
     }
 }
 
+/// [`fit_byte`], with the error placed at `e`.
+pub(crate) fn byte(v: i64, e: &Expr, what: &str) -> Result<u8, InsnError> {
+    fit_byte(v, what).map_err(|m| InsnError::At(Some(e.span), m))
+}
+
+/// [`fit_word`] as big-endian bytes, with the error placed at `e`.
+pub(crate) fn word(v: i64, e: &Expr, what: &str) -> Result<[u8; 2], InsnError> {
+    fit_word(v, what).map(u16::to_be_bytes).map_err(|m| InsnError::At(Some(e.span), m))
+}
+
 /// `0x12C`, `-0x81`.
 pub(crate) fn fmt_hex(v: i64) -> String {
     if v < 0 { format!("-0x{:X}", v.unsigned_abs()) } else { format!("0x{v:X}") }
