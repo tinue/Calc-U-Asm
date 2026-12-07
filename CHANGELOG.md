@@ -4,6 +4,10 @@
 - **LH5801 and LH5803** (PC-1500, the PC-1600's second CPU): `.cpu lh5801` (or `lh5803`, the same instructions)
   with Sharp's mnemonics as sdaslh5801 writes them (`lda (x)`, `sta #(0xF00A)`, `ldi xh, hi(X)`, `vej 0xC0`), the
   undocumented V-register instructions included. A branch picks its forward or backward opcode from the target.
+- **sdas sources:** `cuasm convert --from sdas` turns a sdaslh5801 source into cuasm syntax, line for line
+  (`.area NAME (ABS)` → `.cpu lh5801`, `.ascii` → `.db "…"`, `.` → `$`, `<x`/`>x` → `lo(x)`/`hi(x)`, `n$` → `.Ln`,
+  sdas's conditions and macros); what it cannot convert exactly it refuses with line and column. The PC-1500,
+  CE-150, CE-158 and PC-1600 LH5803 ROM sources convert and assemble to their dumps.
 
 ## [0.2.0] - 2026-12-07
 - **cuasm in WebAssembly:** `cuasm-wasm.tar.gz`, a new release asset, holds cuasm as a WebAssembly module with its
