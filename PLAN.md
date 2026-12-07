@@ -23,7 +23,7 @@ These findings shape the plan. Paths are given so you can check them.
 
 1. **Instruction sizes never depend on values.** No CPU in the corpus needs automatic short/long selection, so two passes are exact (§5).
 2. **The corpora are generated.** The final conversion path is a second emitter in each generator, not a one-off text conversion (§8).
-3. **The PC-1600 far calls are the one place where "no macros" bites**. Decided: constants that carry a bank, plus a built-in `farcall` (§3.3).
+3. **The PC-1600 far calls were the one place where "no macros" bit**. Decided first: constants that carry a bank plus a built-in `farcall`; changed 2026-12-07: macros (§3.4) and one generic `farcall` macro in the include (§3.3).
 4. **Rust is confirmed** (§10): the C-ABI and Emscripten-WASM route is already used by the emulators.
 5. **Loadable files come from sharpdx** (§6.1): cuasm links the crate directly (it is Rust), so no header format is
    written twice.
@@ -214,8 +214,8 @@ OLDNAME = $ - 3                    ; sdas "= . - 3"
 
 ```asm
         .cpu     z80
-        .machine pc1600            ; enables farcall
-        .include "PC1600.inc"      ; B3RDSK = 0x4008 @ 3
+        .machine pc1600
+        .include "PC1600.inc"      ; B3RDSK = 0x4008 @ 3, and the farcall macro
 
         .org     0xC0C5
 START:  farcall  B3RDSK            ; = rst 0x20 / .db 3 / .dw 0x4008
@@ -240,7 +240,7 @@ MSG:    .db      "Hello\r", 0
 | Directive | Meaning | Why it is needed |
 |---|---|---|
 | `.cpu NAME` | `sc61860`, `lh5801`, `lh5803` (alias), `z80` (`z80u` later). Once, before the first instruction; the CLI's `--cpu` can stand in. | one syntax, several CPUs |
-| `.machine NAME` | The target machine: `pc1403` (with `sc61860`), `pc1500` (with `lh5801`), `pc1600` (with `z80`, or with `lh5803` for the PC-1600's PC-1500 side). It chooses the loadable file format (§6.1) and switches on the machine's fixed pseudo-instructions: under `pc1600`, `farcall SYM` → `rst 0x20` / `.db bank(SYM)` / `.dw SYM`. They are built into the tool; users cannot define their own. | PC-1600 far calls without macros (§3.3); loadable files (§6.1) |
+| `.machine NAME` | The target machine: `pc1403` (with `sc61860`), `pc1500` (with `lh5801`), `pc1600` (with `z80`, or with `lh5803` for the PC-1600's PC-1500 side). It chooses the loadable file format (§6.1). (Until 2026-12-07 it also switched on a built-in `farcall`; that is now a macro in `PC1600.inc`, §3.3.) | loadable files (§6.1) |
 | `.entry EXPR` | The auto-start address written into the CE-158 or PC-1600 header. Without it: no auto-start (`0xFFFF`). An error under `pc1403`, whose tape has no run address. | loadable files (§6.1) |
 | `.case K, ADDR` | SC61860 only: one jump-table entry (byte K, big-endian word ADDR) | sc61 `DL` |
 | `.org ADDR` | Sets the location counter **and** the place in the current output. Moving forward leaves a gap that the output's fill byte fills; moving backward into bytes already written is an error. | every source |
@@ -255,25 +255,60 @@ MSG:    .db      "Hello\r", 0
 | `NAME ?= expr` | A constant with a default that the CLI's `-D NAME=v` overrides | replaces memtest's commented-out lines and sc61's command-line `NAME=val`, without `if` |
 | `.assert expr [, "message"]` | An error when expr is 0, checked in pass 2 | "fits below 0x8000", "table has 26 entries"; replaces most uses of `if` |
 
-**Not included:** `.if`/`.else`, macros, `.area`, `.globl`, relocation, `.end` (ignored by the converters), `.list`/`.nolist`, `.align` (add it when a source needs it).
+**Added 2026-12-07:** conditional assembly and macros (§3.2, §3.4), in M1b.
+
+**Not included:** `.area`, `.globl`, relocation, `.end` (ignored by the converters), `.list`/`.nolist`, `.align` (add it when a source needs it).
 
 ### 3.2 Conditional assembly
 
-**Answer: not needed.** No corpus source uses it. The two places where a build varies are covered:
+**First answer (2026-12-06): not needed**, since no corpus source used it: memtest's variants became `?=` and `-D`,
+build checks `.assert`.
 
-- memtest picks its target by commenting lines. With `ENTRY ?= 0x40C5` and `cuasm -D ENTRY=0x7C01`, it picks it from the command line.
-- Build checks that `if` would have expressed become `.assert`.
+**Changed 2026-12-07: added, in M1b.** Real sources need it: Jeff Birt's TASM sources build every variant from one
+file, the CE-158 ROM (github.com/Jeff-Birt/Sharp_CE-158: about 100 `#IFDEF`/`#ELSE`/`#ENDIF` lines per bank choose
+`BUGFIX`, `CE158V2`, `ENBPD`, `CE158_48` …) and the PC-1500 ROM (A01–A04 from one source). With conditions in cuasm,
+the converters keep every variant and `-D` picks one.
 
-**Decided:** `?=`, `-D` and `.assert` only. `.if` is added when a real source needs it; that would break nothing.
+Scope (the exact syntax is fixed in the spec session before M1b's code, in `docs/syntax.md` as a recorded change):
+
+- `.if EXPR`, `.elif EXPR`, `.else`, `.endif`, and `.ifdef NAME` / `.ifndef NAME`; nested.
+- Evaluated while the source is read (the loader), as TASM's and zasm's preprocessors do: a condition may only use
+  names defined above it or given with `-D`; a forward reference is an error. The two passes stay as they are.
+- Skipped lines give no bytes and no symbols; the listing marks them; `.dbg.json` maps nothing to them.
+- `?=`, `-D` and `.assert` stay.
 
 ### 3.3 Banked constants and far calls (decided)
 
 A constant can carry a bank: `B3RDSK = 0x4008 @ 3`. `bank(B3RDSK)` is then 3, and debug info and listings show `3:4008`. Labels get the bank of their `.bank` automatically. This is the sharp skill's rule "every symbol has a bank".
 
-For the PC-1600, `export-inc-pc1600.py` writes the roughly 2,500 far-call macros of `PC1600*.inc` as banked constants. A program calls one with `farcall NAME` under `.machine pc1600`; the expansion is fixed in the tool. AGENTS.md changes from "use the include's macro" to "use `farcall`".
+For the PC-1600, `export-inc-pc1600.py` writes the roughly 2,500 far-call macros of `PC1600*.inc` as banked
+constants, and the include defines **one generic macro** (decided 2026-12-07, replacing the built-in pseudo-instruction):
 
-- `farcall` on a constant without a bank is an error ("PRINT has no bank: use call").
-- So is `farcall` under any other machine.
+```asm
+        .macro  farcall, target    ; the exact macro syntax: the M1b spec
+        .assert bank(target) >= 0, "farcall needs a constant with a bank: use call"
+        rst     0x20
+        .db     bank(target)
+        .dw     target
+        .endm
+```
+
+A program calls `farcall B3RDSK`. AGENTS.md keeps "use the include's `farcall`", now one macro instead of one per
+routine. A constant without a bank must still be an error with that message: the spec decides how `bank()` of a
+bankless constant behaves so that the `.assert` (or an equivalent) can say so.
+
+### 3.4 Macros (added 2026-12-07, M1b)
+
+Needed for the same TASM sources (`#define ABRF(n8) .BYTE n8 - $ - 1`, calls continued over lines with `\`) and
+for `farcall`. Scope (exact syntax: the spec session):
+
+- `.macro NAME [, params]` … `.endm`, called like an instruction: `NAME args`. Arguments are substituted as text.
+- Defined before use; expanded by the loader; nested calls up to a fixed depth; recursion is an error.
+- Labels local to one expansion, so a macro can be used twice.
+- Diagnostics inside an expansion point at the call line, with a note naming the macro's line.
+- Listing: the expansion's lines under the call. `.dbg.json`: an expansion's bytes map to the call line, so the
+  debugger steps over a macro like one instruction.
+- A macro name may not be a mnemonic or directive of the current CPU.
 
 ---
 
@@ -532,13 +567,14 @@ old tools stay as oracles only while their CPU is being switched, and are remove
 
 ### 8.2 Converting the corpora
 
-**The converters** (`cuasm convert --from …`) are part of the cuasm repo, and stay after the cleanup (decided 2026-12-07): they need no old tool. They cover each dialect's subset that the corpora and user programs use, and they refuse anything else with a clear error: macros, `.if`, relocatable `.area`. Comments and column layout are kept.
+**The converters** (`cuasm convert --from …`) are part of the cuasm repo, and stay after the cleanup (decided 2026-12-07): they need no old tool. They cover each dialect's subset that the corpora and user programs use, and they refuse anything else with a clear error (relocatable `.area`, a dialect's macro feature cuasm lacks). Since M1b, conditions and macros are converted into cuasm's (§3.2, §3.4), so every variant of a source survives. Comments and column layout are kept.
 
 | From | Rewrites |
 |---|---|
 | sc61 | <ul><li>`ORG` → `.org`, `EQU` → `=`, `DB`/`DW` → `.db`/`.dw`</li><li>`DL k,a` → `.case k, a`; `CASE1 k,r` → `ptc k, r`; `CASE2` → `dtc`</li><li>`INCLUDE (f)` → `.include "f"`</li><li>`$`/`&` hex → `0x`, `&B` → `0b`</li><li>sc61 names → the Ref CSV's (`MVWP` → `data` …); `DB $xx ; <mnem>` → the instruction</li><li>mnemonics to lower case</li></ul> |
 | sdas | <ul><li>`.area … (ABS)` dropped; `.org`, `.db`, `.dw` kept</li><li>`.ascii` → `.db "…"`, `.equ` / `=` → `=`</li><li>`.` → `$`, `<x` / `>x` → `lo(x)` / `hi(x)`</li><li>`n$` → `.Ln`</li></ul> |
-| zasm | <ul><li>`org`, `equ`, `defb`/`db`, `defw`/`dw`, `defs`/`ds` → the new directives; `defm` → `.db`</li><li>`NNNNH` → `0xNNNN`</li><li>`#include` → `.include`; `#target bin` dropped</li><li>`#code N,A[,S]` → `.bank N, size=S` + `.org A`; `end` dropped</li></ul> |
+| zasm | <ul><li>`org`, `equ`, `defb`/`db`, `defw`/`dw`, `defs`/`ds` → the new directives; `defm` → `.db`</li><li>`NNNNH` → `0xNNNN`</li><li>`#include` → `.include`; `#target bin` dropped</li><li>`#code N,A[,S]` → `.bank N, size=S` + `.org A`; `end` dropped</li><li>`if`/`macro` → cuasm's (M1b)</li></ul> |
+| tasm (added 2026-12-07, M2) | TASM 3.2 with its `-5801` table (Jeff Birt's CE-158 and PC-1500 sources): <ul><li>`.ORG`, `.BYTE`, `.WORD`, `.TEXT "…\r"` (escapes), `.FILL`, `EQU`/`.EQU`/`=` → the new directives; `.END` dropped; `.MSFIRST` → nothing (LH5801 is big-endian)</li><li>`#INCLUDE`, `#DEFINE`, `#IFDEF`/`#IFNDEF`/`#ELSE`/`#ENDIF` → `.include`, constants, cuasm's conditions</li><li>`#define F(a) …` → a macro; `\` line continuation joined; `$` inside a continued line rewritten to the line's start</li><li>`.EXPORT` + the `.exp` file the other bank includes → constants</li><li>Sharp's mnemonics (`VEJ (C4)`, `#(…)` for ME1) → the lh5801 table's forms</li></ul> |
 
 **The generators** then become the real source. Each ROM-Dev generator gets a second emitter. Today's emitters are not isolated:
 
@@ -655,10 +691,16 @@ Each milestone ends with a proof that can be shown.
 - **Then:** the `sc61860.py` cuasm emitter, `export-inc.py`, the SDK's pc1403 disasm, include and template, `tools/check`, the extension's c1403 build (still through the `cuasm` program). Calc-U: the JSON listing reader and DAP.md.
 - **Freeze** (§8.1): gate 1's sc61 answers and gate 4's sc61 outputs become expected files; `release.yaml` and `tools/check` no longer run sc61.
 
-**M1b: full names (right after M1, decided)**
+**M1b: full names, conditions and macros (right after M1, decided)**
 
 - `LABEL_MAX` and the hand-shortened `FAR_`/`JT_`/`FARJP_` labels go. The generator derives full names; `PC1403.inc` and the PC-1403-ROM-Dev sources are exported again; CHANGELOG lists the renamed include names.
-- **Proof:** 47/47 IDENTICAL again, `tools/check` includes, and the template still builds.
+- **Conditions and macros** (§3.2, §3.4; added 2026-12-07). First a spec session: the exact syntax and semantics
+  in `docs/syntax.md` (a recorded change to the frozen spec, decision 15b), reviewed by the user; then the code in
+  the loader, the listing and `.dbg.json`, the sc61 converter for anything sc61 has of them, golden tests, the
+  fuzzer's grammar. Estimate: conditions about half a session, macros one to two.
+- **Proof:** 47/47 IDENTICAL again, `tools/check` includes, and the template still builds; golden tests for
+  conditions (nesting, `-D`, forward reference refused) and macros (arguments, local labels, nesting limit,
+  recursion refused, diagnostics with the macro note, the listing, the `.dbg.json` line map on the call line).
 
 **M1c: the library in the extension (right after M1b)**
 
@@ -678,14 +720,18 @@ Each milestone ends with a proof that can be shown.
 
 **M2: LH5801/LH5803 (switches PC-1500 and the PC-1600's LH5803)**
 
-- The table exported from `lh5801.py` (`lh5803` an alias); hooks for branch direction, `lop` and `vej`; the sdas converter.
+- The table exported from `lh5801.py` (`lh5803` an alias); hooks for branch direction, `lop` and `vej`; the sdas converter; **the tasm converter** (§8.2, added 2026-12-07).
+- **Proof of the tasm converter:** Jeff Birt's CE-158 sources (github.com/Jeff-Birt/Sharp_CE-158, read from a local
+  clone: no licence, so nothing of it is copied into this repo) convert, keep their variants, and assemble to the
+  repo's committed binaries with the `-D`s of each; the same for his PC-1500 ROM source (A01–A04). Which `#DEFINE`s
+  give which binary is found out first (the README does not say).
 - **Proof:** gates 1–2 against sdaslh5801 and `lh5801.py`; **gate 3, 8/8 IDENTICAL**; gate 4 against the `.rst` maps of the 2 templates, memtest and the DAP fixture `pc1500-bus-rom/rom.asm`.
 - **Also:** `.machine pc1500`, `.entry` and `X.ce158.bin` output (§6.1), loaded into Calc-U-1600 (PC-1500 mode) or a real PC-1500 through sde.
 - **Then:** the `lh5801.py` emitter, the exports, the SDK's pc1500 and pc1600-LH5803 parts.
 
 **M3: Z80 (switches the PC-1600 Z80, retires zasm)**
 
-- The Z80 table written new, the prefix and displacement hook, the zasm converter, banked constants and `farcall` (`.machine pc1600`), with `export-inc-pc1600.py` writing the includes that way.
+- The Z80 table written new, the prefix and displacement hook, the zasm converter, banked constants and the generic `farcall` macro in the include (§3.3), with `export-inc-pc1600.py` writing the includes that way.
 - `X.pc1600.bin` output with 24-bit (bank) addresses (§6.1).
 - **Proof:** gate 1, an **exhaustive** sweep against zasm for every documented form; gate 2 with z80dasm; **gate 3, 14/14 IDENTICAL**; gate 4, the 2 templates, hostdrive.asm and the zasm fixtures.
 - **Then:** the `build.py` emitter, `export-asm-pc1600.py` and `export-inc-pc1600.py` (with `check-inc-z80.py` adapted), the SDK's pc1600 parts.
@@ -723,7 +769,7 @@ checks out a repo for them:
 | The Z80 table has no data source and no corpus covers it fully | Exhaustive sweep against zasm plus a z80dasm round trip; undocumented forms behind `z80u`. |
 | Three repos change for one switch (cuasm, ROM-Dev, SDK; Calc-U for the reader) | The Calc-U reader lands first. Its format is versioned; the old parsers stay until the cleanup after M3, so old projects keep debugging meanwhile (and can be converted). The SDK switches per CPU. |
 | A strict syntax (`$`, no truncation, colons) annoys people coming from sc61 or sdas | The converters do it mechanically; the diagnostics name the old form ("`<x` is `lo(x)` here"). |
-| Scope creep (macros, `if`, linker) | Out of scope by decision. `.assert`, `?=` and banked constants cover the known needs; anything else is a new decision. |
+| Scope creep (linker, a macro language) | Conditions and plain text macros are in (2026-12-07), nothing beyond: no macro loops, string functions or relocation; anything else is a new decision. |
 | Generator emitters are tangled (`lh5801.py` `main()`) | Refactor first, behind the old dialect's own verify, before the second emitter. |
 | sharpdx changes a header format or its API | Pinned tag; the round-trip tests fail on drift; one owner for both. |
 | Release binaries for five platforms must be kept working | the release workflow tests, builds and smoke-tests them on every `-pre` tag; `install.sh` falls back to cargo. |
@@ -735,12 +781,12 @@ checks out a repo for them:
 | # | Question | Decision |
 |---|---|---|
 | 1 | Name | `cuasm`, repo `Calc-U-Asm`, debug format `calcu-asm-debug` |
-| 2 | PC-1600 far calls | constants that carry a bank (`B3RDSK = 0x4008 @ 3`) + the built-in `farcall`, under `.machine pc1600` |
+| 2 | PC-1600 far calls | constants that carry a bank (`B3RDSK = 0x4008 @ 3`) + ~~the built-in `farcall`, under `.machine pc1600`~~ one generic `farcall` macro in `PC1600.inc` (changed 2026-12-07) |
 | 2b | Cross-bank references | a warning, on by default (`-Wno-cross-bank`) |
 | 3 | Where the code lives | its own repo `~/Development/calc-u/Calc-U-Asm` |
 | 4 | Licence | GPL-3.0 |
 | 5 | How the SDK gets it | `install.sh`: cargo when present, otherwise the SHA-256-checked release binary |
-| 6 | Conditional assembly | none: `?=`, `-D` and `.assert` only |
+| 6 | Conditional assembly | ~~none: `?=`, `-D` and `.assert` only~~ changed 2026-12-07: conditions (`.if`/`.ifdef` …, evaluated by the loader) and text macros, in M1b, spec first (§3.2, §3.4); `?=`, `-D`, `.assert` stay |
 | 7 | 16-character labels | lifted right after M1 (M1b) |
 | 8a | ROM source debug info | the comment convention through M3; `.dbg.json` beside each ROM source in M4 |
 | 8b | Emulators link cuasm | yes, in M4: C ABI vendored like sharpdx, for in-app assembly |
@@ -759,6 +805,7 @@ checks out a repo for them:
 | 15 | Syntax spec | `docs/syntax.md` frozen 2026-12-07 after review (edge cases written down as cuasm behaves; strict 64-bit overflow, constants compared by value); later changes are recorded here |
 | 15b | Spec changes after the freeze | 2026-12-07: every path in `.dbg.json` is relative to the `.dbg.json`'s directory |
 | 16 | CI and releases | no CI on push; ReleaseIt's `release` with `release.yaml` (preset `cargo`, `dev-X.Y.Z` branches): its `checks` run fmt, clippy, tests, a fuzz minute and gates 0–4 on the Mac; `.github/workflows/release.yml`, triggered by the `-pre` tag, tests and builds 5 platforms, signs and notarizes macOS like sharpdx (`.pkg` too, secrets per `.github/macos-signing.md`), and publishes with `SHA256SUMS` (2026-12-07) |
+| 17 | More converters | `--from tasm` (TASM 3.2, `-5801` table) in M2, proven on Jeff Birt's CE-158 and PC-1500 sources (2026-12-07) |
 
 **Still open:** nothing.
 
