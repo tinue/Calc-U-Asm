@@ -787,7 +787,7 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
   that build's `.FMap`. TASM's binary output is sequential, so a later `.ORG` converts to a `.phase`.
 - **Proof:** gates 1–2 against sdaslh5801 and `lh5801.py`; **gate 3, 8/8 IDENTICAL**; gate 4 against the `.rst` maps of the 2 templates, memtest and the DAP fixture `pc1500-bus-rom/rom.asm`. **Gate 4 done 2026-12-07** (`oracle/m2_gate4.py`, Calc-U-1600's `cuasm_listing_parity_with_sdas`): 4/4 binaries IDENTICAL, the same lines and symbols; it found a bug in Calc-U's sdas reader (a relocated first byte after an 8-digit address dropped the line), fixed there.
 - **Also:** `.machine pc1500`, `.entry` and `X.ce158.bin` output (§6.1), loaded into Calc-U-1600 (PC-1500 mode) or a real PC-1500 through sde.
-- **Then:** the `lh5801.py` emitter, the exports, the SDK's pc1500 and pc1600-LH5803 parts.
+- **Then:** the `lh5801.py` emitter, the exports, the SDK's pc1500 and pc1600-LH5803 parts. **Emitter done 2026-12-07** (ROM-Dev `ae1e379`): `--syntax=cuasm`, and `tools/cuasm-gate-lh5801.py` 8/8 (PC-1500 A01/A03/A04, CE-150, CE-158 low/high, LH5803 NEW/OLD assemble to the dumps and equal the sdas converter's output up to white space). It also fixed `lh5801.py`'s `decode` of `sin/sde/lin/lde v`, so gate 2 needs no allow-list.
 
 **M3: Z80 (switches the PC-1600 Z80, retires zasm)**
 

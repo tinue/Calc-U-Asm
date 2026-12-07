@@ -21,14 +21,6 @@ ORG = 0x4000
 IMM8, IMM16, ADDR, VEC, DIST = 0xA5, 0x3456, 0x789A, 0x3E, 0x12
 STEP = 8  # each case at its own address, so that one bad length cannot shift the others
 
-# Known lh5801.py bugs: (fd, code) -> why. The row is checked by the expected bytes instead.
-ALLOW = {
-    (0, c): "lh5801.py's decode reads a value byte after the register operand `v` (it takes `v` for a vector "
-            "index), so it gives this one-byte undocumented opcode two bytes"
-    for c in (0x71, 0x73, 0x75, 0x77)
-}
-
-
 def load(path):
     spec = importlib.util.spec_from_file_location("lh5801", path)
     mod = importlib.util.module_from_spec(spec)
@@ -37,8 +29,10 @@ def load(path):
     return mod
 
 
-def length(ops, fd):
-    return 1 + fd + sum({"n": 1, "v": 1, "b": 1, "nn": 2, "m": 2, "M": 2}.get(o, 0) for o in ops)
+def length(ops, fd, flow):
+    """`v` is a vector byte after vmj and the conditional vector calls, else the register (no byte)."""
+    vec = flow in ("vmj", "vcc")
+    return 1 + fd + sum({"n": 1, "v": vec, "b": 1, "nn": 2, "m": 2, "M": 2}.get(o, 0) for o in ops)
 
 
 def case(fd, code, entry):
@@ -47,7 +41,7 @@ def case(fd, code, entry):
     if mnem == "vej":
         return f"vej 0x{code:02X}", [], None
     text, vals, target = [], [], None
-    n = length(ops, fd)
+    n = length(ops, fd, flow)
     for o in ops:
         if o == "n":
             text.append(f"0x{IMM8:02X}")
@@ -101,13 +95,6 @@ def main():
     bad = 0
     for i, (fd, code, line, vals, dist) in enumerate(cases):
         pc = ORG + i * STEP
-        if (fd, code) in ALLOW:
-            got = image[i * STEP:i * STEP + 1 + fd]
-            ok = got == (bytes([0xFD, code]) if fd else bytes([code]))
-            print(f"{'FD ' if fd else ''}{code:02X}  {line}: {'opcode ok' if ok else 'WRONG ' + got.hex()}; allowed: "
-                  f"{ALLOW[(fd, code)]}")
-            bad += not ok
-            continue
         d = L.decode(pc)
         entry = (L.FD if fd else L.PRI)[code]
         want_ops = entry[1]
@@ -123,7 +110,7 @@ def main():
                 problems.append(f"values {d.vals}")
             if dist is not None and d.target != (pc + d.len + (-dist if entry[3] else dist)) & 0xFFFF:
                 problems.append(f"target {d.target}")
-            if d.len != length(entry[1], fd) or image[i * STEP + d.len:(i + 1) * STEP].strip(b"\xff"):
+            if d.len != length(entry[1], fd, entry[2]) or image[i * STEP + d.len:(i + 1) * STEP].strip(b"\xff"):
                 problems.append(f"length: decoded {d.len}")
         if problems:
             bad += 1
