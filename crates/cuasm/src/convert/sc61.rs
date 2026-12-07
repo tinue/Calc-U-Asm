@@ -1,40 +1,10 @@
-//! `cuasm convert`: rewrites a source in an old assembler's dialect into cuasm syntax (PLAN §8.2).
+//! sc61 → cuasm (PLAN §8.2).
 //!
-//! A converter covers the subset of its dialect that the corpora and user programs use, and refuses the rest
-//! with a line and column, so nothing is converted by guess. Comments are kept verbatim, and so is the column of
-//! each comment wherever the converted code still fits in front of it. One line in gives one line out, so line
-//! numbers do not move.
-//!
-//! sc61: a file with an `ORG` is a program and gets `.cpu sc61860`; one without is an include (sc61 assembles no
-//! byte before an `ORG`), whose program gives the CPU, since cuasm takes `.cpu` once.
+//! A file with an `ORG` is a program and gets `.cpu sc61860`; one without is an include (sc61 assembles no byte
+//! before an `ORG`), whose program gives the CPU, since cuasm takes `.cpu` once.
 
-use crate::{Diagnostic, Span};
-
-/// The converted text and the remarks worth reading (nothing was refused).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Conversion {
-    pub text: String,
-    /// Remarks, at places in source 0 (the input).
-    pub warnings: Vec<Diagnostic>,
-}
-
-/// The dialects `convert` knows, by `--from` name.
-pub const DIALECTS: [&str; 1] = ["sc61"];
-
-/// Converts `text` from the dialect `from`. On refusal, every refused line is reported, at its place in source 0
-/// (the input); a refusal of the whole input has no place.
-pub fn convert(from: &str, text: &str) -> Result<Conversion, Vec<Diagnostic>> {
-    match from {
-        "sc61" => sc61(text),
-        "sdas" | "zasm" => Err(vec![Diagnostic::error(
-            None,
-            format!("converting from {from} arrives with milestone {}", if from == "sdas" { "M2" } else { "M3" }),
-        )]),
-        _ => Err(vec![Diagnostic::error(None, format!("unknown dialect `{from}`; known: {}", DIALECTS.join(", ")))]),
-    }
-}
-
-// ---------------------------------------------------------------- sc61
+use super::{Conversion, Line, comment_start, is_ident, is_ident_start};
+use crate::Diagnostic;
 
 /// sc61's names that differ from the Ref CSV's, and what cuasm calls them.
 const SC61_ALIASES: [(&str, &str); 9] = [
@@ -58,46 +28,6 @@ const SC61_MNEMONICS: &str = "lii lij lia lib ix dx iy dy mvw exw mvb exb adn sb
      oria tsia cpia case case2 test cdn adim sbim liih adia sbia call jp case1 set ptc halt jpnz jpnc jpz jpc lp incj \
      decj incb decb adcm sbcm tsma cpma incl decl incn decn inb nopt sc rc sr anid orid tsid cpid leave exab exam outb \
      outc cal";
-
-struct Line<'a> {
-    no: u32,
-    errors: &'a mut Vec<Diagnostic>,
-    warnings: &'a mut Vec<Diagnostic>,
-}
-
-impl Line<'_> {
-    fn at(&self, col: usize) -> Option<Span> {
-        Some(Span::new(0, self.no, col as u32 + 1, 1))
-    }
-    fn refuse(&mut self, col: usize, msg: impl Into<String>) {
-        self.errors.push(Diagnostic::error(self.at(col), msg));
-    }
-    fn warn(&mut self, col: usize, msg: impl Into<String>) {
-        self.warnings.push(Diagnostic::warning(self.at(col), msg));
-    }
-}
-
-/// The byte offset of the comment's `;`, outside character literals and strings.
-fn comment_start(s: &str) -> Option<usize> {
-    let mut quote: Option<char> = None;
-    for (i, c) in s.char_indices() {
-        match (c, quote) {
-            ('\'' | '"', None) => quote = Some(c),
-            (_, Some(q)) if c == q => quote = None,
-            (';', None) => return Some(i),
-            _ => {}
-        }
-    }
-    None
-}
-
-fn is_ident_start(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_'
-}
-
-fn is_ident(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_'
-}
 
 /// Converts an sc61 operand list (`at` is its column). Each operand is terms joined by `+` and `-`; a term is a
 /// name, a number (`$hex`, `&hex`, `&Bbin`, decimal) or a character `'c'`, optionally with sc61's `.H` / `.L`
@@ -249,7 +179,7 @@ fn sc61_operands(s: &str, at: usize, db: bool, ln: &mut Line) -> Option<String> 
     ok.then_some(out)
 }
 
-fn sc61(text: &str) -> Result<Conversion, Vec<Diagnostic>> {
+pub(super) fn convert(text: &str) -> Result<Conversion, Vec<Diagnostic>> {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
     let mut out: Vec<String> = Vec::new();
@@ -403,7 +333,7 @@ fn sc61(text: &str) -> Result<Conversion, Vec<Diagnostic>> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::super::convert;
 
     fn conv(s: &str) -> String {
         convert("sc61", s).unwrap_or_else(|e| panic!("{e:?}")).text

@@ -113,6 +113,8 @@ struct Asm<'a> {
     cpu_span: Option<Span>,
     /// `.machine`: the name and the directive.
     machine: Option<(String, Span)>,
+    /// `.entry`: the run address and the directive, set in pass 2.
+    entry: Option<(u32, Span)>,
     // pass 1
     outs: Vec<OutState>,
     cur: usize,
@@ -151,6 +153,7 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         cpu: None,
         cpu_span: None,
         machine: None,
+        entry: None,
         outs: vec![OutState { fill: 0xFF, ..Default::default() }],
         cur: 0,
         phase: None,
@@ -198,7 +201,7 @@ fn unknown_cpu(name: &str) -> String {
             let known: Vec<String> = cpu::KNOWN.iter().map(|c| format!("`{c}`")).collect();
             format!("cpu `{name}` is not available yet (milestone {m}); this build knows {}", known.join(", "))
         }
-        None => format!("unknown cpu `{name}`; known: {} (lh5801, lh5803 and z80 follow)", cpu::KNOWN.join(", ")),
+        None => format!("unknown cpu `{name}`; known: {} (z80 follows)", cpu::KNOWN.join(", ")),
     }
 }
 

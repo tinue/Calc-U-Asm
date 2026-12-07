@@ -7,14 +7,16 @@ use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_pa
 
 /// The help text; the loadable files come from the machines this build has.
 fn usage() -> String {
-    let files: Vec<String> = cuasm::machine::available().map(|m| format!("{}: .{}", m.name, m.extension)).collect();
-    let exts: Vec<String> = cuasm::machine::available().map(|m| format!("SOURCE.{}", m.extension)).collect();
+    let files: Vec<String> =
+        cuasm::machine::available().map(|m| format!("{} ({}): .{}", m.name, m.cpu, m.extension)).collect();
+    let mut exts: Vec<String> = cuasm::machine::available().map(|m| format!("SOURCE.{}", m.extension)).collect();
+    exts.dedup();
     USAGE.replace("{loadables}", &files.join(", ")).replace("{loadable_files}", &exts.join(" or "))
 }
 
 const USAGE: &str = "\
 usage: cuasm [options] SOURCE.asm
-       cuasm convert --from sc61 IN.asm [-o OUT.asm]   (sdas: M2, zasm: M3; default output: stdout)
+       cuasm convert --from sc61|sdas|tasm IN.asm [-o OUT.asm]   (zasm: M3; default output: stdout)
 
 options:
   --cpu NAME          the CPU when the source has no .cpu (none)
@@ -22,8 +24,9 @@ options:
   -D NAME=VALUE       set a `NAME ?= default` constant, and NAME for .if/.ifdef; -D NAME is NAME=1
   -o FILE             the main output's file (default: SOURCE.bin, or {loadable_files}, beside the source)
   -o BANK=FILE        the file of bank BANK (default: SOURCE-BANK.bin)
-  -f bin|load|bin,load  what to write per output: the plain bytes, the loadable file of the .machine
-                      ({loadables}), or both. Default: load with .machine (outputs with size= stay bin), else bin
+  -f bin|load|bin,load  what to write per output: the plain bytes, the loadable file of the .machine,
+                      or both. Default: load with .machine (outputs with size= stay bin), else bin.
+                      Loadable files: {loadables}
   --raw               the same as -f bin
   --name NAME         the name in the loadable file's header (default: the source's stem, upper case)
   --list              also write SOURCE.lst
@@ -208,11 +211,14 @@ fn convert(argv: &[String]) -> Result<ExitCode, String> {
         }
         i += 1;
     }
-    let from = from.ok_or("convert: --from DIALECT is needed (sc61)")?;
+    let from = from.ok_or("convert: --from DIALECT is needed (sc61, sdas, tasm)")?;
     let input = input.ok_or("no source file given")?;
     let bytes = std::fs::read(&input).map_err(|e| format!("cannot read {input}: {e}"))?;
     let text = String::from_utf8(bytes).map_err(|_| format!("{input} is not UTF-8 text"))?;
-    let result = cuasm::convert::convert(&from, &text);
+    // Included files are looked up beside the source (TASM looks in the folder it runs in, the source's).
+    let dir = Path::new(&input).parent().map(Path::to_path_buf).unwrap_or_default();
+    let read = |name: &str| std::fs::read(dir.join(name)).ok().and_then(|b| String::from_utf8(b).ok());
+    let result = cuasm::convert::convert_with(&from, &text, &read);
     // The messages' places are in source 0: the input.
     let sources = [cuasm::SourceFile::new(0, input, text)];
     match result {

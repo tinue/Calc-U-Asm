@@ -30,6 +30,15 @@ checks:
   - python3 oracle/m1_sweep.py          # gate 1: the SC61860 sweep against sc61's frozen answers
   - python3 oracle/m1_sc61860.py        # gate 3: 47/47 images IDENTICAL
   - python3 oracle/m1_gate4.py --check  # gate 4's inputs; the parity itself is Calc-U's cuasm_listing tests
+  # M2 (LH5801/LH5803): gate 1, the sweep against sdaslh5801's recorded answers; gate 2, every row of lh5801.py
+  # assembled and decoded again (it needs PC-1600-ROM-Dev beside, or $LH5801_PY)
+  - python3 oracle/m2_sweep.py
+  - python3 oracle/m2_roundtrip.py
+  - python3 oracle/m2_sdas.py           # gate 3: the 8 sdas sources (Calc-U-SDK beside), converted, IDENTICAL
+  - python3 oracle/m2_gate4.py --check  # gate 4's inputs (Calc-U beside); the parity is Calc-U-1600's cuasm_listing test
+  # The tasm converter: Jeff Birt's CE-158 and PC-1500 TASM sources (read-only clones in
+  # ~/Development/3rdparty/jeff-birt, or $CUASM_BIRT), converted and assembled per variant: 8/8 IDENTICAL
+  - python3 oracle/m2_tasm.py
   # M1c: the WASM build (the SDK extension's) writes what the CLI writes; needs the wasm32 target, the pinned
   # wasm-bindgen CLI and node (tools/build-wasm.sh says how)
   - tools/build-wasm.sh

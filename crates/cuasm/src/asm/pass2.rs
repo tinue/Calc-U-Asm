@@ -81,6 +81,7 @@ impl Asm<'_> {
                             row.hide_addr = matches!(dir, Dir::Bank { .. });
                         }
                         Dir::Assert(e, msg) => self.pass2_assert(e, msg.as_deref(), cx),
+                        Dir::Entry(e) => self.pass2_entry(e, *span, cx),
                         _ if p.ok && p.size > 0 => bytes = self.pass2_data(i, dir, cx),
                         _ => {}
                     }
@@ -199,6 +200,34 @@ impl Asm<'_> {
             Ok(_) => {}
             Err(d) => self.diags.push(d),
         }
+    }
+
+    /// `.entry EXPR`: once, a 16-bit address, and only where the loadable file has a run address (PLAN §6.1).
+    pub(super) fn pass2_entry(&mut self, e: &Expr, span: Span, cx: Ctx) {
+        if let Some((_, prev)) = self.entry {
+            self.diags.push(
+                Diagnostic::error(Some(span), "`.entry` is given twice").with_note(Some(prev), "first given here"),
+            );
+            return;
+        }
+        let v = match self.syms.eval(e, cx) {
+            Ok(v) => v,
+            Err(d) => return self.diags.push(d),
+        };
+        let Ok(v) = u16::try_from(v) else {
+            return self.diags.error(e.span, format!("`.entry` {v:#X} is not a 16-bit address"));
+        };
+        let machine = self.machine.as_ref().map(|(m, _)| m.as_str());
+        let row = machine.and_then(|m| machine::find(m, self.cpu?.name()));
+        match (machine, row) {
+            (None, _) => self.diags.warning(span, "`.entry` without `.machine`: there is no loadable file to hold it"),
+            (Some(m), Some(r)) if !r.runs => {
+                self.diags.error(span, format!("`.entry`: a .machine {m} file has no run address"));
+                return;
+            }
+            _ => {}
+        }
+        self.entry = Some((v as u32, self.place(span)));
     }
 
     /// A data field: its value, or 0 with the error recorded and `ok` cleared.
@@ -372,6 +401,7 @@ impl Asm<'_> {
         Assembly {
             cpu: self.cpu.map(|c| c.name().to_string()),
             machine: self.machine.as_ref().map(|(m, _)| m.clone()),
+            entry: self.entry,
             outputs,
             symbols,
             lines: records,

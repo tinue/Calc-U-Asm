@@ -66,7 +66,7 @@ pub fn version() -> String {
 /// all lower case, for the editor's highlighting grammar.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn capabilities() -> String {
-    let machines: Vec<&str> = cuasm::machine::available().map(|m| m.name).collect();
+    let machines = cuasm::machine::available_names();
     let cpus: serde_json::Map<String, Value> = cuasm::cpu::KNOWN
         .iter()
         .filter_map(|n| cuasm::cpu::by_name(n))

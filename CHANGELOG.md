@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0] - 2026-12-07
+- **LH5801 and LH5803** (PC-1500, the PC-1600's second CPU): `.cpu lh5801` (or `lh5803`, the same instructions)
+  with Sharp's mnemonics as sdaslh5801 writes them (`lda (x)`, `sta #(0xF00A)`, `ldi xh, hi(X)`, `vej 0xC0`), the
+  undocumented V-register instructions included. A branch picks its forward or backward opcode from the target.
+- **sdas sources:** `cuasm convert --from sdas` turns a sdaslh5801 source into cuasm syntax, line for line
+  (`.area NAME (ABS)` → `.cpu lh5801`, `.ascii` → `.db "…"`, `.` → `$`, `<x`/`>x` → `lo(x)`/`hi(x)`, `n$` → `.Ln`,
+  sdas's conditions and macros); what it cannot convert exactly it refuses with line and column. The PC-1500,
+  CE-150, CE-158 and PC-1600 LH5803 ROM sources convert and assemble to their dumps.
+- **TASM sources:** `cuasm convert --from tasm` turns a TASM 3.2 source for its `-5801` table into cuasm syntax:
+  `#DEFINE` flags become `NAME ?= 1` (or `?= 0`), `#IFDEF` becomes `.if`, so `-D NAME=0/1` picks each variant;
+  defines made of statements become macros, expression defines are inlined (the defines of included files are
+  read); `a \ b` gives one line per statement; a later `.ORG` becomes a `.phase`, as TASM's binary output holds the
+  bytes in the order assembled. Jeff Birt's PC-1500 ROM source (A01, A03, A04) and CE-158 sources convert and
+  assemble to his binaries.
+- **PC-1500 files:** with `.machine pc1500` (or `.machine pc1600` and `.cpu lh5803`) the program is written as a
+  CE-158 file (`X.ce158.bin`: header and bytes, as `sde` sends it) to load into a PC-1500 or Calc-U-1600.
+  `.entry ADDR` sets its run address, so the program starts after loading.
+
 ## [0.2.0] - 2026-12-07
 - **cuasm in WebAssembly:** `cuasm-wasm.tar.gz`, a new release asset, holds cuasm as a WebAssembly module with its
   Node.js glue, for the Calc-U-SDK's VS Code extension: it assembles in memory and gives the same files and

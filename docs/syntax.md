@@ -79,7 +79,7 @@ only in conditions (§10).
 names the value and the field. Byte fields are `.db` items, the `.ds` fill, a CPU's byte operands and the key of
 `.case`; word fields are `.dw` items, a CPU's word operands and the address of `.case`. Operands a CPU encodes
 otherwise have the range its encoding allows, given with the CPU: relative jumps (a distance, not a value), sc61860
-`lp` 0..63 and `cal` 0..0x1FFF, and so on. `lo()` and `hi()` always give 0..255.
+`lp` 0..63 and `cal` 0..0x1FFF, lh5801 `vej` (an even 0xC0..0xF6), and so on. `lo()` and `hi()` always give 0..255.
 
 Any result outside the 64-bit range is an error: `x << n` whose value is not x·2ⁿ (so `1 << 63` is an error, since
 2⁶³ does not fit, while `-1 << 63`, the most negative value, is fine), `-` of the most negative value, and
@@ -95,8 +95,9 @@ defined: `LEN = $ - TEXT`.
 
 | Directive | Meaning |
 |---|---|
-| `.cpu NAME` | Once, before the first written byte (§6: `.org`, `.bank` and `.phase` may come before it). `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian). Planned: `lh5801`, `lh5803` (M2), `z80` (M3). |
-| `.machine NAME` | The target machine, once; it needs its CPU. It chooses the loadable file (§9) and the machine's fixed pseudo-instructions. This build: `pc1403` (with `.cpu sc61860`). Planned: `pc1500` (M2); `pc1600` (M3), which enables `farcall`. |
+| `.cpu NAME` | Once, before the first written byte (§6: `.org`, `.bank` and `.phase` may come before it). `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian), `lh5801` and its alias `lh5803` (big-endian). Planned: `z80` (M3). |
+| `.machine NAME` | The target machine, once; it needs its CPU. It chooses the loadable file (§9). This build: `pc1403` (with `.cpu sc61860`), `pc1500` (with `.cpu lh5801`), `pc1600` with `.cpu lh5803` (the PC-1600's PC-1500 side, which loads through the CE-158). Planned: `pc1600` with `.cpu z80` (M3). |
+| `.entry ADDR` | Once: the run address the loadable file's header carries, so the machine starts the program after loading it (CE-158 file). 0..0xFFFF. Without it the header says no auto-start (`0xFFFF`). An error with `.machine pc1403`, whose tape has no run address; a warning without `.machine`. With several outputs it goes into the one that holds the address. |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
 | `.bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]` | Starts or continues an output with its own address space (§6). |
 | `.phase ADDR` / `.dephase` | Assemble for run address ADDR while the bytes continue at the load position. No `.org` or `.bank` inside. |
@@ -172,6 +173,7 @@ call. Notes it has anyway ("first defined here") are placed the same way. It sor
 |---|---|---|
 | `X.bin`, `X-BANK.bin` | without `.machine`, `-f bin`, `--raw` | the bytes of each output, gaps filled |
 | `X.tap`, `X-BANK.tap` | with `.machine pc1403`, `-f load` | the loadable file: a `CSAVE M` tape image (name, start address, the bytes with their checksums), built by sharpdx |
+| `X.ce158.bin`, `X-BANK.ce158.bin` | with `.machine pc1500` (or `pc1600` and `.cpu lh5803`), `-f load` | the loadable file: the CE-158's 27-byte header (name, start address, length, run address from `.entry`) and the bytes, built by sharpdx; what `sde put` sends |
 | `X.lst` | `--list` | every source line with address and bytes (4 per row), includes and banks marked, skipped lines and macro expansions shown (§10, §11), symbols by name and by value |
 | `X.sym` | `--sym` | `.SYMBOLS:` then `HHHH name` per symbol in 0..FFFF, by address (the format Calc-U reads); see below |
 | `X.dbg.json` | `--debug` | `calcu-asm-debug` version 1, below |
@@ -184,7 +186,8 @@ info names it. A loadable file keeps its extension: `-o FILE` chooses the name i
 
 **The name** in a loadable file's header is `--name NAME`, else the source's stem, in upper case. A PC-1403 tape
 name holds at most 7 characters of the PC-1403 character set: a longer name is cut with a warning, any other
-character is an error.
+character is an error. A CE-158 file name holds at most 16 characters of printable ASCII: a longer name is cut
+with a warning, any other character is an error.
 
 `calcu-asm-debug` version 1:
 
