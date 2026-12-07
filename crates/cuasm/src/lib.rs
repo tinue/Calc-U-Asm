@@ -249,8 +249,8 @@ pub(crate) struct Row {
     /// The address only marks the output (a `.bank` line); the listing does not print it.
     pub hide_addr: bool,
     pub bytes: Vec<u8>,
-    /// Bytes beyond `bytes` that the listing leaves out (`.ds`).
-    pub elided: u32,
+    /// A `.ds` line, in place of `bytes`: its fill byte and count.
+    pub fill: Option<(u8, u32)>,
     /// A constant's value.
     pub value: Option<i64>,
     /// A condition's value, when it was evaluated.

@@ -55,7 +55,13 @@ pub(crate) fn listing(a: &Assembly) -> String {
         } else {
             r.addr.filter(|_| !r.hide_addr).map(|(_, l, ru)| addr(l, ru)).unwrap_or_default()
         };
-        let first = &r.bytes[..r.bytes.len().min(BYTES_PER_ROW)];
+        // A fill shows one row of its byte, and how many more there are.
+        let (fill_row, more) = match r.fill {
+            Some((b, n)) => (vec![b; (n as usize).min(BYTES_PER_ROW)], (n as usize).saturating_sub(BYTES_PER_ROW)),
+            None => (Vec::new(), 0),
+        };
+        let bytes = if r.fill.is_some() { &fill_row } else { &r.bytes };
+        let first = &bytes[..bytes.len().min(BYTES_PER_ROW)];
         let bytes_col = match (r.value, r.cond) {
             (Some(v), _) => format!("={}", fmt_value(v)),
             (None, Some(c)) => format!("={}", c as u8),
@@ -64,13 +70,13 @@ pub(crate) fn listing(a: &Assembly) -> String {
         let _ = writeln!(out, "  {line_col:>lw$}  {addr_col:<aw$}  {bytes_col:<bw$}  {text}");
         trim_line_end(&mut out);
         if let Some((_, load, run)) = r.addr {
-            for (k, chunk) in r.bytes.chunks(BYTES_PER_ROW).enumerate().skip(1) {
+            for (k, chunk) in bytes.chunks(BYTES_PER_ROW).enumerate().skip(1) {
                 let off = (k * BYTES_PER_ROW) as u32;
                 let _ = writeln!(out, "  {:>lw$}  {:<aw$}  {}", "", addr(load + off, run + off), hex_bytes(chunk));
             }
         }
-        if r.elided > 0 {
-            let _ = writeln!(out, "  {:>lw$}  {:<aw$}  … {} more", "", "", r.elided);
+        if more > 0 {
+            let _ = writeln!(out, "  {:>lw$}  {:<aw$}  … {more} more", "", "");
         }
     }
 

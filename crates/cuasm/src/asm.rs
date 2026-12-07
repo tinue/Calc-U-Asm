@@ -1711,9 +1711,6 @@ impl<'a> Asm<'a> {
                         _ if p.ok && p.size > 0 => bytes = self.pass2_data(i, dir, cx),
                         _ => {}
                     }
-                    if let Dir::Ds(..) = dir {
-                        row.elided = p.size.saturating_sub(4);
-                    }
                 }
             }
             if let Some(mut b) = bytes {
@@ -1747,10 +1744,12 @@ impl<'a> Asm<'a> {
                     }
                 }
                 row.addr = Some((p.out, p.load, p.run));
-                if row.elided > 0 {
-                    b.truncate(4);
+                if matches!(line.body, Body::Dir { dir: Dir::Ds(..), .. }) {
+                    // The listing shows a fill as the byte and its count, not as every byte.
+                    row.fill = Some((b[0], b.len() as u32));
+                } else {
+                    row.bytes = b;
                 }
-                row.bytes = b;
             }
             self.lines[i].parsed = Some(line);
             rows.push(row);
