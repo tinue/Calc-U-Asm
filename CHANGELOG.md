@@ -2,8 +2,8 @@
 
 ## [0.2.0] - work in progress
 - **Diagnostics:** an error writing a loadable file (such as a tape name the PC-1403 cannot show) and the warning
-  for a shortened tape name point at the output's `.org` (or the macro call that holds it) and show the line, and `cuasm convert` shows each refused line with a caret under the column, as
-  assembly errors do.
+  for a shortened tape name point at the output's `.org` (or the macro call that holds it) and show the line, and
+  `cuasm convert` shows each refused line with a caret under the column, as assembly errors do.
 
 ## [0.1.0] - 2026-12-07
 - **First version:** `cuasm`, one assembler with one syntax (`docs/syntax.md`) for the Sharp pocket computers'

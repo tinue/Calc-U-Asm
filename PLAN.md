@@ -439,11 +439,15 @@ the machine loads, wrapped by **sharpdx**:
 - **Debug info.** `outputs[]` gains `"loadable": {"file", "format", "header_len"}` beside the raw `file`. The
   extension keeps passing the raw `.bin` to the emulator (it still writes one with `--debug`), until Calc-U's DAP
   loads a loadable file directly (Calc-U links sharpdx already and can strip the header; `docs/DAP.md` first).
-- **Where it lives.** The library gets `Assembly::loadable(output, name) -> Result<Loadable { bytes, extension },
-  Diagnostic>` behind a Cargo feature `loadable` (default on), so the CLI, the WASM build and the C ABI all have
+- **Where it lives.** The library gets `Assembly::loadable(output, name: Option<&str>) -> Result<Loadable { bytes,
+  extension }, Diagnostic>` (the Diagnostic at `Output::origin`, the output's `.org` or the macro call holding it)
+  behind a Cargo feature `loadable` (default on), so the CLI, the WASM build and the C ABI all have
   it; an embedder that already has sharpdx (the emulators) can switch it off. The dependency is
   `sharpdx = { git = "…/Sharp-Data-Exchange", tag = <its first GPL-3.0 release>, default-features = false }`,
   pinned like every other upstream. It adds `anyhow` and nothing else.
+- **One machine registry** (`machine.rs`, since 0.2.0): each `.machine` is one row with its CPU, the milestone that
+  brings it, its loadable file's extension and its builder in `loadable.rs`. The `.machine` checks, `loadable` and
+  the CLI help read it, so M2 and M3 each fill in a builder (pc1500 and pc1600 have rows without one).
 - **Proof.** A round trip in cuasm's tests: `header::find` (CE-158, PC-1600) and the tape reader (`.tap`) give back
   the payload, start and run of each test source. Then once per format on a real machine or in Calc-U: the
   template's loadable file loads and runs (`LOAD M`/`CLOAD M` and `CALL`).
@@ -501,7 +505,7 @@ pub trait Resolver {
 pub fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) -> Assembly;
 
 pub struct Assembly {
-    pub outputs: Vec<Output>,             // { bank: Option<String>, start: u32, bytes: Vec<u8>, fill: u8 }
+    pub outputs: Vec<Output>,             // { bank: Option<String>, start: u32, bytes: Vec<u8>, fill: u8, origin: Option<Span> }
     pub symbols: Vec<Symbol>,             // { name, value: i64, bank, kind, defined_at: Span }
     pub lines: Vec<LineRecord>,           // { output, load: u32, run: u32, len: u16, span: Span }
     pub sources: Vec<SourceFile>,         // id, path, text (for the listing), md5
@@ -709,8 +713,17 @@ Each milestone ends with a proof that can be shown.
 - `cuasm-wasm` (wasm-bindgen), packed into the `.vsix`; the extension assembles in memory from the editor's text,
   shows diagnostics while typing, and stops calling the `cuasm` program. The CLI path of M1 is retired in the
   extension; M2 and M3 then reach the extension with no change there.
+- **Where the `.wasm` comes from** (proposed 2026-12-07, to be confirmed). The SDK commits no built tool and builds
+  its `.vsix` locally (`tools/release.py`, released as SDK v0.1.0), so the `.wasm` is pinned like the `cuasm`
+  binary: cuasm's release workflow adds a `cuasm-wasm.tar.gz` asset (`.wasm` + JS glue) to `SHA256SUMS`; the
+  SDK's `install.sh` builds it from the pinned commit when cargo, the `wasm32-unknown-unknown` target and a
+  matching `wasm-bindgen-cli` are present, else downloads and checks the asset, into `toolchain/wasm/`;
+  `package_vscode_extension.py` takes it from there and fails without it. Order: cuasm v0.2.0 with the asset, then
+  the SDK re-pins and releases 0.2.0 with the WASM extension. `c1403.cuasmPath` / `$CALCU_CUASM` and the
+  `c1403-cuasm` problem matcher leave the extension.
 - **Proof:** the c1403 template and the Calc-U sc61 fixtures give byte-identical outputs and the same debug info
-  through WASM as through the CLI (a test among `release`'s checks runs both); the extension works with no `toolchain/bin/cuasm`.
+  through WASM as through the CLI (a test among cuasm's `release` checks runs both under node; the SDK's
+  `tools/check` runs it too); the extension works with no `toolchain/bin/cuasm`.
 
 **M1d: load over DAP, edit and continue (after M1c; mostly Calc-U work)**
 
