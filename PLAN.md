@@ -730,6 +730,9 @@ Each milestone ends with a proof that can be shown.
 
 - `calcu/loadProgram` in Calc-U's `docs/DAP.md`, then in the emulators; the extension loads over it; edit and
   continue as in §6.2, with `Assembly::moved_symbols`.
+- **No files from F5** (decision 20): the program and its debug info reach the emulator in memory, so a debug
+  session writes nothing; the `.tap` (for a real PC-1403) is written only on request (the Build task, or an export
+  command).
 - **Proof:** in Calc-U-1403, stopped at a breakpoint in the template, an edit that changes a constant, one that adds
   an instruction before the PC, and one that deletes the PC's line: applied, applied with the PC moved and the
   moved-labels note, refused.
@@ -857,6 +860,7 @@ checks out a repo for them:
 | 17 | More converters | `--from tasm` (TASM 3.2, `-5801` table) in M2, proven on Jeff Birt's CE-158 and PC-1500 sources (2026-12-07) |
 | 18 | Language features | M1e: go to definition, references, hover, include links, jumps into the ROM sources and a `cuasm` language, answered from the library's references through WASM; `.asm` shared with zasm/sdas only until M3 (2026-12-07) |
 | 19 | Releases in M1 | cuasm 0.2.0 only when M1 is finished, M1c to M1e included (2026-12-07) |
+| 20 | A project's files | only what the user writes is visible (2026-12-07). *Create Debug Project…* asks for the project's name, makes that subfolder with `main.asm` in it; one command (*Create Debug Project Here…* goes). No copy of the machine's include: the extension searches the SDK's `machines/<m>/include/` (a copy beside the source still wins). No preset and no `launch.json` for a program: F5 is "Debug current file" with the bundled preset. Build outputs (`.bin`, `.dbg.json`, `.tap`) stay beside the source until M1d, then F5 writes none; no interim hidden folder |
 
 **Still open:** nothing.
 
