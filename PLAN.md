@@ -826,7 +826,7 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
   --from zasm` of the zasm source up to white space (a one-character text: `"L"` there, `'L'` in the converter's).
   The ROM sources include nothing and call no far-call macro, so no `farcall` occurs (their two BANKCALs into
   bank 4 have no name). `check-inc-z80.py` also passes with the cuasm sources as `--sources`. No cuasm change.
-- **Freeze** (§8.1): gate 1's zasm answers, gate 2's z80dasm forms and gate 4's zasm outputs become expected files.
+- **Freeze** (§8.1): gate 1's zasm answers, gate 2's z80dasm forms and gate 4's zasm outputs become expected files. **Done 2026-12-07:** all three were recorded from the start (`oracle/expected/m3_*`, Calc-U-1600 `fixtures/listings/zasm/`); gate 3 reads the SDK's tag v0.3.0; `release.yaml` and `tools/check` run no zasm (the SDK keeps zasm only for projects made before cuasm, until the cleanup); `release.yaml` also runs ROM-Dev's `cuasm-gate-lh5801.py` and `cuasm-gate-z80.py`.
 
 **Cleanup (the end of M3, before M4; decided 2026-12-07)**
 
