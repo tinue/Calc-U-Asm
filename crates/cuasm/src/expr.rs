@@ -37,6 +37,10 @@ pub enum Func {
     Lo,
     Hi,
     Bank,
+    /// `hasbank(sym)`: 1 when `bank(sym)` has a value, else 0.
+    HasBank,
+    /// `defined(NAME)`: only in conditions (syntax §10).
+    Defined,
 }
 
 impl Func {
@@ -45,6 +49,8 @@ impl Func {
             "lo" => Some(Func::Lo),
             "hi" => Some(Func::Hi),
             "bank" => Some(Func::Bank),
+            "hasbank" => Some(Func::HasBank),
+            "defined" => Some(Func::Defined),
             _ => None,
         }
     }
@@ -54,7 +60,14 @@ impl Func {
             Func::Lo => "lo",
             Func::Hi => "hi",
             Func::Bank => "bank",
+            Func::HasBank => "hasbank",
+            Func::Defined => "defined",
         }
+    }
+
+    /// Whether the argument is a name the function looks at, not a value it uses.
+    pub fn takes_name(self) -> bool {
+        matches!(self, Func::Bank | Func::HasBank | Func::Defined)
     }
 }
 
@@ -98,7 +111,7 @@ impl Expr {
             ExprKind::Num(_) | ExprKind::Char(_) | ExprKind::Dollar => {}
             ExprKind::Unary(_, a) | ExprKind::Paren(a) => a.for_each_sym(skip_bank, f),
             ExprKind::Call(func, a) => {
-                if !(skip_bank && *func == Func::Bank) {
+                if !(skip_bank && func.takes_name()) {
                     a.for_each_sym(skip_bank, f)
                 }
             }

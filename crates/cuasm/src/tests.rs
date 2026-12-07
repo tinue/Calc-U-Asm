@@ -365,6 +365,249 @@ fn parse_value_for_defines() {
     assert!(crate::parse_value("$10").is_err());
 }
 
+// ---------------------------------------------------------------- conditions (syntax §10)
+
+fn with_defines(src: &str, defines: &[(&str, i64)]) -> Assembly {
+    let opts = Options { defines: defines.iter().map(|(n, v)| (n.to_string(), *v)).collect(), ..Default::default() };
+    asm_with(&[("main.asm", src)], &opts)
+}
+
+fn ok_bytes(a: &Assembly) -> Vec<u8> {
+    assert!(a.ok(), "{}", a.render_diagnostics());
+    a.outputs.first().map(|o| o.bytes.clone()).unwrap_or_default()
+}
+
+#[test]
+fn conditions_choose_a_branch() {
+    let src = |c: &str| format!(".if {c}\n.db 1\n.elif X == 2\n.db 2\n.else\n.db 3\n.endif\n.db 9");
+    assert_eq!(bytes(&format!("X = 2\n{}", src("X == 1"))), vec![2, 9]);
+    assert_eq!(bytes(&format!("X = 1\n{}", src("X == 1"))), vec![1, 9]);
+    assert_eq!(bytes(&format!("X = 5\n{}", src("X == 1"))), vec![3, 9]);
+    // Nested: an inner true branch inside an outer false one stays skipped.
+    assert_eq!(bytes(".if 0\n.if 1\n.db 1\n.endif\n.else\n.db 2\n.endif"), vec![2]);
+    assert_eq!(bytes(".ifdef X\n.db 1\n.endif\nX = 1\n.ifdef X\n.db 2\n.endif\n.ifndef Y\n.db 3\n.endif"), vec![2, 3]);
+    assert_eq!(bytes("A = 1\n.if defined(A) && !defined(B)\n.db 1\n.endif"), vec![1]);
+    // A local constant in the current scope.
+    assert_eq!(bytes("G:\n.x = 1\n.if .x\n.db 1\n.endif\n.ifdef .x\n.db 2\n.endif"), vec![1, 2]);
+}
+
+#[test]
+fn skipped_lines_do_not_exist() {
+    // Not parsed, no include read, no symbols.
+    assert_eq!(bytes(".if 0\n  garbage @@ 'x\n.include \"missing.inc\"\nL: .db 1\n.endif\n.db 2"), vec![2]);
+    assert_eq!(first_error(".if 0\nL: .db 1\n.endif\n.db L"), "undefined symbol `L`");
+    // Two branches may define the same name.
+    assert_eq!(bytes("F = 0\n.if F\nV = 1\n.else\nV = 2\n.endif\n.db V"), vec![2]);
+}
+
+#[test]
+fn conditions_take_defines() {
+    // -D reaches conditions without `?=`, and counts as used.
+    let a = with_defines(".if F\n.db 1\n.endif\n.ifdef G\n.db 2\n.endif", &[("F", 1), ("G", 0)]);
+    assert_eq!(ok_bytes(&a), vec![1, 2]);
+    assert!(a.diagnostics.is_empty(), "{}", a.render_diagnostics());
+    // With `?=`, the -D value; without -D, the default.
+    let src = "F ?= 0\n.if F\n.db 1\n.else\n.db 0\n.endif";
+    assert_eq!(ok_bytes(&with_defines(src, &[("F", 1)])), vec![1]);
+    assert_eq!(bytes(src), vec![0]);
+    // A -D read by nothing is still reported.
+    let a = with_defines(".if 0\n.if F\n.endif\n.endif\n.db 0", &[("F", 1)]);
+    assert_eq!(a.diagnostics[0].message, "-D F: the source has no `F ?= …`");
+}
+
+#[test]
+fn conditions_refuse_forward_references_labels_and_dollar() {
+    assert_eq!(
+        first_error(".if X\n.endif\nX = 1"),
+        "`X` is not defined above this line; `.ifdef X` tests whether it is"
+    );
+    assert!(first_error("L: .db 0\n.if L\n.endif").starts_with("`L` is a label: its address is known only after"));
+    assert!(
+        first_error("L: .db 0\nC = L + 1\n.if C\n.endif")
+            .starts_with("`C` cannot be used in a condition: `L` is a label")
+    );
+    assert_eq!(first_error(".if $\n.endif"), "`$` cannot be used in a condition; check addresses with `.assert`");
+    assert_eq!(first_error("C = $\n.if C\n.endif").split(':').next().unwrap(), "`C` cannot be used in a condition");
+    assert_eq!(first_error(".db defined(X)"), "`defined()` can only be used in a condition (`.if`, `.elif`)");
+}
+
+#[test]
+fn a_failed_condition_takes_no_branch() {
+    let a = asm(".if Y\n.db 1\n.elif 1\n.db 2\n.else\n.db 3\n.endif\n.db 4");
+    assert_eq!(a.error_count(), 1, "{}", a.render_diagnostics());
+}
+
+#[test]
+fn conditions_balance_per_file() {
+    assert_eq!(first_error(".endif"), "`.endif` without `.if`");
+    assert_eq!(first_error(".else"), "`.else` without `.if`");
+    assert_eq!(first_error(".if 1\n.else\n.else\n.endif"), "`.else` after `.else`");
+    assert_eq!(first_error(".if 1\n.else\n.elif 1\n.endif"), "`.elif` after `.else`");
+    assert_eq!(first_error(".if 1\n.db 0"), "`.if` is not closed in main.asm");
+    assert_eq!(first_error("X: .if 1\n.endif"), "`.if` stands alone: no label on its line");
+    assert_eq!(first_error(".if 1 2\n.endif"), "unexpected number 2 at the end of the statement");
+    let a = asm_with(&[("main.asm", ".include \"a.inc\"\n.endif"), ("a.inc", ".if 1\n")], &Options::default());
+    let errs: Vec<_> = a.diagnostics.iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(errs, ["`.if` is not closed in a.inc", "`.endif` without `.if`"]);
+}
+
+#[test]
+fn hasbank_tells_whether_a_symbol_has_a_bank() {
+    assert_eq!(bytes("F = 1 @ 3\nG = 2\n.db hasbank(F), hasbank(G)"), vec![1, 0]);
+    let a = asm(".bank B, number=2\nL: .db hasbank(L)\n.bank C\nM: .db hasbank(M)");
+    assert_eq!((a.outputs[0].bytes.clone(), a.outputs[1].bytes.clone()), (vec![1], vec![0]));
+    assert_eq!(first_error(".db hasbank(Q)"), "undefined symbol `Q`");
+    assert_eq!(first_error(".db hasbank(1)"), "`hasbank()` takes a symbol");
+}
+
+// ---------------------------------------------------------------- macros (syntax §11)
+
+#[test]
+fn macros_substitute_arguments() {
+    assert_eq!(bytes(".macro twice v\n.db v, v\n.endm\ntwice 7\ntwice 1 + 1"), vec![7, 7, 2, 2]);
+    // Commas inside strings, characters and parentheses do not split.
+    assert_eq!(
+        bytes(".macro m a, b, c\n.db a, b, c\n.endm\nm \"x,y\", ',', lo((0x1234))"),
+        vec![b'x', b',', b'y', b',', 0x34]
+    );
+    // Plain text: precedence is the body's business.
+    assert_eq!(bytes(".macro dbl n\n.db n * 2, (n) * 2\n.endm\ndbl 1 + 2"), vec![5, 6]);
+    // Not inside strings, comments or `Global.local` names.
+    assert_eq!(bytes(".macro m v\n.db \"v\", v ; v\n.endm\nm 1"), vec![b'v', 1]);
+    // `$` is the address of the expanded statement.
+    assert_eq!(bytes(".macro here\n.db $\n.endm\n.org 5\n.db 0\nhere\nhere"), vec![0, 6, 7]);
+    // A constant line is never a call.
+    assert_eq!(bytes(".macro X\n.db 1\n.endm\nX = 3\n.db X\nX"), vec![3, 1]);
+}
+
+#[test]
+fn macro_argument_errors() {
+    let m = ".macro m a, b\n.db a, b\n.endm\n";
+    assert_eq!(first_error(&format!("{m}m 1")), "macro `m` takes 2 arguments, 1 given");
+    assert_eq!(first_error(&format!("{m}m 1,")), "argument 2 of macro `m` is empty");
+    assert_eq!(first_error(".macro z\n.endm\nz 1"), "macro `z` takes no arguments, 1 given");
+}
+
+#[test]
+fn macro_locals_belong_to_the_expansion() {
+    let src = ".cpu test8\n.macro w\n.l: jr .l\n.endm\nS: nop\nw\nw\n.x: jr .x";
+    let a = asm(src);
+    assert_eq!(ok_bytes(&a), vec![0, 4, 0xFE, 4, 0xFE, 4, 0xFE]);
+    assert_eq!(value(&a, "w#1.l"), 1);
+    assert_eq!(value(&a, "w#2.l"), 3);
+    // The caller's scope is unchanged: `.x` is `S.x`.
+    assert_eq!(value(&a, "S.x"), 5);
+    // A local name passed as an argument is the caller's.
+    let a = asm(".cpu test8\n.macro j t\njr t\n.endm\nC: nop\n.x: nop\nj .x");
+    assert_eq!(ok_bytes(&a), vec![0, 0, 4, 0xFD]);
+    // ... also from inside an expansion.
+    let a = asm(".cpu test8\n.macro j t\njr t\n.endm\n.macro o\n.y: nop\nj .y\n.endm\nC: o");
+    assert_eq!(ok_bytes(&a), vec![0, 4, 0xFD]);
+    // Other labels are global: defining one twice is an error.
+    assert_eq!(first_error(".macro g\nG: .db 0\n.endm\ng\ng"), "`G` is already defined");
+}
+
+#[test]
+fn macros_nest_but_do_not_recurse() {
+    assert_eq!(bytes(".macro in v\n.db v\n.endm\n.macro out v\nin v\nin v + 1\n.endm\nout 1"), vec![1, 2]);
+    assert_eq!(first_error(".macro a\nb\n.endm\n.macro b\na\n.endm\na"), "macro `a` calls itself: a → b → a");
+    let mut src = String::new();
+    for k in 0..40 {
+        src.push_str(&format!(".macro m{k}\nm{}\n.endm\n", k + 1));
+    }
+    src.push_str(".macro m40\n.db 0\n.endm\nm0");
+    assert_eq!(first_error(&src), "macro calls nested deeper than 32");
+    // Conditions in a body are decided per expansion.
+    assert_eq!(bytes(".macro m n\n.if n > 1\n.db 1\n.else\n.db 0\n.endif\n.endm\nm 2\nm 0"), vec![1, 0]);
+}
+
+#[test]
+fn macro_expansions_are_capped() {
+    // 2^21 lines: stops at the cap instead of running out of memory.
+    let mut src = String::from(".macro m0\n; nothing\n.endm\n");
+    for k in 1..=21 {
+        src.push_str(&format!(".macro m{k}\nm{p}\nm{p}\n.endm\n", p = k - 1));
+    }
+    src.push_str("m21");
+    let start = std::time::Instant::now();
+    let errs = errors(&src);
+    assert_eq!(errs, ["macro expansions grow beyond 1000000 lines"]);
+    assert!(start.elapsed().as_secs() < 60);
+}
+
+#[test]
+fn macro_definitions() {
+    assert_eq!(first_error("m\n.macro m\n.endm"), "macro `m` is used before its definition");
+    assert_eq!(first_error(".cpu test8\n.macro nop\n.endm"), "`nop` is a mnemonic of cpu test8; it cannot be a macro");
+    assert_eq!(first_error(".macro nop\n.endm\n.cpu test8"), "`nop` is a mnemonic of cpu test8; it cannot be a macro");
+    assert_eq!(
+        first_error(".cpu test8\n.macro m a\n.endm"),
+        "`a` is a register of cpu test8; it cannot be a parameter"
+    );
+    assert_eq!(first_error(".macro m p, p\n.endm"), "parameter `p` is given twice");
+    assert_eq!(first_error(".macro m.x\n.endm"), "`m.x`: a macro name has no `.`");
+    assert_eq!(first_error(".macro m\n.db 0"), "`.macro` without `.endm` in this file");
+    assert_eq!(first_error(".endm"), "`.endm` without `.macro`");
+    assert_eq!(first_error(".macro m\n.macro n\n.endm"), "a macro cannot be defined inside another (`.endm` missing?)");
+    assert_eq!(first_error(".macro m\n.include \"x\"\n.endm"), "`.include` cannot be used in a macro body");
+    assert_eq!(first_error(".macro m\n.if 1\n.endm"), "the body's conditions are not closed: `.endif` missing");
+    assert_eq!(first_error(".macro m\n.endif\n.endm"), "`.endif` without `.if` in this macro body");
+    assert_eq!(
+        first_error(".macro m\n.db 'ab'\n.endm").split(';').next().unwrap(),
+        "a character literal holds one character: `'A'`"
+    );
+    assert_eq!(first_error("L: .macro m\n.endm"), "`.macro` stands alone: no label on its line");
+    // The same definition again is fine (an include read twice); another is an error.
+    assert_eq!(bytes(".macro m\n.db 1\n.endm\n.macro m\n.db 1\n.endm\nm"), vec![1]);
+    assert_eq!(
+        first_error(".macro m\n.db 1\n.endm\n.macro m\n.db 2\n.endm"),
+        "macro `m` is already defined, differently"
+    );
+    // In a skipped block, a definition is skipped whole, its conditions too.
+    assert_eq!(
+        first_error(".if 0\n.macro m\n.if 1\n.endm\n.endif\nm"),
+        "no cpu: start the source with `.cpu NAME` or pass --cpu"
+    );
+    // Macros live apart from symbols.
+    assert_eq!(bytes(".macro B\n.db B\n.endm\nB = 4\nB"), vec![4]);
+}
+
+#[test]
+fn diagnostics_in_an_expansion_point_at_the_call() {
+    let a = asm_with(
+        &[("main.asm", ".include \"m.inc\"\n  .db 0\n  big 300 ; call"), ("m.inc", ".macro big v\n  .db v\n.endm\n")],
+        &Options::default(),
+    );
+    let text = a.render_diagnostics();
+    assert!(text.starts_with("main.asm:3:3: error: 300 (0x12C) does not fit in a byte"), "{text}");
+    assert!(text.contains("    3 |   big 300 ; call\n      |   ^~~~~~~\n"), "{text}");
+    assert!(text.contains("m.inc:2:3: note: in macro `big`\n    2 |   .db v\n      |   ^~~~~\n"), "{text}");
+    // Nested: one note per level.
+    let a = asm(".macro in v\n.db v\n.endm\n.macro out v\nin v\n.endm\nout 300");
+    let d = &a.diagnostics[0];
+    assert_eq!(d.span.unwrap().line, 7);
+    let notes: Vec<_> = d.notes.iter().map(|n| (n.message.as_str(), n.span.unwrap().line)).collect();
+    assert_eq!(notes, [("in macro `in`", 2), ("called from macro `out`", 5)]);
+}
+
+#[test]
+fn expansions_map_to_the_call_line() {
+    let a = asm(".cpu test8\n.macro m\nnop\nX: nop\n.endm\nS: m\nnop");
+    assert!(a.ok(), "{}", a.render_diagnostics());
+    let lines: Vec<_> = a.lines.iter().map(|r| (r.run, r.len, r.span.line, r.span.col)).collect();
+    assert_eq!(lines, [(0, 2, 6, 4), (2, 1, 7, 1)]);
+    let x = a.symbols.iter().find(|s| s.name == "X").unwrap();
+    assert_eq!(x.defined_at.line, 6);
+}
+
+#[test]
+fn farcall_as_a_macro() {
+    let fc = ".cpu test8\n.macro farcall target\n.assert hasbank(target), \"farcall needs a constant with a bank: use call\"\n.db 0xE7\n.db hasbank(target) ? bank(target) : 0\n.dw target\n.endm\n";
+    assert_eq!(bytes(&format!("{fc}B3RDSK = 0x4008 @ 3\nfarcall B3RDSK")), vec![0xE7, 3, 0x08, 0x40]);
+    let errs = errors(&format!("{fc}MYSUB = 0x4008\nfarcall MYSUB"));
+    assert_eq!(errs, ["assertion failed: farcall needs a constant with a bank: use call"]);
+}
+
 // ---------------------------------------------------------------- golden files
 
 /// Each `tests/golden/X.asm` is assembled with the other files of the folder available; the listing, debug
@@ -390,7 +633,16 @@ fn golden() {
     assert!(!mains.is_empty());
     let mut failed = Vec::new();
     for main in &mains {
-        let a = assemble(main, &mut r.clone(), &Options::default());
+        // `; golden: -D NAME=V -D FLAG` on the first line sets defines.
+        let text = std::fs::read_to_string(dir.join(main)).unwrap();
+        let mut opts = Options::default();
+        if let Some(args) = text.lines().next().and_then(|l| l.strip_prefix("; golden:")) {
+            for d in args.split("-D").map(str::trim).filter(|d| !d.is_empty()) {
+                let (n, v) = d.split_once('=').unwrap_or((d, "1"));
+                opts.defines.push((n.to_string(), crate::parse_value(v).unwrap()));
+            }
+        }
+        let a = assemble(main, &mut r.clone(), &opts);
         let stem = main.trim_end_matches(".asm");
         let hex: String = a
             .outputs

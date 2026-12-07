@@ -112,6 +112,11 @@ fn is_ident_char(c: u8) -> bool {
 
 /// Tokens of one line, up to its comment.
 pub fn lex_line(line: &str) -> Result<Vec<Token>, LexError> {
+    lex_line_ext(line, false)
+}
+
+/// `internal`: a line of a macro expansion, where names may hold an expansion's scope (`delay#3.loop`).
+pub fn lex_line_ext(line: &str, internal: bool) -> Result<Vec<Token>, LexError> {
     let s = line.as_bytes();
     let mut out = Vec::new();
     let mut i = 0;
@@ -126,7 +131,7 @@ pub fn lex_line(line: &str) -> Result<Vec<Token>, LexError> {
         }
         let start = i;
         let tok = if is_ident_start(c) || (c == b'.' && s.get(i + 1).is_some_and(|&n| is_ident_start(n))) {
-            i = lex_ident(s, i)?;
+            i = lex_ident(s, i, internal)?;
             let mut name = line[start..i].to_string();
             // Z80 `af'`: the shadow register pair, not a character literal.
             if name.eq_ignore_ascii_case("af") && s.get(i) == Some(&b'\'') {
@@ -213,13 +218,19 @@ pub fn lex_line(line: &str) -> Result<Vec<Token>, LexError> {
 }
 
 /// `name`, `.local`, `Global.local`: at most one dot after the first character.
-fn lex_ident(s: &[u8], start: usize) -> Result<usize, LexError> {
+fn lex_ident(s: &[u8], start: usize, internal: bool) -> Result<usize, LexError> {
     let mut i = start;
     if s[i] == b'.' {
         i += 1;
     }
     while i < s.len() && is_ident_char(s[i]) {
         i += 1;
+    }
+    if internal && s[start] != b'.' && s.get(i) == Some(&b'#') && s.get(i + 1).is_some_and(u8::is_ascii_digit) {
+        i += 1;
+        while i < s.len() && s[i].is_ascii_digit() {
+            i += 1;
+        }
     }
     if s[start] != b'.' && i < s.len() && s[i] == b'.' {
         if s.get(i + 1).is_some_and(|&n| is_ident_start(n)) {

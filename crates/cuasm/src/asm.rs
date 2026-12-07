@@ -5,18 +5,26 @@
 //! - **pass 1**: sizes (from shapes), addresses, outputs, labels. Values needed here must be defined earlier.
 //! - **pass 2**: evaluate and encode, write the bytes.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::cpu::{self, Cpu, Endian, Env, InsnError};
-use crate::diag::{Diagnostic, Diags, SourceId, Span};
+use crate::diag::{Diagnostic, Diags, Note, SourceId, Span};
 use crate::expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
-use crate::parser::{Body, DataItem, Dir, Line, parse_line};
+use crate::lexer::Tok;
+use crate::parser::{
+    Body, COND_DIRECTIVES, Cond, DIRECTIVES, DataItem, Dir, Head, Line, MacroHead, macro_args, parse_cond, parse_endm,
+    parse_line_ext, parse_macro_head,
+};
 use crate::{
     ADDRESS_LIMIT, Assembly, LineRecord, Options, Output, Phase, Resolver, Row, SourceFile, Symbol, SymbolKind, md5,
 };
 
 const MAX_INCLUDE_DEPTH: usize = 32;
+const MAX_MACRO_DEPTH: usize = 32;
+const MAX_EXPANDED_LINES: usize = 1_000_000;
+/// Source ids from here on name a macro expansion (`Asm::expansions`), whose lines are its expanded text.
+const VIRTUAL: SourceId = 1 << 31;
 
 struct FlatLine {
     src: SourceId,
@@ -26,6 +34,75 @@ struct FlatLine {
     marker: Option<String>,
     /// `.incbin` contents, read during load.
     incbin: Option<Vec<u8>>,
+    /// A line of a branch not taken (syntax §10).
+    skipped: bool,
+    /// A condition's value, 0 or 1, when it was evaluated.
+    cond: Option<i64>,
+    /// The line calls a macro: its expansion follows.
+    call: bool,
+}
+
+/// An open `.if` while lines are read.
+struct CondFrame {
+    span: Span,
+    word: String,
+    /// The lines around the `.if` are assembled.
+    parent: bool,
+    /// The current branch is assembled.
+    active: bool,
+    /// A branch was taken (or the condition failed): later branches are not.
+    taken: bool,
+    seen_else: bool,
+}
+
+/// A `.macro` whose body is being read.
+struct MacroDef {
+    head: Option<MacroHead>,
+    span: Span,
+    body: Vec<(String, SourceId, u32)>,
+    /// Open conditions in the body.
+    depth: i32,
+    ok: bool,
+}
+
+struct Macro {
+    params: Vec<String>,
+    /// The body lines: text, file and line.
+    body: Vec<(String, SourceId, u32)>,
+    /// The name at the definition.
+    span: Span,
+    /// Expansions so far: the N of `NAME#N.local`.
+    count: u32,
+}
+
+/// One expansion of a macro call. Its lines have the source id `VIRTUAL | index`.
+struct Expansion {
+    name: String,
+    /// The call statement (in a file, or in an outer expansion).
+    call: Span,
+    /// Expanded text, and the body line it comes from.
+    lines: Vec<(String, SourceId, u32)>,
+    /// 1 for a call in a file, 2 for a call inside that expansion …
+    depth: u32,
+}
+
+/// Replaces every name token equal to a parameter with its argument, outside strings and comments.
+fn substitute(text: &str, params: &[String], args: &[String]) -> String {
+    let Ok(toks) = crate::lexer::lex_line(text) else { return text.to_string() };
+    let mut out = String::new();
+    let mut at = 0;
+    for t in &toks {
+        if let Tok::Ident(n) = &t.tok
+            && let Some(k) = params.iter().position(|p| p == n)
+        {
+            let a = t.col as usize - 1;
+            out.push_str(&text[at..a]);
+            out.push_str(&args[k]);
+            at = a + t.len as usize;
+        }
+    }
+    out.push_str(&text[at..]);
+    out
 }
 
 #[derive(Default)]
@@ -52,13 +129,17 @@ struct SymDef {
 struct Symbols {
     defs: Vec<SymDef>,
     index: HashMap<String, usize>,
+    /// `-D` names a condition read.
+    used_defines: RefCell<HashSet<String>>,
 }
 
-/// How an expression is evaluated: `$`, and in pass 1 the last statement whose symbols may be used.
+/// How an expression is evaluated: `$`, and in pass 1 the last statement whose symbols may be used. `load`: a
+/// condition, decided while the source is read (syntax §10), with the `-D` values.
 #[derive(Clone, Copy)]
-struct Ctx {
+struct Ctx<'d> {
     dollar: i64,
     limit: Option<usize>,
+    load: Option<&'d [(String, i64)]>,
 }
 
 type EResult = Result<i64, Diagnostic>;
@@ -76,6 +157,12 @@ impl Symbols {
         let span = e.span;
         Ok(match &e.kind {
             ExprKind::Num(v) | ExprKind::Char(v) => *v,
+            ExprKind::Dollar if cx.load.is_some() => {
+                return Err(Diagnostic::error(
+                    Some(span),
+                    "`$` cannot be used in a condition; check addresses with `.assert`",
+                ));
+            }
             ExprKind::Dollar => cx.dollar,
             ExprKind::Paren(a) => self.eval(a, cx)?,
             ExprKind::Sym(name) => self.value_of(name, span, cx)?,
@@ -116,14 +203,62 @@ impl Symbols {
                     self.bank_of(name, a.span, cx)?
                         .ok_or_else(|| Diagnostic::error(Some(a.span), format!("{name} has no bank")))?
                 }
+                Func::HasBank => {
+                    let Some(name) = a.as_sym() else {
+                        return Err(Diagnostic::error(Some(a.span), "`hasbank()` takes a symbol"));
+                    };
+                    let d = self.lookup(name, a.span, cx)?;
+                    let has =
+                        if d.kind == Some(SymbolKind::Const) { d.bank_expr.is_some() } else { d.label_bank.is_some() };
+                    has as i64
+                }
+                Func::Defined => {
+                    let Some(name) = a.as_sym() else {
+                        return Err(Diagnostic::error(Some(a.span), "`defined()` takes a name"));
+                    };
+                    if cx.load.is_none() {
+                        return Err(Diagnostic::error(
+                            Some(span),
+                            "`defined()` can only be used in a condition (`.if`, `.elif`)",
+                        ));
+                    }
+                    self.is_defined(name, cx.load) as i64
+                }
             },
         })
     }
 
+    /// Whether `name` is a symbol defined so far, or a `-D` name (which then counts as used).
+    fn is_defined(&self, name: &str, defines: Option<&[(String, i64)]>) -> bool {
+        if self.index.contains_key(name) {
+            return true;
+        }
+        if defines.is_some_and(|d| d.iter().any(|(n, _)| n == name)) {
+            self.used_defines.borrow_mut().insert(name.to_string());
+            return true;
+        }
+        false
+    }
+
     fn lookup(&self, name: &str, span: Span, cx: Ctx) -> Result<&SymDef, Diagnostic> {
         let Some(d) = self.get(name) else {
+            if cx.load.is_some() {
+                return Err(Diagnostic::error(
+                    Some(span),
+                    format!("`{name}` is not defined above this line; `.ifdef {name}` tests whether it is"),
+                ));
+            }
             return Err(Diagnostic::error(Some(span), format!("undefined symbol `{name}`")));
         };
+        if cx.load.is_some() && d.kind != Some(SymbolKind::Const) {
+            return Err(Diagnostic::error(
+                Some(span),
+                format!(
+                    "`{name}` is a label: its address is known only after the conditions are decided; check addresses with `.assert`"
+                ),
+            )
+            .with_note(Some(d.span), format!("`{name}` is defined here")));
+        }
         if let Some(limit) = cx.limit
             && d.stmt > limit
         {
@@ -137,6 +272,13 @@ impl Symbols {
     }
 
     fn value_of(&self, name: &str, span: Span, cx: Ctx) -> EResult {
+        if let Some(defines) = cx.load
+            && self.get(name).is_none()
+            && let Some((_, v)) = defines.iter().rev().find(|(n, _)| n == name)
+        {
+            self.used_defines.borrow_mut().insert(name.to_string());
+            return Ok(*v);
+        }
         let d = self.lookup(name, span, cx)?;
         if let Some((v, _)) = d.label {
             return Ok(v);
@@ -154,8 +296,14 @@ impl Symbols {
         }
         d.busy.set(true);
         let dollar = d.dollar.get().unwrap_or(0);
-        let r = self.eval(expr, Ctx { dollar, limit: cx.limit });
+        let mut r = self.eval(expr, Ctx { dollar, ..cx });
         d.busy.set(false);
+        if cx.load.is_some()
+            && let Err(e) = r
+        {
+            r = Err(Diagnostic::error(Some(span), format!("`{name}` cannot be used in a condition: {}", e.message))
+                .with_note(Some(d.span), format!("`{name}` is defined here")));
+        }
         if let Ok(v) = r {
             d.cache.set(Some(v));
         }
@@ -176,7 +324,7 @@ impl Symbols {
             };
         }
         match &d.bank_expr {
-            Some(b) => Ok(Some(self.eval(b, Ctx { dollar: d.dollar.get().unwrap_or(0), limit: cx.limit })?)),
+            Some(b) => Ok(Some(self.eval(b, Ctx { dollar: d.dollar.get().unwrap_or(0), ..cx })?)),
             None => Ok(None),
         }
     }
@@ -224,8 +372,8 @@ fn binary(op: BinOp, x: i64, y: i64, span: Span, rspan: Span) -> EResult {
 
 /// Evaluates an expression without symbols or `$` (for `-D`).
 pub(crate) fn eval_constant(e: &Expr) -> Result<i64, String> {
-    let syms = Symbols { defs: Vec::new(), index: HashMap::new() };
-    syms.eval(e, Ctx { dollar: 0, limit: None }).map_err(|d| d.message)
+    let syms = Symbols { defs: Vec::new(), index: HashMap::new(), used_defines: RefCell::default() };
+    syms.eval(e, Ctx { dollar: 0, limit: None, load: None }).map_err(|d| d.message)
 }
 
 /// A byte field: −128..255.
@@ -323,6 +471,13 @@ struct Asm<'a> {
     include_stack: Vec<String>,
     pending_marker: Option<String>,
     incbin_slice: HashMap<usize, (usize, usize)>,
+    macros: HashMap<String, Macro>,
+    expansions: Vec<Expansion>,
+    /// The macros being expanded, outermost first.
+    exp_stack: Vec<String>,
+    expanded_lines: usize,
+    /// The expansion limit was reached: no more expansions.
+    expansion_stopped: bool,
 }
 
 pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) -> Assembly {
@@ -332,7 +487,7 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         sources: Vec::new(),
         source_index: HashMap::new(),
         lines: Vec::new(),
-        syms: Symbols { defs: Vec::new(), index: HashMap::new() },
+        syms: Symbols { defs: Vec::new(), index: HashMap::new(), used_defines: RefCell::default() },
         diags: Diags::new(opts.max_errors),
         cpu: None,
         cpu_span: None,
@@ -347,6 +502,11 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         include_stack: Vec::new(),
         pending_marker: None,
         incbin_slice: HashMap::new(),
+        macros: HashMap::new(),
+        expansions: Vec::new(),
+        exp_stack: Vec::new(),
+        expanded_lines: 0,
+        expansion_stopped: false,
     };
     if let Some(name) = &opts.cpu {
         match cpu::by_name(name) {
@@ -393,64 +553,521 @@ impl<'a> Asm<'a> {
 
     fn load_file(&mut self, id: SourceId, scope: &mut Option<String>) {
         let text = self.sources[id as usize].text.clone();
-        let path = self.sources[id as usize].path.clone();
-        for (n, raw) in text.lines().enumerate() {
-            let line_no = n as u32 + 1;
-            let parsed = match parse_line(raw, id, line_no) {
-                Ok(l) => Some(l),
-                Err(e) => {
-                    self.diags.error(e.span, e.msg);
-                    None
-                }
-            };
-            let idx = self.lines.len();
-            let marker = self.pending_marker.take();
-            self.lines.push(FlatLine { src: id, line: line_no, parsed, marker, incbin: None });
-            self.register(idx, scope);
+        let lines: Vec<String> = text.lines().map(str::to_string).collect();
+        self.load_lines(id, &lines, scope);
+    }
 
-            let Some(Line { body: Body::Dir { dir, span }, .. }) = &self.lines[idx].parsed else { continue };
-            let span = *span;
-            match dir.clone() {
-                Dir::Include(file, file_span) => {
-                    if self.include_stack.len() > MAX_INCLUDE_DEPTH {
-                        self.diags.error(file_span, format!("includes nested deeper than {MAX_INCLUDE_DEPTH}"));
-                        continue;
-                    }
-                    match self.resolver.load(Some(&path), &file) {
-                        Ok(t) => {
-                            if self.include_stack.contains(&t.path) {
-                                self.diags.error(file_span, format!("`{}` includes itself", t.path));
-                                continue;
-                            }
-                            let child = self.add_source(t);
-                            let child_path = self.sources[child as usize].path.clone();
-                            self.pending_marker = Some(format!("; ---- {child_path} (included at line {line_no})"));
-                            self.include_stack.push(child_path);
-                            self.load_file(child, scope);
-                            self.include_stack.pop();
-                            self.pending_marker = Some(format!("; ---- back in {path}"));
-                        }
-                        Err(e) => self.diags.error(file_span, format!("cannot include {file}: {e}")),
-                    }
+    /// The path a line's `.include` and `.incbin` are found from: its file, or for an expanded line the file of the
+    /// macro's body.
+    fn path_of(&self, src: SourceId, line: u32) -> String {
+        let src = if src >= VIRTUAL {
+            self.expansions[(src - VIRTUAL) as usize].lines.get(line as usize - 1).map(|l| l.1).unwrap_or(0)
+        } else {
+            src
+        };
+        self.sources.get(src as usize).map(|s| s.path.clone()).unwrap_or_default()
+    }
+
+    /// The text of a line of a file or of an expansion.
+    fn line_text(&self, src: SourceId, line: u32) -> &str {
+        if src >= VIRTUAL {
+            let e = &self.expansions[(src - VIRTUAL) as usize];
+            return e.lines.get(line as usize - 1).map(|l| l.0.as_str()).unwrap_or("");
+        }
+        self.sources[src as usize].text.lines().nth(line as usize - 1).unwrap_or("")
+    }
+
+    fn push_line(&mut self, src: SourceId, line: u32, parsed: Option<Line>) -> usize {
+        let idx = self.lines.len();
+        let marker = self.pending_marker.take();
+        self.lines.push(FlatLine { src, line, parsed, marker, incbin: None, skipped: false, cond: None, call: false });
+        idx
+    }
+
+    /// Reads lines of a file or of a macro expansion (syntax §10, §11): conditions, macro definitions and calls,
+    /// includes, and every other line parsed and registered.
+    fn load_lines(&mut self, src: SourceId, lines: &[String], scope: &mut Option<String>) {
+        let internal = src >= VIRTUAL;
+        let mut conds: Vec<CondFrame> = Vec::new();
+        let mut def: Option<MacroDef> = None;
+        // Inside a `.macro` … `.endm` of a skipped block: its condition directives are not followed.
+        let mut skip_def = false;
+        for (n, raw) in lines.iter().enumerate() {
+            let line_no = n as u32 + 1;
+            let raw = raw.as_str();
+            let head = Head::of(raw, internal);
+            let word = head.as_ref().map(Head::lower).unwrap_or_default();
+
+            if let Some(d) = &mut def {
+                self.push_line(src, line_no, Some(Line::empty()));
+                if self.def_line(d, head.as_ref(), &word, raw, src, line_no) {
+                    let d = def.take().expect("a definition is open");
+                    self.define_macro(d);
                 }
-                Dir::Incbin { path: file, path_span, .. } => match self.resolver.load_binary(Some(&path), &file) {
+                continue;
+            }
+            let active = conds.last().is_none_or(|c| c.active);
+            if !active && skip_def {
+                skip_def = word != ".endm";
+                let idx = self.push_line(src, line_no, None);
+                self.lines[idx].skipped = true;
+                continue;
+            }
+            if let Some(h) = &head
+                && COND_DIRECTIVES.contains(&word.as_str())
+            {
+                self.cond_line(&mut conds, h, &word, raw, src, line_no, scope);
+                continue;
+            }
+            if !active {
+                skip_def = word == ".macro";
+                let idx = self.push_line(src, line_no, None);
+                self.lines[idx].skipped = true;
+                continue;
+            }
+            if let Some(h) = &head {
+                if word == ".macro" && internal {
+                    self.push_line(src, line_no, Some(Line::empty()));
+                    self.diags.error(h.word_span(src, line_no), "a macro cannot be defined by a macro's expansion");
+                    continue;
+                }
+                if word == ".macro" {
+                    self.push_line(src, line_no, Some(Line::empty()));
+                    let head = match parse_macro_head(h, raw, src, line_no) {
+                        Ok(x) => Some(x),
+                        Err(e) => {
+                            self.diags.error(e.span, e.msg);
+                            None
+                        }
+                    };
+                    let span = h.stmt_span(src, line_no);
+                    def = Some(MacroDef { head, span, body: Vec::new(), depth: 0, ok: true });
+                    continue;
+                }
+                if word == ".endm" {
+                    self.push_line(src, line_no, Some(Line::empty()));
+                    self.diags.error(h.word_span(src, line_no), "`.endm` without `.macro`");
+                    continue;
+                }
+                if !h.is_const() && self.macros.contains_key(h.word()) {
+                    self.call_line(h, raw, src, line_no, scope);
+                    continue;
+                }
+            }
+            self.plain_line(raw, src, line_no, internal, scope);
+        }
+        if let Some(d) = def {
+            self.diags.error(d.span, "`.macro` without `.endm` in this file");
+        }
+        for c in conds {
+            let place = if internal { "this macro body".to_string() } else { self.path_of(src, 1) };
+            self.diags.error(c.span, format!("`{}` is not closed in {place}", c.word));
+        }
+    }
+
+    /// A line that is not a condition, a macro definition or a call.
+    fn plain_line(&mut self, raw: &str, src: SourceId, line_no: u32, internal: bool, scope: &mut Option<String>) {
+        let parsed = match parse_line_ext(raw, src, line_no, internal) {
+            Ok(l) => Some(l),
+            Err(e) => {
+                self.diags.error(e.span, e.msg);
+                None
+            }
+        };
+        let idx = self.push_line(src, line_no, parsed);
+        self.register(idx, scope);
+
+        let Some(Line { body: Body::Dir { dir, span }, .. }) = &self.lines[idx].parsed else { return };
+        let span = *span;
+        match dir.clone() {
+            Dir::Include(_, file_span) if internal => {
+                self.diags.error(file_span, "`.include` cannot be used in a macro expansion");
+            }
+            Dir::Include(file, file_span) => {
+                if self.include_stack.len() > MAX_INCLUDE_DEPTH {
+                    self.diags.error(file_span, format!("includes nested deeper than {MAX_INCLUDE_DEPTH}"));
+                    return;
+                }
+                let path = self.path_of(src, line_no);
+                match self.resolver.load(Some(&path), &file) {
+                    Ok(t) => {
+                        if self.include_stack.contains(&t.path) {
+                            self.diags.error(file_span, format!("`{}` includes itself", t.path));
+                            return;
+                        }
+                        let child = self.add_source(t);
+                        let child_path = self.sources[child as usize].path.clone();
+                        self.pending_marker = Some(format!("; ---- {child_path} (included at line {line_no})"));
+                        self.include_stack.push(child_path);
+                        self.load_file(child, scope);
+                        self.include_stack.pop();
+                        self.pending_marker = Some(format!("; ---- back in {path}"));
+                    }
+                    Err(e) => self.diags.error(file_span, format!("cannot include {file}: {e}")),
+                }
+            }
+            Dir::Incbin { path: file, path_span, .. } => {
+                let path = self.path_of(src, line_no);
+                match self.resolver.load_binary(Some(&path), &file) {
                     Ok(bytes) => self.lines[idx].incbin = Some(bytes),
                     Err(e) => self.diags.error(path_span, format!("cannot read {file}: {e}")),
-                },
-                Dir::Cpu(name, name_span) => self.set_cpu(&name, name_span, span),
-                Dir::Machine(name, _) => match &self.machine {
-                    Some((_, prev)) => {
-                        let prev = *prev;
-                        self.diags.push(
-                            Diagnostic::error(Some(span), "`.machine` is given twice")
-                                .with_note(Some(prev), "first given here"),
-                        )
-                    }
-                    None => self.machine = Some((name, span)),
-                },
-                _ => {}
+                }
+            }
+            Dir::Cpu(name, name_span) => self.set_cpu(&name, name_span, span),
+            Dir::Machine(name, _) => match &self.machine {
+                Some((_, prev)) => {
+                    let prev = *prev;
+                    self.diags.push(
+                        Diagnostic::error(Some(span), "`.machine` is given twice")
+                            .with_note(Some(prev), "first given here"),
+                    )
+                }
+                None => self.machine = Some((name, span)),
+            },
+            _ => {}
+        }
+    }
+
+    // ------------------------------------------------------------------ conditions (syntax §10)
+
+    #[allow(clippy::too_many_arguments)]
+    fn cond_line(
+        &mut self,
+        conds: &mut Vec<CondFrame>,
+        h: &Head,
+        word: &str,
+        raw: &str,
+        src: SourceId,
+        line_no: u32,
+        scope: &Option<String>,
+    ) {
+        let idx = self.push_line(src, line_no, Some(Line::empty()));
+        let span = h.word_span(src, line_no);
+        let opens = matches!(word, ".if" | ".ifdef" | ".ifndef");
+        // Whether the lines around this directive are assembled: only then is it looked at closely.
+        let live = if opens { conds.last().is_none_or(|c| c.active) } else { conds.last().is_none_or(|c| c.parent) };
+        if !opens && conds.is_empty() {
+            self.diags.error(span, format!("`{word}` without `.if`"));
+            return;
+        }
+        if !live {
+            if opens {
+                conds.push(CondFrame {
+                    span,
+                    word: word.to_string(),
+                    parent: false,
+                    active: false,
+                    taken: true,
+                    seen_else: false,
+                });
+            } else if word == ".endif" {
+                conds.pop();
+            }
+            return;
+        }
+        let parsed = match parse_cond(h, raw, src, line_no) {
+            Ok(c) => Some(c),
+            Err(e) => {
+                self.diags.error(e.span, e.msg);
+                None
+            }
+        };
+        if opens {
+            let v = parsed.and_then(|c| self.cond_value(c, idx, scope));
+            self.lines[idx].cond = v.map(|v| (v != 0) as i64);
+            let on = v.is_some_and(|v| v != 0);
+            conds.push(CondFrame {
+                span,
+                word: word.to_string(),
+                parent: true,
+                active: on,
+                taken: v.is_none() || on,
+                seen_else: false,
+            });
+            return;
+        }
+        let top = conds.last_mut().expect("checked above");
+        match word {
+            ".endif" => {
+                conds.pop();
+            }
+            ".else" => {
+                if top.seen_else {
+                    self.diags.error(span, "`.else` after `.else`");
+                    top.active = false;
+                    return;
+                }
+                top.seen_else = true;
+                top.active = !top.taken;
+                top.taken = true;
+            }
+            _ => {
+                if top.seen_else {
+                    self.diags.error(span, "`.elif` after `.else`");
+                    top.active = false;
+                    return;
+                }
+                if top.taken {
+                    top.active = false;
+                    return;
+                }
+                let v = parsed.and_then(|c| self.cond_value(c, idx, scope));
+                self.lines[idx].cond = v.map(|v| (v != 0) as i64);
+                let on = v.is_some_and(|v| v != 0);
+                let top = conds.last_mut().expect("checked above");
+                top.active = on;
+                top.taken = v.is_none() || on;
             }
         }
+    }
+
+    /// The value of a condition; None after an error (reported).
+    fn cond_value(&mut self, c: Cond, idx: usize, scope: &Option<String>) -> Option<i64> {
+        let opts = self.opts;
+        match c {
+            Cond::If(mut e) | Cond::Elif(mut e) => {
+                let mut ok = true;
+                e.map_syms(&mut |name, span| {
+                    if name.starts_with('.') {
+                        match scope {
+                            Some(s) => *name = format!("{s}{name}"),
+                            None => {
+                                self.diags.error(span, format!("local name `{name}` has no global label before it"));
+                                ok = false;
+                            }
+                        }
+                    }
+                });
+                if !ok {
+                    return None;
+                }
+                let cx = Ctx { dollar: 0, limit: Some(idx), load: Some(opts.defines.as_slice()) };
+                match self.syms.eval(&e, cx) {
+                    Ok(v) => Some(v),
+                    Err(d) => {
+                        self.diags.push(d);
+                        None
+                    }
+                }
+            }
+            Cond::Ifdef(not, mut name, span) => {
+                if name.starts_with('.') {
+                    match scope {
+                        Some(s) => name = format!("{s}{name}"),
+                        None => {
+                            self.diags.error(span, format!("local name `{name}` has no global label before it"));
+                            return None;
+                        }
+                    }
+                }
+                let defined = self.syms.is_defined(&name, Some(opts.defines.as_slice()));
+                Some((defined != not) as i64)
+            }
+            Cond::Else | Cond::Endif => None,
+        }
+    }
+
+    // ------------------------------------------------------------------ macros (syntax §11)
+
+    /// One line of a macro definition; true at its `.endm`.
+    fn def_line(
+        &mut self,
+        d: &mut MacroDef,
+        h: Option<&Head>,
+        word: &str,
+        raw: &str,
+        src: SourceId,
+        line: u32,
+    ) -> bool {
+        if let Err(e) = crate::lexer::lex_line(raw) {
+            self.diags.error(Span::new(src, line, e.col, e.len), e.msg);
+            d.ok = false;
+            return false;
+        }
+        let Some(h) = h else {
+            d.body.push((raw.to_string(), src, line));
+            return false;
+        };
+        match word {
+            ".endm" => {
+                if let Err(e) = parse_endm(h, raw, src, line) {
+                    self.diags.error(e.span, e.msg);
+                }
+                if d.depth > 0 {
+                    self.diags.error(h.word_span(src, line), "the body's conditions are not closed: `.endif` missing");
+                    d.ok = false;
+                }
+                return true;
+            }
+            ".macro" => {
+                self.diags.error(h.word_span(src, line), "a macro cannot be defined inside another (`.endm` missing?)");
+                d.ok = false;
+            }
+            ".include" => {
+                self.diags.error(h.word_span(src, line), "`.include` cannot be used in a macro body");
+                d.ok = false;
+            }
+            ".if" | ".ifdef" | ".ifndef" => d.depth += 1,
+            ".endif" => {
+                d.depth -= 1;
+                if d.depth < 0 {
+                    self.diags.error(h.word_span(src, line), "`.endif` without `.if` in this macro body");
+                    d.ok = false;
+                    d.depth = 0;
+                }
+            }
+            _ => {}
+        }
+        d.body.push((raw.to_string(), src, line));
+        false
+    }
+
+    fn define_macro(&mut self, d: MacroDef) {
+        let Some(((name, name_span), params)) = d.head else { return };
+        if !d.ok {
+            return;
+        }
+        let mut ok = self.check_macro_name(&name, name_span, "a macro");
+        for (i, (p, ps)) in params.iter().enumerate() {
+            ok &= self.check_macro_name(p, *ps, "a parameter");
+            if params[..i].iter().any(|(q, _)| q == p) {
+                self.diags.error(*ps, format!("parameter `{p}` is given twice"));
+                ok = false;
+            }
+        }
+        if !ok {
+            return;
+        }
+        let params: Vec<String> = params.into_iter().map(|(p, _)| p).collect();
+        if let Some(m) = self.macros.get(&name) {
+            let same = m.params == params
+                && m.body.len() == d.body.len()
+                && m.body.iter().zip(&d.body).all(|(a, b)| a.0 == b.0);
+            if !same {
+                let first = m.span;
+                self.diags.push(
+                    Diagnostic::error(Some(name_span), format!("macro `{name}` is already defined, differently"))
+                        .with_note(Some(first), "first defined here"),
+                );
+            }
+            return;
+        }
+        self.macros.insert(name, Macro { params, body: d.body, span: name_span, count: 0 });
+    }
+
+    /// A macro or parameter name may not be a mnemonic or register of the CPU.
+    fn check_macro_name(&mut self, name: &str, span: Span, what: &str) -> bool {
+        let Some(c) = self.cpu else { return true };
+        let clash = if c.is_mnemonic(name) {
+            "a mnemonic"
+        } else if c.is_register(name) {
+            "a register"
+        } else {
+            return true;
+        };
+        self.diags.error(span, format!("`{name}` is {clash} of cpu {}; it cannot be {what}", c.name()));
+        false
+    }
+
+    /// A line that calls a macro: its labels, then the expansion.
+    fn call_line(&mut self, h: &Head, raw: &str, src: SourceId, line_no: u32, scope: &mut Option<String>) {
+        let word_col = h.toks[h.word].col as usize;
+        let labels = raw.get(..word_col - 1).unwrap_or("");
+        let parsed = match parse_line_ext(labels, src, line_no, src >= VIRTUAL) {
+            Ok(l) => Some(l),
+            Err(e) => {
+                self.diags.error(e.span, e.msg);
+                None
+            }
+        };
+        let idx = self.push_line(src, line_no, parsed);
+        self.lines[idx].call = true;
+        self.register(idx, scope);
+        self.expand(h, raw, src, line_no, scope);
+    }
+
+    fn expand(&mut self, h: &Head, raw: &str, src: SourceId, line_no: u32, scope: &Option<String>) {
+        if self.expansion_stopped {
+            return;
+        }
+        let name = h.word().to_string();
+        let call = h.stmt_span(src, line_no);
+        if self.exp_stack.contains(&name) {
+            let chain: Vec<&str> = self.exp_stack.iter().map(String::as_str).chain([name.as_str()]).collect();
+            let from = self.exp_stack.iter().position(|n| *n == name).unwrap_or(0);
+            self.diags.error(call, format!("macro `{name}` calls itself: {}", chain[from..].join(" → ")));
+            return;
+        }
+        if self.exp_stack.len() >= MAX_MACRO_DEPTH {
+            self.diags.error(call, format!("macro calls nested deeper than {MAX_MACRO_DEPTH}"));
+            return;
+        }
+        let m = &self.macros[&name];
+        let (params, body) = (m.params.clone(), m.body.clone());
+
+        // Arguments: the text of each, local names made full in the caller's scope.
+        let ranges = macro_args(h);
+        if ranges.len() != params.len() {
+            let takes = match params.len() {
+                0 => "no arguments".to_string(),
+                1 => "1 argument".to_string(),
+                n => format!("{n} arguments"),
+            };
+            self.diags.error(call, format!("macro `{name}` takes {takes}, {} given", ranges.len()));
+            return;
+        }
+        let mut args = Vec::with_capacity(ranges.len());
+        for (k, r) in ranges.into_iter().enumerate() {
+            if r.is_empty() {
+                self.diags.error(call, format!("argument {} of macro `{name}` is empty", k + 1));
+                return;
+            }
+            let mut text = String::new();
+            let mut at = h.toks[r.start].col as usize - 1;
+            for t in &h.toks[r.clone()] {
+                let (a, b) = (t.col as usize - 1, (t.col + t.len) as usize - 1);
+                text.push_str(&raw[at..a]);
+                match &t.tok {
+                    Tok::Ident(n) if n.starts_with('.') && !DIRECTIVES.contains(&n.to_ascii_lowercase().as_str()) => {
+                        match scope {
+                            Some(s) => text.push_str(&format!("{s}{n}")),
+                            None => {
+                                self.diags.error(
+                                    Span::new(src, line_no, t.col, t.len),
+                                    format!("local name `{n}` has no global label before it"),
+                                );
+                                return;
+                            }
+                        }
+                    }
+                    _ => text.push_str(&raw[a..b]),
+                }
+                at = b;
+            }
+            args.push(text);
+        }
+
+        self.expanded_lines += body.len();
+        if self.expanded_lines > MAX_EXPANDED_LINES {
+            self.diags.error(call, format!("macro expansions grow beyond {MAX_EXPANDED_LINES} lines"));
+            self.expansion_stopped = true;
+            return;
+        }
+        let m = self.macros.get_mut(&name).expect("looked up above");
+        m.count += 1;
+        let count = m.count;
+
+        let mut lines = Vec::with_capacity(body.len());
+        for (text, bsrc, bline) in &body {
+            lines.push((substitute(text, &params, &args), *bsrc, *bline));
+        }
+        let texts: Vec<String> = lines.iter().map(|l| l.0.clone()).collect();
+        let id = VIRTUAL | self.expansions.len() as SourceId;
+        self.expansions.push(Expansion { name: name.clone(), call, lines, depth: self.exp_stack.len() as u32 + 1 });
+        self.exp_stack.push(name.clone());
+        let mut inner = Some(format!("{name}#{count}"));
+        self.load_lines(id, &texts, &mut inner);
+        self.exp_stack.pop();
     }
 
     fn set_cpu(&mut self, name: &str, name_span: Span, span: Span) {
@@ -471,11 +1088,68 @@ impl<'a> Asm<'a> {
         }
         self.cpu = Some(c);
         self.cpu_span = Some(span);
+        let mut defined: Vec<(String, Span)> = self.macros.iter().map(|(n, m)| (n.clone(), m.span)).collect();
+        defined.sort_by_key(|(_, s)| (s.source, s.line));
+        for (n, s) in defined {
+            if !self.check_macro_name(&n, s, "a macro") {
+                self.macros.remove(&n);
+            }
+        }
+    }
+
+    /// The outermost expansion a line belongs to.
+    fn root_expansion(&self, mut src: SourceId) -> Option<usize> {
+        if src < VIRTUAL {
+            return None;
+        }
+        loop {
+            let i = (src - VIRTUAL) as usize;
+            src = self.expansions[i].call.source;
+            if src < VIRTUAL {
+                return Some(i);
+            }
+        }
+    }
+
+    /// The call line in a file a place in an expansion stands for.
+    fn place(&self, mut s: Span) -> Span {
+        while s.source >= VIRTUAL {
+            s = self.expansions[(s.source - VIRTUAL) as usize].call;
+        }
+        s
+    }
+
+    /// A place in an expansion as the source has it: the call line, and a note per level (syntax §8).
+    fn resolve(&self, mut s: Span) -> (Span, Vec<Note>) {
+        let mut notes = Vec::new();
+        while s.source >= VIRTUAL {
+            let e = &self.expansions[(s.source - VIRTUAL) as usize];
+            if let Some((_, bsrc, bline)) = e.lines.get(s.line as usize - 1) {
+                let text = self.line_text(*bsrc, *bline);
+                let at = match Head::of(text, false) {
+                    Some(h) => {
+                        let first = &h.toks[0];
+                        let last = h.toks.last().unwrap_or(first);
+                        Span::new(*bsrc, *bline, first.col, last.col + last.len - first.col)
+                    }
+                    None => {
+                        let col = text.len() - text.trim_start().len() + 1;
+                        Span::new(*bsrc, *bline, col as u32, text.trim().len().max(1) as u32)
+                    }
+                };
+                let what = if notes.is_empty() { "in macro" } else { "called from macro" };
+                notes.push(Note { span: Some(at), message: format!("{what} `{}`", e.name) });
+            }
+            s = e.call;
+        }
+        (s, notes)
     }
 
     /// Makes local names full and records the line's symbol definitions.
     fn register(&mut self, idx: usize, scope: &mut Option<String>) {
         let Some(mut line) = self.lines[idx].parsed.take() else { return };
+        // In an expansion every `.x` belongs to the expansion: a label there starts no scope.
+        let starts_scope = self.lines[idx].src < VIRTUAL;
         let mut labels = Vec::new();
         for mut l in std::mem::take(&mut line.labels) {
             if l.name.starts_with('.') {
@@ -488,7 +1162,9 @@ impl<'a> Asm<'a> {
                 }
                 self.define(idx, &l.name, SymbolKind::Local, l.span, None, None);
             } else {
-                *scope = Some(l.name.clone());
+                if starts_scope {
+                    *scope = Some(l.name.clone());
+                }
                 self.define(idx, &l.name, SymbolKind::Label, l.span, None, None);
             }
             labels.push(l);
@@ -626,7 +1302,7 @@ impl<'a> Asm<'a> {
     }
 
     fn eval1(&mut self, e: &Expr, stmt: usize) -> Option<i64> {
-        let cx = Ctx { dollar: self.run_now() as i64, limit: Some(stmt) };
+        let cx = Ctx { dollar: self.run_now() as i64, limit: Some(stmt), load: None };
         match self.syms.eval(e, cx) {
             Ok(v) => Some(v),
             Err(d) => {
@@ -761,6 +1437,15 @@ impl<'a> Asm<'a> {
                 (true, 0, false)
             }
             Body::Insn { mnem, span, ops } => {
+                let word = self.span_text(*span);
+                if let Some(m) = self.macros.get(&word) {
+                    let def = m.span;
+                    self.diags.push(
+                        Diagnostic::error(Some(*span), format!("macro `{word}` is used before its definition"))
+                            .with_note(Some(def), "defined here"),
+                    );
+                    return (false, 0, false);
+                }
                 let Some(c) = self.cpu else {
                     self.diags.error(*span, "no cpu: start the source with `.cpu NAME` or pass --cpu");
                     return (false, 0, false);
@@ -1044,17 +1729,32 @@ impl<'a> Asm<'a> {
         let mut bufs: Vec<Option<Vec<u8>>> =
             self.outs.iter().map(|o| o.range.map(|(s, e)| vec![o.fill; (e - s) as usize])).collect();
         let mut rows = Vec::with_capacity(self.lines.len());
-        let mut records = Vec::new();
+        let mut records: Vec<LineRecord> = Vec::new();
+        let mut roots: Vec<Option<usize>> = Vec::new();
         for i in 0..self.lines.len() {
             let p = self.layout[i];
             let fl = &self.lines[i];
-            let mut row = Row { src: fl.src, line: fl.line, marker: fl.marker.clone(), ..Default::default() };
+            let mut row = Row {
+                src: fl.src,
+                line: fl.line,
+                marker: fl.marker.clone(),
+                skipped: fl.skipped,
+                cond: fl.cond.map(|v| v != 0),
+                ..Default::default()
+            };
+            if fl.src >= VIRTUAL {
+                let depth = self.expansions[(fl.src - VIRTUAL) as usize].depth;
+                row.expansion = Some((self.line_text(fl.src, fl.line).to_string(), depth));
+                let at = self.place(Span::new(fl.src, fl.line, 1, 1));
+                (row.src, row.line) = (at.source, at.line);
+            }
+            let call = fl.call;
             let Some(line) = self.lines[i].parsed.take() else {
                 rows.push(row);
                 continue;
             };
-            let cx = Ctx { dollar: p.run as i64, limit: None };
-            if !line.labels.is_empty() {
+            let cx = Ctx { dollar: p.run as i64, limit: None, load: None };
+            if !line.labels.is_empty() || call {
                 row.addr = Some((p.out, p.load, p.run));
             }
             let mut bytes: Option<Vec<u8>> = None;
@@ -1104,7 +1804,23 @@ impl<'a> Asm<'a> {
                 {
                     let off = (p.load - start) as usize;
                     buf[off..off + b.len()].copy_from_slice(&b);
-                    records.push(LineRecord { output: fi, load: p.load, run: p.run, len: p.size, span });
+                    // An expansion's adjacent bytes form one record: the debugger steps over a call (syntax §9).
+                    let root = self.root_expansion(span.source);
+                    match records.last_mut() {
+                        Some(r)
+                            if root.is_some()
+                                && roots.last() == Some(&root)
+                                && r.output == fi
+                                && r.load + r.len == p.load
+                                && r.run + r.len == p.run =>
+                        {
+                            r.len += p.size
+                        }
+                        _ => {
+                            records.push(LineRecord { output: fi, load: p.load, run: p.run, len: p.size, span });
+                            roots.push(root);
+                        }
+                    }
                 }
                 row.addr = Some((p.out, p.load, p.run));
                 if row.elided > 0 {
@@ -1146,7 +1862,7 @@ impl<'a> Asm<'a> {
         if d.kind != Some(SymbolKind::Const) {
             return None;
         }
-        let v = match self.syms.value_of(name, span, Ctx { dollar: 0, limit: None }) {
+        let v = match self.syms.value_of(name, span, Ctx { dollar: 0, limit: None, load: None }) {
             Ok(v) => v,
             Err(e) => {
                 self.diags.push(e);
@@ -1155,7 +1871,7 @@ impl<'a> Asm<'a> {
         };
         if d.stmt == i {
             if let Some(b) = &d.bank_expr
-                && let Err(e) = self.syms.eval(b, Ctx { dollar: d.dollar.get().unwrap_or(0), limit: None })
+                && let Err(e) = self.syms.eval(b, Ctx { dollar: d.dollar.get().unwrap_or(0), limit: None, load: None })
             {
                 self.diags.push(e);
             }
@@ -1164,7 +1880,7 @@ impl<'a> Asm<'a> {
         // A repeated definition: the same value, or an error.
         let (_, e, dspan) = d.dups.iter().find(|(s, _, _)| *s == i)?.clone();
         let first = d.span;
-        match self.syms.eval(&e, Ctx { dollar: self.layout[i].run as i64, limit: None }) {
+        match self.syms.eval(&e, Ctx { dollar: self.layout[i].run as i64, limit: None, load: None }) {
             Ok(w) if w == v => Some(w),
             Ok(w) => {
                 self.diags.push(
@@ -1199,8 +1915,7 @@ impl<'a> Asm<'a> {
     }
 
     fn span_text(&self, s: Span) -> String {
-        let text = &self.sources[s.source as usize].text;
-        let line = text.lines().nth(s.line as usize - 1).unwrap_or("");
+        let line = self.line_text(s.source, s.line);
         let a = (s.col as usize - 1).min(line.len());
         let b = (a + s.len as usize).min(line.len());
         line.get(a..b).unwrap_or("").to_string()
@@ -1317,7 +2032,8 @@ impl<'a> Asm<'a> {
 
     // ------------------------------------------------------------------ results
 
-    fn finish(mut self, outputs: Vec<Output>, rows: Vec<Row>, records: Vec<LineRecord>) -> Assembly {
+    fn finish(mut self, outputs: Vec<Output>, rows: Vec<Row>, mut records: Vec<LineRecord>) -> Assembly {
+        self.defines_used.extend(self.syms.used_defines.borrow().iter().cloned());
         for (name, _) in &self.opts.defines {
             if !self.defines_used.contains(name) {
                 self.diags.push(Diagnostic::warning(None, format!("-D {name}: the source has no `{name} ?= …`")));
@@ -1326,7 +2042,7 @@ impl<'a> Asm<'a> {
         let mut symbols = Vec::new();
         for d in &self.syms.defs {
             let Some(kind) = d.kind else { continue };
-            let cx = Ctx { dollar: 0, limit: None };
+            let cx = Ctx { dollar: 0, limit: None, load: None };
             let (value, bank, output) = match d.label {
                 Some((v, o)) => (v, d.label_bank, self.outs[o].final_index),
                 None if kind == SymbolKind::Const => {
@@ -1338,14 +2054,17 @@ impl<'a> Asm<'a> {
                         }
                     };
                     let bank = match &d.bank_expr {
-                        Some(b) => self.syms.eval(b, Ctx { dollar: d.dollar.get().unwrap_or(0), limit: None }).ok(),
+                        Some(b) => {
+                            self.syms.eval(b, Ctx { dollar: d.dollar.get().unwrap_or(0), limit: None, load: None }).ok()
+                        }
                         None => None,
                     };
                     (v, bank, None)
                 }
                 None => continue, // a label pass 1 never placed (its line failed)
             };
-            symbols.push(Symbol { name: d.name.clone(), value, bank, output, kind, defined_at: d.span });
+            let defined_at = self.place(d.span);
+            symbols.push(Symbol { name: d.name.clone(), value, bank, output, kind, defined_at });
         }
         let phases =
             self.phases.iter().filter_map(|p| Some(Phase { output: self.outs[p.output].final_index?, ..*p })).collect();
@@ -1354,11 +2073,34 @@ impl<'a> Asm<'a> {
         for (i, l) in self.lines.iter().enumerate() {
             order.entry((l.src, l.line)).or_insert(i);
         }
-        let mut diagnostics = self.diags.list;
+        let mut diagnostics = std::mem::take(&mut self.diags.list);
         diagnostics.sort_by_key(|d| match d.span {
             Some(s) => order.get(&(s.source, s.line)).copied().unwrap_or(usize::MAX - 1),
             None => usize::MAX,
         });
+        // Places in expansions become the call lines, with the macro notes (syntax §8).
+        let mut seen = HashSet::new();
+        diagnostics.retain_mut(|d| {
+            if let Some(s) = d.span
+                && s.source >= VIRTUAL
+            {
+                let (at, mut notes) = self.resolve(s);
+                d.span = Some(at);
+                notes.append(&mut d.notes);
+                d.notes = notes;
+            }
+            for n in &mut d.notes {
+                if let Some(s) = n.span
+                    && s.source >= VIRTUAL
+                {
+                    n.span = Some(self.place(s));
+                }
+            }
+            seen.insert((d.span, d.message.clone()))
+        });
+        for r in &mut records {
+            r.span = self.place(r.span);
+        }
         Assembly {
             cpu: self.cpu.map(|c| c.name().to_string()),
             machine: self.machine.as_ref().map(|(m, _)| m.clone()),
@@ -1381,7 +2123,7 @@ struct Env2<'s> {
 
 impl Env for Env2<'_> {
     fn eval(&mut self, e: &Expr) -> Result<i64, InsnError> {
-        self.syms.eval(e, Ctx { dollar: self.pc, limit: None }).map_err(|d| {
+        self.syms.eval(e, Ctx { dollar: self.pc, limit: None, load: None }).map_err(|d| {
             self.diags.push(d);
             InsnError::Reported
         })

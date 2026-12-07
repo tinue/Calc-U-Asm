@@ -1,0 +1,62 @@
+cuasm 0.1.0   macro.asm   cpu sc61860
+
+  Line  Addr  Bytes        Source
+     1                     ; Macros (syntax §11): arguments, locals per expansion, nesting, a condition in a body, the listing and the
+     2                     ; debug info on the call line.
+     3                             .cpu    sc61860
+     4  8030                       .org    0x8030
+     5                             .include "macro.inc"
+                           ; ---- macro.inc (included at line 5)
+     1                     ; Macro definitions in an include.
+     2                             .macro  loadab  a_val, b_val
+     3                             lia     a_val
+     4                             lib     b_val
+     5                             .endm
+     6
+     7                             .macro  delay   n
+     8                             .if     n > 1
+     9                             lii     n - 1
+    10                     .loop:  decb
+    11                             jrnzm   .loop
+    12                             .else
+    13                             nopw
+    14                             .endif
+    15                             .endm
+    16
+    17                             .macro  table   k, s, v
+    18                             .db     k, s
+    19                             .dw     v
+    20                             .endm
+                           ; ---- back in macro.asm
+     6
+     7  8030               START:  loadab  0x12, 0x34      ; A and B
+        8030  02 12        + lia     0x12
+        8032  03 34        + lib     0x34
+     8  8034                       delay   3
+              =1           + .if     3 > 1
+        8034  00 02        + lii     3 - 1
+        8036  C3           + .loop:  decb
+        8037  29 02        + jrnzm   .loop
+                           + .else
+        skip               + nopw
+                           + .endif
+     9  8039                       delay   1
+              =0           + .if     1 > 1
+        skip               + lii     1 - 1
+        skip               + .loop:  decb
+        skip               + jrnzm   .loop
+                           + .else
+        8039  4D           + nopw
+                           + .endif
+    10  803A                       table   'A', "BC", lo(START)
+        803A  41 42 43     + .db     'A', "BC"
+        803D  00 30        + .dw     lo(START)
+    11  803F  37                   rtn
+
+Symbols by name
+  START         8030  label  macro.asm:7
+  delay#1.loop  8036  local  macro.asm:8
+
+Symbols by value
+  START         8030  label  macro.asm:7
+  delay#1.loop  8036  local  macro.asm:8

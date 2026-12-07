@@ -1,0 +1,26 @@
+{
+  "format": "calcu-asm-debug",
+  "version": 1,
+  "tool": "cuasm 0.1.0",
+  "cpu": "sc61860",
+  "sources": [
+    {"id": 0, "path": "macro.asm", "md5": "8942cf65c2dc03a426f2185ae7089e7a"},
+    {"id": 1, "path": "macro.inc", "md5": "4fb12f0d5b54e356e97c854f27a270be"}
+  ],
+  "outputs": [
+    {"bank": null, "number": null, "file": "macro.bin", "start": 32816, "size": 16, "md5": "29fddff2adad19c9a5a3e237e2a53d26"}
+  ],
+  "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
+  "lines": [
+    [0, 32816, 4, 0, 7, 9],
+    [0, 32820, 5, 0, 8, 9],
+    [0, 32825, 1, 0, 9, 9],
+    [0, 32826, 5, 0, 10, 9],
+    [0, 32831, 1, 0, 11, 9]
+  ],
+  "phases": [],
+  "symbols": [
+    {"name": "START", "value": 32816, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 7},
+    {"name": "delay#1.loop", "value": 32822, "bank": null, "output": 0, "kind": "local", "source": 0, "line": 8}
+  ]
+}

@@ -2,7 +2,7 @@
 
 use crate::diag::{SourceId, Span};
 use crate::expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
-use crate::lexer::{LexError, P, Tok, Token, lex_line};
+use crate::lexer::{LexError, P, Tok, Token, lex_line, lex_line_ext};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Label {
@@ -70,6 +70,13 @@ pub struct Line {
     pub body: Body,
 }
 
+impl Line {
+    /// A line with nothing to assemble (a condition, a macro definition's line).
+    pub fn empty() -> Line {
+        Line { labels: Vec::new(), body: Body::Empty }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParseError {
     pub span: Span,
@@ -78,8 +85,11 @@ pub struct ParseError {
 
 pub const DIRECTIVES: &[&str] = &[
     ".cpu", ".machine", ".case", ".org", ".bank", ".phase", ".dephase", ".include", ".incbin", ".db", ".byte", ".dw",
-    ".word", ".ds", ".assert",
+    ".word", ".ds", ".assert", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro", ".endm",
 ];
+
+/// The condition directives (syntax §10), which the loader handles.
+pub const COND_DIRECTIVES: &[&str] = &[".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef"];
 
 /// Old directives, mapped to the hint the error gives.
 fn old_directive(word: &str) -> Option<&'static str> {
@@ -411,8 +421,14 @@ pub fn parse_expr_text(text: &str) -> Result<Expr, String> {
     Ok(e)
 }
 
+#[cfg(test)]
 pub fn parse_line(text: &str, source: SourceId, line: u32) -> Result<Line, ParseError> {
-    let toks = lex_line(text)
+    parse_line_ext(text, source, line, false)
+}
+
+/// `internal`: a line of a macro expansion (names may hold an expansion's scope).
+pub fn parse_line_ext(text: &str, source: SourceId, line: u32, internal: bool) -> Result<Line, ParseError> {
+    let toks = lex_line_ext(text, internal)
         .map_err(|LexError { col, len, msg }| ParseError { span: Span::new(source, line, col, len), msg })?;
     let mut c = Cursor { toks: &toks, pos: 0, source, line, line_len: text.trim_end().len() as u32 };
     let mut labels = Vec::new();
@@ -491,6 +507,151 @@ pub fn parse_line(text: &str, source: SourceId, line: u32) -> Result<Line, Parse
     }
     c.expect_end()?;
     Ok(Line { labels, body: Body::Insn { mnem: lower, span: here, ops } })
+}
+
+/// A lexed line and the index of its statement word (the first token after any `label:` pairs), when that
+/// token is a name. None when the line does not lex or has no such word.
+pub struct Head {
+    pub toks: Vec<Token>,
+    pub word: usize,
+}
+
+impl Head {
+    pub fn of(text: &str, internal: bool) -> Option<Head> {
+        let toks = lex_line_ext(text, internal).ok()?;
+        let mut w = 0;
+        while let (Some(Tok::Ident(_)), Some(Tok::Punct(P::Colon))) =
+            (toks.get(w).map(|t| &t.tok), toks.get(w + 1).map(|t| &t.tok))
+        {
+            w += 2;
+        }
+        matches!(toks.get(w).map(|t| &t.tok), Some(Tok::Ident(_))).then_some(Head { toks, word: w })
+    }
+
+    pub fn word(&self) -> &str {
+        match &self.toks[self.word].tok {
+            Tok::Ident(n) => n,
+            _ => "",
+        }
+    }
+
+    /// The statement word in lower case.
+    pub fn lower(&self) -> String {
+        self.word().to_ascii_lowercase()
+    }
+
+    /// Whether the word is followed by `=` or `?=` (a constant, never a call).
+    pub fn is_const(&self) -> bool {
+        matches!(self.toks.get(self.word + 1).map(|t| &t.tok), Some(Tok::Punct(P::Assign | P::QAssign)))
+    }
+
+    pub fn word_span(&self, source: SourceId, line: u32) -> Span {
+        let t = &self.toks[self.word];
+        Span::new(source, line, t.col, t.len)
+    }
+
+    /// From the word to the last token.
+    pub fn stmt_span(&self, source: SourceId, line: u32) -> Span {
+        let t = &self.toks[self.word];
+        let last = self.toks.last().unwrap_or(t);
+        Span::new(source, line, t.col, last.col + last.len - t.col)
+    }
+
+    fn cursor(&self, source: SourceId, line: u32, text: &str) -> Cursor<'_> {
+        Cursor { toks: &self.toks, pos: self.word + 1, source, line, line_len: text.trim_end().len() as u32 }
+    }
+
+    fn no_label(&self, source: SourceId, line: u32, what: &str) -> Result<(), ParseError> {
+        if self.word == 0 {
+            return Ok(());
+        }
+        let t = &self.toks[0];
+        Err(ParseError {
+            span: Span::new(source, line, t.col, t.len),
+            msg: format!("`{what}` stands alone: no label on its line"),
+        })
+    }
+}
+
+/// A condition directive (syntax §10).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cond {
+    If(Expr),
+    Elif(Expr),
+    Else,
+    Endif,
+    /// `.ifdef` (false) or `.ifndef` (true), and the name.
+    Ifdef(bool, String, Span),
+}
+
+/// Parses a line whose word is one of [`COND_DIRECTIVES`].
+pub fn parse_cond(h: &Head, text: &str, source: SourceId, line: u32) -> Result<Cond, ParseError> {
+    let word = h.lower();
+    h.no_label(source, line, &word)?;
+    let mut c = h.cursor(source, line, text);
+    let cond = match word.as_str() {
+        ".if" => Cond::If(c.expr()?),
+        ".elif" => Cond::Elif(c.expr()?),
+        ".else" => Cond::Else,
+        ".endif" => Cond::Endif,
+        _ => {
+            let (n, s) = c.name("a name")?;
+            Cond::Ifdef(word == ".ifndef", n, s)
+        }
+    };
+    c.expect_end()?;
+    Ok(cond)
+}
+
+/// `.macro NAME [param {, param}]`: the name and the parameters, with their spans.
+pub type MacroHead = ((String, Span), Vec<(String, Span)>);
+
+pub fn parse_macro_head(h: &Head, text: &str, source: SourceId, line: u32) -> Result<MacroHead, ParseError> {
+    h.no_label(source, line, ".macro")?;
+    let mut c = h.cursor(source, line, text);
+    let plain = |c: &mut Cursor, what: &str| -> PResult<(String, Span)> {
+        let (n, s) = c.name(what)?;
+        if n.contains('.') {
+            return c.error(s, format!("`{n}`: {what} has no `.`"));
+        }
+        Ok((n, s))
+    };
+    let name = plain(&mut c, "a macro name")?;
+    let mut params = Vec::new();
+    if !c.at_end() {
+        params = c.list(|c| plain(c, "a parameter name"))?;
+    }
+    c.expect_end()?;
+    Ok((name, params))
+}
+
+/// `.endm`: no label, nothing after it.
+pub fn parse_endm(h: &Head, text: &str, source: SourceId, line: u32) -> Result<(), ParseError> {
+    h.no_label(source, line, ".endm")?;
+    h.cursor(source, line, text).expect_end()
+}
+
+/// The arguments of a macro call: token index ranges after the word, split at commas outside `( )`.
+pub fn macro_args(h: &Head) -> Vec<std::ops::Range<usize>> {
+    let from = h.word + 1;
+    if from >= h.toks.len() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let (mut start, mut depth) = (from, 0i32);
+    for (i, t) in h.toks.iter().enumerate().skip(from) {
+        match t.tok {
+            Tok::Punct(P::LParen) => depth += 1,
+            Tok::Punct(P::RParen) => depth -= 1,
+            Tok::Punct(P::Comma) if depth <= 0 => {
+                out.push(start..i);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(start..h.toks.len());
+    out
 }
 
 #[cfg(test)]

@@ -42,14 +42,26 @@ pub(crate) fn listing(a: &Assembly) -> String {
         if let Some(m) = &r.marker {
             let _ = writeln!(out, "{blank_left}{m}");
         }
-        let text = texts[r.src as usize].get(r.line as usize - 1).copied().unwrap_or("").trim_end();
-        let addr_col = r.addr.filter(|_| !r.hide_addr).map(|(_, l, ru)| addr(l, ru)).unwrap_or_default();
-        let first = &r.bytes[..r.bytes.len().min(BYTES_PER_ROW)];
-        let bytes_col = match r.value {
-            Some(v) => format!("={}", fmt_value(v)),
-            None => hex_bytes(first),
+        // A macro expansion's line: no line number, its text after a `+` per level (syntax §11).
+        let (line_col, text) = match &r.expansion {
+            Some((t, depth)) => (String::new(), format!("{} {}", "+".repeat(*depth as usize), t.trim())),
+            None => (
+                r.line.to_string(),
+                texts[r.src as usize].get(r.line as usize - 1).copied().unwrap_or("").trim_end().to_string(),
+            ),
         };
-        let _ = writeln!(out, "  {:>lw$}  {addr_col:<aw$}  {bytes_col:<bw$}  {text}", r.line).map(|_| ());
+        let addr_col = if r.skipped {
+            "skip".to_string()
+        } else {
+            r.addr.filter(|_| !r.hide_addr).map(|(_, l, ru)| addr(l, ru)).unwrap_or_default()
+        };
+        let first = &r.bytes[..r.bytes.len().min(BYTES_PER_ROW)];
+        let bytes_col = match (r.value, r.cond) {
+            (Some(v), _) => format!("={}", fmt_value(v)),
+            (None, Some(c)) => format!("={}", c as u8),
+            (None, None) => hex_bytes(first),
+        };
+        let _ = writeln!(out, "  {line_col:>lw$}  {addr_col:<aw$}  {bytes_col:<bw$}  {text}");
         trim_line_end(&mut out);
         if let Some((_, load, run)) = r.addr {
             for (k, chunk) in r.bytes.chunks(BYTES_PER_ROW).enumerate().skip(1) {

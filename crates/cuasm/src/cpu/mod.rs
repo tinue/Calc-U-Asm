@@ -46,6 +46,10 @@ pub trait Cpu: Sync {
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError>;
     /// Writes the instruction's bytes to `out`.
     fn encode(&self, mnem: &str, ops: &[Operand], env: &mut dyn Env, out: &mut Vec<u8>) -> Result<(), InsnError>;
+    /// Whether `word` (any case) is a mnemonic of this CPU (a macro cannot take its name).
+    fn is_mnemonic(&self, word: &str) -> bool {
+        !matches!(self.size(&word.to_ascii_lowercase(), &[]), Err(InsnError::Unknown))
+    }
 }
 
 /// `none`: data directives only. Words are little-endian.

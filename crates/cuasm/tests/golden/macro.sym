@@ -1,0 +1,3 @@
+.SYMBOLS:
+8030 START
+8036 delay#1.loop

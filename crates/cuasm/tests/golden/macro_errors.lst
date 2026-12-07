@@ -1,0 +1,41 @@
+cuasm 0.1.0   macro_errors.asm   cpu sc61860
+
+  Line  Addr  Bytes        Source
+     1                     ; Diagnostics in macro expansions point at the call, with a note per level (syntax §8, §11).
+     2                             .cpu    sc61860
+     3                             .macro  byte    v
+     4                             .db     v
+     5                             .endm
+     6                             .macro  twice   v
+     7                             byte    v
+     8                             byte    v + 1
+     9                             .endm
+    10                             .macro  farcall target
+    11                             .assert hasbank(target), "farcall needs a constant with a bank: use call"
+    12                             call    target
+    13                             .endm
+    14                             .macro  recurse
+    15                             recurse
+    16                             .endm
+    17
+    18  8030                       .org    0x8030
+    19  8030                       byte    300
+                           + .db     300
+    20  8031                       twice   255
+        8031               + byte    255
+        8031  FF           ++ .db     255
+        8032               + byte    255 + 1
+                           ++ .db     255 + 1
+    21        =4008        MYSUB   = 0x4008
+    22  8033                       farcall MYSUB
+                           + .assert hasbank(MYSUB), "farcall needs a constant with a bank: use call"
+        8033  78 40 08     + call    MYSUB
+    23  8036                       twice
+    24  8036                       recurse
+        8036               + recurse
+
+Symbols by name
+  MYSUB  4008  const  macro_errors.asm:21
+
+Symbols by value
+  MYSUB  4008  const  macro_errors.asm:21

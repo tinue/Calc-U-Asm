@@ -142,7 +142,7 @@ impl Default for Warnings {
 pub struct Options {
     /// The CPU when the source has no `.cpu`; when it has one, both must agree.
     pub cpu: Option<String>,
-    /// `-D NAME=value`, for `NAME ?= default` constants.
+    /// `-D NAME=value`, for `NAME ?= default` constants and for conditions.
     pub defines: Vec<(String, i64)>,
     pub max_errors: usize,
     pub warnings: Warnings,
@@ -253,6 +253,13 @@ pub(crate) struct Row {
     pub elided: u32,
     /// A constant's value.
     pub value: Option<i64>,
+    /// A condition's value, when it was evaluated.
+    pub cond: Option<bool>,
+    /// A line of a branch not taken (syntax §10).
+    pub skipped: bool,
+    /// A line of a macro expansion: its text after substitution and its nesting level (1 for a call in the source).
+    /// `src` and `line` are then those of the call in the source.
+    pub expansion: Option<(String, u32)>,
 }
 
 #[derive(Clone, Debug)]

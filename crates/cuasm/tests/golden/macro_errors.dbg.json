@@ -1,0 +1,21 @@
+{
+  "format": "calcu-asm-debug",
+  "version": 1,
+  "tool": "cuasm 0.1.0",
+  "cpu": "sc61860",
+  "sources": [
+    {"id": 0, "path": "macro_errors.asm", "md5": "e1c690d5ed7d6c4b384bac7b871633d2"}
+  ],
+  "outputs": [
+    {"bank": null, "number": null, "file": "macro_errors.bin", "start": 32816, "size": 6, "md5": "fcc783584183b3bc3dbcfaf62e71aee2"}
+  ],
+  "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
+  "lines": [
+    [0, 32817, 1, 0, 20, 9],
+    [0, 32819, 3, 0, 22, 9]
+  ],
+  "phases": [],
+  "symbols": [
+    {"name": "MYSUB", "value": 16392, "bank": null, "output": null, "kind": "const", "source": 0, "line": 21}
+  ]
+}

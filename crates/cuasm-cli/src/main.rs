@@ -12,7 +12,7 @@ usage: cuasm [options] SOURCE.asm
 options:
   --cpu NAME          the CPU when the source has no .cpu (none)
   -I DIR              look for includes in DIR as well (after the including file's directory)
-  -D NAME=VALUE       set a `NAME ?= default` constant
+  -D NAME=VALUE       set a `NAME ?= default` constant, and NAME for .if/.ifdef; -D NAME is NAME=1
   -o FILE             the main output's file (default: SOURCE.bin, or SOURCE.tap, beside the source)
   -o BANK=FILE        the file of bank BANK (default: SOURCE-BANK.bin)
   -f bin|load|bin,load  what to write per output: the plain bytes, the loadable file of the .machine
@@ -153,7 +153,8 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             _ if arg.starts_with("-I") => a.include_dirs.push(PathBuf::from(value(&mut i, "-I", &arg[2..])?)),
             _ if arg.starts_with("-D") => {
                 let def = value(&mut i, "-D", &arg[2..])?;
-                let (name, v) = def.split_once('=').ok_or_else(|| format!("-D {def}: write -D NAME=VALUE"))?;
+                // `-D NAME` alone is `NAME=1` (syntax §10).
+                let (name, v) = def.split_once('=').unwrap_or((def.as_str(), "1"));
                 let n = cuasm::parse_value(v).map_err(|e| format!("-D {def}: {e}"))?;
                 a.opts.defines.push((name.trim().to_string(), n));
             }
