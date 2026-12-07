@@ -1,0 +1,46 @@
+cuasm 0.1.0   cond.asm   cpu none
+
+  Line  Addr  Bytes        Source
+     1                     ; golden: -D VARIANT=2 -D FLAG
+     2                     ; Conditional assembly (syntax §10): branches, nesting, -D with and without `?=`, an include.
+     3                             .cpu    none
+     4  0100                       .org    0x100
+     5        =0004        SIZE    ?= 4
+     6  0100  04           START:  .db     SIZE
+     7        =0                   .if     VARIANT == 1
+     8  skip                       .db     0x11
+     9        =1                   .elif   VARIANT == 2
+    10  0101  22                   .db     0x22
+    11        =0                   .if     SIZE > 8
+    12  skip                       .db     0x88
+    13                             .else
+    14  0102  44                   .db     0x44
+    15                             .endif
+    16                             .else
+    17  skip                       garbage that is never parsed @@
+    18                             .endif
+    19        =1                   .ifdef  FLAG
+    20  0103  46                   .db     'F'
+    21                             .endif
+    22        =0                   .ifndef START
+    23  skip                       .include "missing.inc"
+    24                             .endif
+    25                             .include "cond.inc"
+                           ; ---- cond.inc (included at line 25)
+     1                     ; Included: its conditions balance in this file.
+     2        =1                   .if     defined(FLAG) && SIZE == 4
+     3        =0007        .x      = 7
+     4  0104  07                   .db     .x
+     5                             .endif
+                           ; ---- back in cond.asm
+    26  0105  EE                   .db     0xEE
+
+Symbols by name
+  SIZE     0004  const  cond.asm:5
+  START    0100  label  cond.asm:6
+  START.x  0007  const  cond.inc:3
+
+Symbols by value
+  SIZE     0004  const  cond.asm:5
+  START.x  0007  const  cond.inc:3
+  START    0100  label  cond.asm:6

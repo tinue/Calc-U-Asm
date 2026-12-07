@@ -1,0 +1,31 @@
+{
+  "format": "calcu-asm-debug",
+  "version": 1,
+  "tool": "cuasm 0.1.0",
+  "cpu": "test8",
+  "sources": [
+    {"id": 0, "path": "code.asm", "md5": "279d9a651cf3cca13511901627068c43"}
+  ],
+  "outputs": [
+    {"bank": "B08", "number": 8, "file": "code-B08.bin", "start": 16384, "size": 8, "md5": "c968064ba6667a3453df67650906756b"},
+    {"bank": "B09", "number": 9, "file": "code-B09.bin", "start": 16384, "size": 7, "md5": "9c2b54e9a6896fcff7d78c3368327ed2"}
+  ],
+  "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
+  "lines": [
+    [0, 16384, 1, 0, 5, 9],
+    [0, 16385, 3, 0, 6, 9],
+    [0, 16388, 2, 0, 7, 9],
+    [0, 16390, 2, 0, 8, 9],
+    [1, 16384, 3, 0, 12, 9],
+    [1, 16387, 2, 0, 13, 9],
+    [1, 16389, 2, 0, 14, 9]
+  ],
+  "phases": [],
+  "symbols": [
+    {"name": "PROMPT", "value": 16384, "bank": 8, "output": 0, "kind": "label", "source": 0, "line": 5},
+    {"name": "PROMPT.loop", "value": 16385, "bank": 8, "output": 0, "kind": "local", "source": 0, "line": 6},
+    {"name": "DATA", "value": 16390, "bank": 8, "output": 0, "kind": "label", "source": 0, "line": 8},
+    {"name": "MAIN", "value": 16384, "bank": 9, "output": 1, "kind": "label", "source": 0, "line": 12},
+    {"name": "MAIN.loop", "value": 16389, "bank": 9, "output": 1, "kind": "local", "source": 0, "line": 14}
+  ]
+}

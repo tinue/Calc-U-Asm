@@ -1,0 +1,19 @@
+{
+  "format": "calcu-asm-debug",
+  "version": 1,
+  "tool": "cuasm 0.1.0",
+  "cpu": "none",
+  "sources": [
+    {"id": 0, "path": "errors.asm", "md5": "c6474aa5827150417ea8e5d0e2d6c100"}
+  ],
+  "outputs": [
+    {"bank": null, "number": null, "file": "errors.bin", "start": 16384, "size": 2, "md5": "ab2a0d28de6b77ffdd6c72afead099ab"}
+  ],
+  "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
+  "lines": [],
+  "phases": [],
+  "symbols": [
+    {"name": "A", "value": 1, "bank": null, "output": null, "kind": "const", "source": 0, "line": 8},
+    {"name": "LATER", "value": 16, "bank": null, "output": null, "kind": "const", "source": 0, "line": 11}
+  ]
+}

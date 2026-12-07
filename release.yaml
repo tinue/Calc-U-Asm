@@ -1,0 +1,50 @@
+# Release configuration for ReleaseIt's `release` and `renew-certs` commands
+# (https://github.com/tinue/ReleaseIt).
+#
+# There is no CI on push: the checks below run on this Mac before every
+# pre-release, gates 0-4 included (they need the sharp repositories, Calc-U
+# and Calc-U-SDK beside this one; no sc61: gates 1 and 4 are frozen, PLAN §8.1). The platform binaries are built only
+# by .github/workflows/release.yml, triggered by the "vX.Y.Z-pre" tag push,
+# which also publishes the GitHub pre-release. Its macOS job Developer-ID-signs
+# and notarizes `cuasm` and builds a notarized .pkg; it needs the APPLE_*
+# repository secrets of .github/macos-signing.md.
+
+name: cuasm
+
+version:
+  preset: cargo
+
+next:
+  bump: minor
+  after_bump: ["cargo check --quiet"]   # refreshes Cargo.lock
+  extra_files: [Cargo.lock]
+
+checks:
+  - cargo fmt --check
+  - cargo clippy --all-targets --locked -- -D warnings
+  - cargo clippy --no-default-features -p cuasm --all-targets --locked -- -D warnings
+  - cargo test --locked
+  - CUASM_FUZZ_SECS=60 cargo test --release --locked fuzz_no_panic
+  - cargo build --release --locked
+  - python3 oracle/m0_dumps.py          # gate 0 (M0): 69 corpus dumps IDENTICAL
+  - python3 oracle/m1_sweep.py          # gate 1: the SC61860 sweep against sc61's frozen answers
+  - python3 oracle/m1_sc61860.py        # gate 3: 47/47 images IDENTICAL
+  - python3 oracle/m1_gate4.py --check  # gate 4's inputs; the parity itself is Calc-U's cuasm_listing tests
+  # PLAN §8.2: ROM-Dev's sc61860.py cuasm emitter: 47/47 assemble to the dumps and equal the converter's output
+  - CUASM=target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1403/PC-1403-ROM-Dev/disasm/tools/cuasm-gate.py"
+
+release:
+  # The signed + notarized `cuasm` from the macOS tarball goes into
+  # ~/.local/bin after `release` / `--rc` (the .pkg needs sudo to install).
+  install:
+    binaries:
+      - { asset: cuasm-macos-arm64.tar.gz, path: cuasm-macos-arm64/cuasm }
+
+build:
+  - kind: github-tag-push
+    workflow: release.yml
+
+# Developer ID certificates the macOS job signs with; rotated yearly with
+# ReleaseIt's `renew-certs` (see .github/macos-signing.md).
+certs:
+  team_id: 7Q3QN9AV9J

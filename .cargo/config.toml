@@ -1,0 +1,7 @@
+# Minimum macOS for every Apple build of `cuasm` (local, the SDK's install.sh,
+# release): without it rustc falls back to its own per-target default, which
+# drifts with the toolchain. Keep in sync with .github/macos/distribution.xml
+# and the release workflow's check. An explicit MACOSX_DEPLOYMENT_TARGET in the
+# environment still wins.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "15.8"

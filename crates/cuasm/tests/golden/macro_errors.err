@@ -1,0 +1,30 @@
+macro_errors.asm:19:9: error: 300 (0x12C) does not fit in a byte (-128..255); write lo(x) or x & 0xFF to truncate
+   19 |         byte    300
+      |         ^~~~~~~~~~~
+macro_errors.asm:4:9: note: in macro `byte`
+    4 |         .db     v
+      |         ^~~~~~~~~
+macro_errors.asm:20:9: error: 256 (0x100) does not fit in a byte (-128..255); write lo(x) or x & 0xFF to truncate
+   20 |         twice   255
+      |         ^~~~~~~~~~~
+macro_errors.asm:4:9: note: in macro `byte`
+    4 |         .db     v
+      |         ^~~~~~~~~
+macro_errors.asm:8:9: note: called from macro `twice`
+    8 |         byte    v + 1
+      |         ^~~~~~~~~~~~~
+macro_errors.asm:22:9: error: assertion failed: farcall needs a constant with a bank: use call
+   22 |         farcall MYSUB
+      |         ^~~~~~~~~~~~~
+macro_errors.asm:11:9: note: in macro `farcall`
+   11 |         .assert hasbank(target), "farcall needs a constant with a bank: use call"
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+macro_errors.asm:23:9: error: macro `twice` takes 1 argument, 0 given
+   23 |         twice
+      |         ^~~~~
+macro_errors.asm:24:9: error: macro `recurse` calls itself: recurse → recurse
+   24 |         recurse
+      |         ^~~~~~~
+macro_errors.asm:15:9: note: in macro `recurse`
+   15 |         recurse
+      |         ^~~~~~~

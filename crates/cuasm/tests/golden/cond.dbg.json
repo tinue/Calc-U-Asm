@@ -1,0 +1,28 @@
+{
+  "format": "calcu-asm-debug",
+  "version": 1,
+  "tool": "cuasm 0.1.0",
+  "cpu": "none",
+  "sources": [
+    {"id": 0, "path": "cond.asm", "md5": "8c7c74994993fbd595e1af32e71384a7"},
+    {"id": 1, "path": "cond.inc", "md5": "a4c53ef1e76e3302d1b35943806ce23c"}
+  ],
+  "outputs": [
+    {"bank": null, "number": null, "file": "cond.bin", "start": 256, "size": 6, "md5": "318d34cdb97df02a14006381d9d1e793"}
+  ],
+  "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
+  "lines": [
+    [0, 256, 1, 0, 6, 9],
+    [0, 257, 1, 0, 10, 9],
+    [0, 258, 1, 0, 14, 9],
+    [0, 259, 1, 0, 20, 9],
+    [0, 260, 1, 1, 4, 9],
+    [0, 261, 1, 0, 26, 9]
+  ],
+  "phases": [],
+  "symbols": [
+    {"name": "SIZE", "value": 4, "bank": null, "output": null, "kind": "const", "source": 0, "line": 5},
+    {"name": "START", "value": 256, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 6},
+    {"name": "START.x", "value": 7, "bank": null, "output": null, "kind": "const", "source": 1, "line": 3}
+  ]
+}

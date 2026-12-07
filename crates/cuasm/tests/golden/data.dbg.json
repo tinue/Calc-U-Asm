@@ -1,0 +1,37 @@
+{
+  "format": "calcu-asm-debug",
+  "version": 1,
+  "tool": "cuasm 0.1.0",
+  "cpu": "none",
+  "sources": [
+    {"id": 0, "path": "data.asm", "md5": "446d7e6e549aa00e13711292f4025242"},
+    {"id": 1, "path": "data.inc", "md5": "f0e723948c8eb29b5ce9e03b68ec5efb"}
+  ],
+  "outputs": [
+    {"bank": null, "number": null, "file": "data.bin", "start": 32816, "size": 35, "md5": "afc5515cb99036f06e18c822bb74ab19"},
+    {"bank": "ROM", "number": 8, "file": "data-ROM.bin", "start": 16384, "size": 16, "md5": "037a03c31373486dd55b62126e808c1d"}
+  ],
+  "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
+  "lines": [
+    [0, 32816, 8, 0, 6, 9],
+    [0, 32824, 4, 0, 7, 9],
+    [0, 32828, 5, 0, 8, 9],
+    [0, 32833, 6, 0, 11, 9],
+    [0, 31488, 2, 0, 15, 9],
+    [0, 32850, 1, 0, 18, 9],
+    [1, 16384, 3, 0, 21, 9]
+  ],
+  "phases": [
+    {"output": 0, "load": 32848, "run": 31488, "size": 2}
+  ],
+  "symbols": [
+    {"name": "XREG", "value": 16, "bank": null, "output": null, "kind": "const", "source": 1, "line": 2},
+    {"name": "START", "value": 32816, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 6},
+    {"name": "START.loop", "value": 32824, "bank": null, "output": 0, "kind": "local", "source": 0, "line": 7},
+    {"name": "TEXT", "value": 32828, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 8},
+    {"name": "TEXT_LEN", "value": 5, "bank": null, "output": null, "kind": "const", "source": 0, "line": 9},
+    {"name": "RUN", "value": 31488, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 15},
+    {"name": "B3RDSK", "value": 16392, "bank": 3, "output": null, "kind": "const", "source": 0, "line": 17},
+    {"name": "R1", "value": 16384, "bank": 8, "output": 1, "kind": "label", "source": 0, "line": 21}
+  ]
+}
