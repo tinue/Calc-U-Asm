@@ -656,9 +656,6 @@ fn the_editor_lists_agree_with_the_assembler() {
         }
     }
     assert!(crate::cpu::by_name("sc61860").unwrap().mnemonics().len() > 100);
-    for f in crate::FUNCTIONS {
-        assert_eq!(crate::Func::from_name(f).map(|f| f.name()), Some(*f));
-    }
 }
 
 // ---------------------------------------------------------------- golden files

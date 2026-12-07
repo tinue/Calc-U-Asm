@@ -72,7 +72,8 @@ pub fn capabilities() -> String {
         .filter_map(|n| cuasm::cpu::by_name(n))
         .map(|c| (c.name().to_string(), json!({"mnemonics": c.mnemonics(), "registers": c.registers()})))
         .collect();
-    let syntax = json!({"directives": cuasm::DIRECTIVES, "functions": cuasm::FUNCTIONS, "cpus": cpus});
+    let syntax =
+        json!({"directives": cuasm::DIRECTIVES, "functions": cuasm::Func::ALL.map(cuasm::Func::name), "cpus": cpus});
     json!({"version": cuasm::VERSION, "cpus": cuasm::cpu::KNOWN, "machines": machines, "syntax": syntax}).to_string()
 }
 
@@ -99,7 +100,7 @@ pub fn run(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Stri
 }
 
 fn bad_request(msg: String) -> Value {
-    json!({"ok": false, "exit": 2, "error": msg, "diagnostics": [], "rendered": format!("cuasm: error: {msg}\n"), "files": [],
+    json!({"ok": false, "exit": 2, "error": msg, "diagnostics": [], "rendered": format!("cuasm: error: {msg}\n"), "sources": [], "files": [],
         "symbols": [], "references": [], "includes": []})
 }
 
@@ -141,9 +142,9 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     let source = req.source.replace('\\', "/");
     let cwd = match &req.cwd {
         Some(c) => c.replace('\\', "/"),
-        None => source.rfind('/').map_or(String::new(), |i| source[..i].to_string()),
+        None => cuasm::dir_of(&source).to_string(),
     };
-    let mut opts = Options { cpu: req.cpu.clone(), ..Options::default() };
+    let mut opts = Options { cpu: req.cpu, ..Options::default() };
     for d in &req.defines {
         opts.defines.push(cuasm::parse_define(d).map_err(|e| bad_request(format!("-D {d}: {e}")))?);
     }
@@ -152,31 +153,18 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     }
     opts.warnings.size = req.warn_size.unwrap_or(opts.warnings.size);
     opts.warnings.cross_bank = req.warn_cross_bank.unwrap_or(opts.warnings.cross_bank);
-    let formats = match req.formats.as_deref() {
-        None => None,
-        Some(f) => {
-            let (mut bin, mut load) = (false, false);
-            for part in f.split(',') {
-                match part.trim() {
-                    "bin" => bin = true,
-                    "load" => load = true,
-                    p => return Err(bad_request(format!("-f {f}: unknown format `{p}`; known: bin, load"))),
-                }
-            }
-            Some((bin, load))
-        }
-    };
+    let want_files = req.files.unwrap_or(true);
     let file_opts = FileOptions {
-        main_out: req.out.clone(),
-        bank_outs: req.bank_outs.clone(),
-        formats,
-        name: req.name.clone(),
+        main_out: req.out,
+        bank_outs: req.bank_outs,
+        formats: req.formats.as_deref().map(cuasm::parse_formats).transpose().map_err(bad_request)?,
+        name: req.name,
         list: req.list,
         sym: req.sym,
         debug: req.debug,
     };
 
-    let mut resolver = CallbackResolver { cwd: cwd.clone(), include_dirs: req.include_dirs.clone(), read };
+    let mut resolver = CallbackResolver { cwd: cwd.clone(), include_dirs: req.include_dirs, read };
     let asm = cuasm::assemble(&source, &mut resolver, &opts);
     let mut diags: Vec<Diagnostic> = asm.diagnostics.clone();
     let mut rendered = asm.render_diagnostics();
@@ -200,13 +188,13 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
             .collect();
         v
     };
-    let nothing_written = |n: usize| format!("cuasm: {n} error{}; nothing written\n", if n == 1 { "" } else { "s" });
+    let nothing_written = |n: usize| cuasm::nothing_written(n) + "\n";
     let mut files = Vec::new();
     let mut exit = 0;
     if !asm.ok() {
         rendered.push_str(&nothing_written(asm.error_count()));
         exit = 1;
-    } else if req.files.unwrap_or(true) {
+    } else if want_files {
         match asm.files(&source, &cwd, &file_opts) {
             Ok(f) => {
                 for w in &f.warnings {

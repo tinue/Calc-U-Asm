@@ -5,7 +5,7 @@
 //! Paths are strings with `/` separators. A relative path is relative to `cwd`; the debug info names every file
 //! relative to its own directory, so the emulator finds them from it alone.
 
-use crate::{Assembly, Diagnostic, LoadableFile, join_path as join, normalize_path, relative_path};
+use crate::{Assembly, Diagnostic, LoadableFile, dir_of, join_path as join, normalize_path, relative_path};
 
 /// What to write: the CLI's `-o`, `-f`, `--name`, `--list`, `--sym` and `--debug`.
 #[derive(Clone, Debug, Default)]
@@ -55,11 +55,6 @@ struct Built {
     header_len: Option<usize>,
 }
 
-/// The directory part of `p` (empty for a bare name).
-fn dir_of(p: &str) -> &str {
-    p.rfind('/').map_or("", |i| if i == 0 { "/" } else { &p[..i] })
-}
-
 /// `p` without its extension (the part after the file name's last dot, unless the name starts with it).
 fn strip_extension(p: &str) -> &str {
     let name_at = p.rfind('/').map_or(0, |i| i + 1);
@@ -102,10 +97,10 @@ impl Assembly {
         let mut loadables = Vec::new();
         for (i, o) in self.outputs.iter().enumerate() {
             let given = match &o.bank {
-                None => opts.main_out.clone(),
-                Some(b) => opts.bank_outs.iter().find(|(n, _)| n == b).map(|(_, f)| f.clone()),
+                None => opts.main_out.as_deref(),
+                Some(b) => opts.bank_outs.iter().find(|(n, _)| n == b).map(|(_, f)| f.as_str()),
             };
-            let path = given.clone().unwrap_or_else(|| join(source_dir, &self.default_file_name(i)));
+            let path = given.map_or_else(|| join(source_dir, &self.default_file_name(i)), str::to_string);
             let (mut bin, load) = opts.formats.unwrap_or_else(|| {
                 let load = self.wants_loadable(i);
                 (!load, load)

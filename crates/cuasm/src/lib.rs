@@ -25,7 +25,7 @@ mod tests;
 use std::collections::HashMap;
 
 pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
-pub use expr::{BinOp, Expr, ExprKind, FUNCTIONS, Func, Operand, UnOp};
+pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 pub use files::{FileOptions, Files, FilesError, OutFile};
 #[cfg(feature = "loadable")]
 pub use loadable::Loadable;
@@ -109,19 +109,20 @@ pub fn join_path(dir: &str, name: &str) -> String {
     if dir.is_empty() || is_absolute(name) { name.to_string() } else { format!("{}/{name}", dir.trim_end_matches('/')) }
 }
 
+/// The directory part of the `/`-separated `p` (empty for a bare name, `/` for a file at the root).
+pub fn dir_of(p: &str) -> &str {
+    p.rfind('/').map_or("", |i| if i == 0 { "/" } else { &p[..i] })
+}
+
 /// Where a file-system resolver looks for `path`, in order (the CLI's and the WASM build's search): as given when
 /// absolute or for the main source (`from` None), else beside the including file, then in each `-I` directory.
 /// Paths use `/`; a relative one is relative to the working directory.
 pub fn search_paths(from: Option<&str>, path: &str, include_dirs: &[String]) -> Vec<String> {
     let path = path.replace('\\', "/");
     match from {
-        Some(f) if !is_absolute(&path) => {
-            let f = f.replace('\\', "/");
-            let dir = f.rfind('/').map_or("", |i| &f[..i]);
-            let join =
-                |d: &str| if d.is_empty() { path.clone() } else { format!("{}/{path}", d.trim_end_matches('/')) };
-            std::iter::once(join(dir)).chain(include_dirs.iter().map(|d| join(&d.replace('\\', "/")))).collect()
-        }
+        Some(f) if !is_absolute(&path) => std::iter::once(join_path(dir_of(&f.replace('\\', "/")), &path))
+            .chain(include_dirs.iter().map(|d| join_path(&d.replace('\\', "/"), &path)))
+            .collect(),
         _ => vec![path],
     }
 }
@@ -379,6 +380,24 @@ pub fn parse_value(text: &str) -> Result<i64, String> {
 pub fn parse_define(text: &str) -> Result<(String, i64), String> {
     let (name, v) = text.split_once('=').unwrap_or((text, "1"));
     Ok((name.trim().to_string(), parse_value(v)?))
+}
+
+/// `-f bin,load` as [`FileOptions::formats`]: (plain binary, loadable file).
+pub fn parse_formats(text: &str) -> Result<(bool, bool), String> {
+    let (mut bin, mut load) = (false, false);
+    for p in text.split(',').map(str::trim) {
+        match p {
+            "bin" => bin = true,
+            "load" => load = true,
+            _ => return Err(format!("-f {text}: unknown format `{p}`; known: bin, load")),
+        }
+    }
+    Ok((bin, load))
+}
+
+/// The line that ends a run with errors (without the newline).
+pub fn nothing_written(errors: usize) -> String {
+    format!("cuasm: {errors} error{}; nothing written", if errors == 1 { "" } else { "s" })
 }
 
 impl Assembly {

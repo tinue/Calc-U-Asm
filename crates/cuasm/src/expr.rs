@@ -43,19 +43,12 @@ pub enum Func {
     Defined,
 }
 
-/// The functions' names, for an editor's highlighting.
-pub const FUNCTIONS: &[&str] = &["lo", "hi", "bank", "hasbank", "defined"];
-
 impl Func {
+    /// Every function (an editor highlights their names).
+    pub const ALL: [Func; 5] = [Func::Lo, Func::Hi, Func::Bank, Func::HasBank, Func::Defined];
+
     pub fn from_name(name: &str) -> Option<Func> {
-        match name {
-            "lo" => Some(Func::Lo),
-            "hi" => Some(Func::Hi),
-            "bank" => Some(Func::Bank),
-            "hasbank" => Some(Func::HasBank),
-            "defined" => Some(Func::Defined),
-            _ => None,
-        }
+        Func::ALL.into_iter().find(|f| f.name() == name)
     }
 
     pub fn name(self) -> &'static str {

@@ -351,8 +351,10 @@ impl Asm<'_> {
         for r in &mut records {
             r.span = self.place(r.span);
         }
+        // Uses are recorded where they are written: a span inside a macro expansion is not one.
         let mut references: Vec<Reference> = std::mem::take(&mut self.refs)
             .into_iter()
+            .filter(|(span, _)| span.source < VIRTUAL)
             .filter_map(|(span, to)| {
                 let target = match to {
                     RefTo::Known(t) => t,

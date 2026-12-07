@@ -108,16 +108,7 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             "--name" => a.files.name = Some(value(&mut i, "--name", "")?),
             _ if arg.starts_with("--name=") => a.files.name = Some(arg["--name=".len()..].to_string()),
             _ if arg.starts_with("-f") => {
-                let f = value(&mut i, "-f", &arg[2..])?;
-                let (mut bin, mut load) = (false, false);
-                for part in f.split(',') {
-                    match part.trim() {
-                        "bin" => bin = true,
-                        "load" => load = true,
-                        p => return Err(format!("-f {f}: unknown format `{p}`; known: bin, load")),
-                    }
-                }
-                a.files.formats = Some((bin, load));
+                a.files.formats = Some(cuasm::parse_formats(&value(&mut i, "-f", &arg[2..])?)?);
             }
             "--cpu" => a.opts.cpu = Some(value(&mut i, "--cpu", "")?),
             "--max-errors" => {
@@ -174,8 +165,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
     let asm = cuasm::assemble(&a.source, &mut resolver, &a.opts);
     eprint!("{}", asm.render_diagnostics());
     if !asm.ok() {
-        let n = asm.error_count();
-        eprintln!("cuasm: {n} error{}; nothing written", if n == 1 { "" } else { "s" });
+        eprintln!("{}", cuasm::nothing_written(asm.error_count()));
         return Ok(ExitCode::FAILURE);
     }
     let cwd = std::env::current_dir().map_err(|e| format!("cannot read the working directory: {e}"))?;
@@ -185,7 +175,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         Err(FilesError::Usage(e)) => return Err(e),
         Err(FilesError::Diagnostic(d)) => {
             eprint!("{}", d.render(&asm.sources));
-            eprintln!("cuasm: 1 error; nothing written");
+            eprintln!("{}", cuasm::nothing_written(1));
             return Ok(ExitCode::FAILURE);
         }
     };

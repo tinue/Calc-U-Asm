@@ -133,6 +133,7 @@ struct Asm<'a> {
     expansion_stopped: bool,
     // for the editor
     macro_list: Vec<MacroInfo>,
+    /// Every use as found; those inside an expansion are dropped when the assembly is finished.
     refs: Vec<(Span, RefTo)>,
     includes: Vec<Include>,
 }

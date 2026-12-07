@@ -543,6 +543,22 @@ pub fn parse_line_ext(text: &str, source: SourceId, line: u32, internal: bool) -
     Ok(Line { labels, body: Body::Insn { mnem: lower, span: here, ops } })
 }
 
+/// The index of the token after a line's leading `label:` pairs.
+pub fn label_end(toks: &[Token]) -> usize {
+    let mut w = 0;
+    while let (Some(Tok::Ident(_)), Some(Tok::Punct(P::Colon))) =
+        (toks.get(w).map(|t| &t.tok), toks.get(w + 1).map(|t| &t.tok))
+    {
+        w += 2;
+    }
+    w
+}
+
+/// Whether the word at `word` is followed by `=` or `?=` (a constant, never a call).
+pub fn defines_const(toks: &[Token], word: usize) -> bool {
+    matches!(toks.get(word + 1).map(|t| &t.tok), Some(Tok::Punct(P::Assign | P::QAssign)))
+}
+
 /// A lexed line and the index of its statement word (the first token after any `label:` pairs), when that
 /// token is a name. None when the line does not lex or has no such word.
 pub struct Head {
@@ -553,12 +569,7 @@ pub struct Head {
 impl Head {
     pub fn of(text: &str, internal: bool) -> Option<Head> {
         let toks = lex_line_ext(text, internal).ok()?;
-        let mut w = 0;
-        while let (Some(Tok::Ident(_)), Some(Tok::Punct(P::Colon))) =
-            (toks.get(w).map(|t| &t.tok), toks.get(w + 1).map(|t| &t.tok))
-        {
-            w += 2;
-        }
+        let w = label_end(&toks);
         matches!(toks.get(w).map(|t| &t.tok), Some(Tok::Ident(_))).then_some(Head { toks, word: w })
     }
 
@@ -576,7 +587,7 @@ impl Head {
 
     /// Whether the word is followed by `=` or `?=` (a constant, never a call).
     pub fn is_const(&self) -> bool {
-        matches!(self.toks.get(self.word + 1).map(|t| &t.tok), Some(Tok::Punct(P::Assign | P::QAssign)))
+        defines_const(&self.toks, self.word)
     }
 
     pub fn word_span(&self, source: SourceId, line: u32) -> Span {

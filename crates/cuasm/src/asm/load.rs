@@ -349,17 +349,13 @@ impl Asm<'_> {
                 if !qualify_expr(scope, &mut e, &mut self.diags) {
                     return None;
                 }
-                if self.lines[idx].src < VIRTUAL {
-                    e.for_each_name(&mut |name, span| self.cond_ref(name, span));
-                }
+                e.for_each_name(&mut |name, span| self.cond_ref(name, span));
                 let cx = Ctx { dollar: 0, limit: Some(idx), load: Some(opts.defines.as_slice()) };
                 self.diags.take(self.syms.eval(&e, cx)).map(|v| v != 0)
             }
             Cond::Ifdef(not, mut name, span) => {
                 self.diags.take(qualify(scope, &mut name, "name").map_err(|m| Diagnostic::error(Some(span), m)))?;
-                if self.lines[idx].src < VIRTUAL {
-                    self.cond_ref(&name, span);
-                }
+                self.cond_ref(&name, span);
                 let defined = self.syms.is_defined(&name, Some(opts.defines.as_slice()));
                 Some(defined != not)
             }
@@ -467,21 +463,14 @@ impl Asm<'_> {
     /// Records the uses of names in a macro body, read as written (syntax §11): its parameters, its local labels,
     /// and every other name, looked up at the end. Returns the body's `.x:` labels.
     fn body_refs(&mut self, index: usize, params: &[String], body: &[(String, SourceId, u32)]) -> Vec<(String, Span)> {
-        use crate::lexer::P;
+        use crate::parser::{defines_const, label_end};
         let lexed: Vec<(Vec<crate::lexer::Token>, SourceId, u32)> = body
             .iter()
             .filter_map(|(text, src, line)| Some((crate::lexer::lex_line(text).ok()?, *src, *line)))
             .collect();
-        // The leading `name:` pairs of a line are its labels, as `Head::of` finds them.
-        let labels = |toks: &[crate::lexer::Token]| {
-            toks.chunks(2)
-                .take_while(|p| matches!(p, [a, b] if matches!(a.tok, Tok::Ident(_)) && b.tok == Tok::Punct(P::Colon)))
-                .count()
-                * 2
-        };
         let mut locals: Vec<(String, Span)> = Vec::new();
         for (toks, src, line) in &lexed {
-            for t in toks[..labels(toks)].iter().step_by(2) {
+            for t in toks[..label_end(toks)].iter().step_by(2) {
                 if let Tok::Ident(n) = &t.tok
                     && n.starts_with('.')
                     && !locals.iter().any(|(l, _)| l == n)
@@ -491,8 +480,8 @@ impl Asm<'_> {
             }
         }
         for (toks, src, line) in &lexed {
-            let word = labels(toks);
-            let defines_const = matches!(toks.get(word + 1).map(|t| &t.tok), Some(Tok::Punct(P::Assign | P::QAssign)));
+            let word = label_end(toks);
+            let is_const = defines_const(toks, word);
             for (i, t) in toks.iter().enumerate().skip(word) {
                 let Tok::Ident(n) = &t.tok else { continue };
                 let span = Span::new(*src, *line, t.col, t.len);
@@ -500,7 +489,7 @@ impl Asm<'_> {
                     RefTo::Known(Target::Param(index, k))
                 } else if let Some(k) = locals.iter().position(|(l, _)| l == n) {
                     RefTo::Known(Target::MacroLocal(index, k))
-                } else if n.starts_with('.') || (i == word && defines_const) {
+                } else if n.starts_with('.') || (i == word && is_const) {
                     continue;
                 } else {
                     RefTo::Name(n.clone())
@@ -533,10 +522,8 @@ impl Asm<'_> {
         let idx = self.push_line(src, line_no, parsed);
         self.lines[idx].call = true;
         self.register(idx, scope);
-        if src < VIRTUAL {
-            let index = self.macros[h.word()].index;
-            self.refs.push((h.word_span(src, line_no), RefTo::Known(Target::Macro(index))));
-        }
+        let index = self.macros[h.word()].index;
+        self.refs.push((h.word_span(src, line_no), RefTo::Known(Target::Macro(index))));
         self.expand(h, raw, src, line_no, scope);
     }
 
@@ -591,9 +578,7 @@ impl Asm<'_> {
                         text.push_str(&n);
                         // In an expansion the argument's names are recorded where they are written: the outer
                         // call's arguments or the macro body.
-                        if src < VIRTUAL {
-                            self.refs.push((Span::new(src, line_no, t.col, t.len), RefTo::Name(n)));
-                        }
+                        self.refs.push((Span::new(src, line_no, t.col, t.len), RefTo::Name(n)));
                     }
                     _ => text.push_str(&raw[a..b]),
                 }
@@ -734,10 +719,8 @@ impl Asm<'_> {
         }
         // A file's statement: its names are uses where they are written (a macro body's are recorded with its
         // definition, an argument's at the call).
-        if self.lines[idx].src < VIRTUAL {
-            let refs = &mut self.refs;
-            line.for_each_expr(&mut |e| e.for_each_name(&mut |n, s| refs.push((s, RefTo::Name(n.to_string())))));
-        }
+        let refs = &mut self.refs;
+        line.for_each_expr(&mut |e| e.for_each_name(&mut |n, s| refs.push((s, RefTo::Name(n.to_string())))));
         self.lines[idx].parsed = Some(line);
     }
 
@@ -764,9 +747,7 @@ impl Asm<'_> {
                 && let Some(e) = expr
             {
                 d.dups.push((stmt, e, span));
-                if span.source < VIRTUAL {
-                    self.refs.push((span, RefTo::Def(i)));
-                }
+                self.refs.push((span, RefTo::Def(i)));
                 return;
             }
             let first = d.span;
