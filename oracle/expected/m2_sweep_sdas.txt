@@ -1,0 +1,693 @@
+# sdaslh5801 + sdld's answer per oracle/m2_sweep.py case (source line, TAB, bytes in hex or `refused`).
+# Written by m2_sweep.py --sdas DIR --write-expected; frozen at the PC-1500's switch to cuasm (PLAN §8.1).
+sbc xl	00
+sta xh	08
+sbc yl	10
+sta yh	18
+sbc ul	20
+sta uh	28
+sbc vl	refused
+nop	38
+inc xl	40
+ldi xh, 0x00	4800
+ldi xl, 0x00	4A00
+cpi xh, 0x00	4C00
+cpi xl, 0x00	4E00
+inc yl	50
+ldi yh, 0x00	5800
+ldi yl, 0x00	5A00
+cpi yh, 0x00	5C00
+cpi yl, 0x00	5E00
+inc ul	60
+ldi uh, 0x00	6800
+ldi ul, 0x00	6A00
+cpi uh, 0x00	6C00
+cpi ul, 0x00	6E00
+inc vl	refused
+ldi vh, 0x100	refused
+ldi vl, 0x100	refused
+cpi vh, 0x100	refused
+cpi vl, 0x100	refused
+bcr $ + 3	8101
+bcs $ + 258	refused
+cpa xh	86
+lop ul, $ - 253	88FF
+rti	8A
+bvr $ + 3	8D01
+bch $ + 1	9E01
+bcr $ - 254	refused
+bhs $ - 253	97FF
+bvr $ - 253	9DFF
+sbc (0xFFFF)	A1FFFF
+lda (0xFFFF)	A5FFFF
+and (0xFFFF)	A9FFFF
+dca (u)	AC
+bit (0xFFFF)	AFFFFF
+adi a, 0x00	B300
+ldi a, -1	B5FF
+ani a, 0xFF	B9FF
+ori a, 0x100	BB00
+sjp 0xFFFF	BEFFFF
+vej 0xC4	C4
+vej 0xD4	D4
+vej 0xE4	E4
+vej 0xF4	F4
+vcs 0x00	C300
+vhs 0x100	C700
+vmj 0xFF	CDFF
+drl (x)	D7
+ani (0xFFFF), 0x5A	E9FFFF5A
+ori (0x10000), 0x5A	EB00005A
+bii (0x789A), 0x00	ED789A00
+adi (0x789A), 0xFF	EF789AFF
+sbc #(x)	FD01
+dcs #(x)	FD0C
+ldx y	FD18
+sbc #(u)	FD21
+dcs #(u)	FD2C
+and #(v)	refused
+ldx s	FD48
+ori #(x), 0x100	FD4B00
+adi #(x), 0x00	FD4F00
+ani #(y), 0xFF	FD59FF
+bii #(y), 0x00	FD5D00
+adi #(y), -1	FD5FFF
+ori #(u), 0x00	FD6B00
+adi #(u), 0x00	FD6F00
+ani #(v), 0x100	refused
+bii #(v), 0x100	refused
+pop a	FD8A
+adc #(0x0000)	FDA30000
+cpa #(0x10000)	FDA70000
+ora #(0x10000)	FDAB0000
+bit #(0x0000)	FDAF0000
+sdp	FDC1
+am1	FDDE
+adr u	FDEA
+att	FDEC
+adi #(0x0000), 0x5A	FDEF00005A
+.db 256	00
+sbc (x)	01
+and (x)	09
+sbc (y)	11
+and (y)	19
+sbc (u)	21
+and (u)	29
+sbc (v)	refused
+and (v)	refused
+sin x	41
+ldi xh, 0xFF	48FF
+ldi xl, 0xFF	4AFF
+cpi xh, 0xFF	4CFF
+cpi xl, 0xFF	4EFF
+sin y	51
+ldi yh, 0xFF	58FF
+ldi yl, 0xFF	5AFF
+cpi yh, 0xFF	5CFF
+cpi yl, 0xFF	5EFF
+sin u	61
+ldi uh, 0xFF	68FF
+ldi ul, 0xFF	6AFF
+cpi uh, 0xFF	6CFF
+cpi ul, 0xFF	6EFF
+sin v	refused
+ldi vh, -1	refused
+ldi vl, -1	refused
+cpi vh, -1	refused
+cpi vl, -1	refused
+bcr $ + 257	81FF
+bcs $ + 1	9301
+bhs $ + 2	8700
+lop ul, $ - 254	refused
+bzs $ + 2	8B00
+bvr $ + 257	8DFF
+bvs $ + 2	8F00
+adc yh	92
+bhs $ - 254	refused
+bvr $ - 254	refused
+sbc (0x10000)	A10000
+lda (0x10000)	A50000
+and (0x10000)	A90000
+eor (0x0000)	AD0000
+bit (0x10000)	AF0000
+adi a, 0xFF	B3FF
+cpa vh	refused
+ani a, 0x100	B900
+ori a, -1	BBFF
+sjp 0x10000	BE0000
+vej 0xC6	C6
+vej 0xD6	D6
+vej 0xE6	E6
+vej 0xF6	F6
+vcs 0xFF	C3FF
+vzr 0x00	C900
+vmj 0x100	CD00
+shl	D9
+ani (0x10000), 0x5A	E900005A
+ori (0x789A), 0x00	EB789A00
+bii (0x789A), 0xFF	ED789AFF
+adi (0x789A), 0x100	EF789A00
+adc #(x)	FD03
+eor #(x)	FD0D
+and #(y)	FD19
+adc #(u)	FD23
+eor #(u)	FD2D
+ora #(v)	refused
+ani #(x), 0x00	FD4900
+ori #(x), -1	FD4BFF
+adi #(x), 0xFF	FD4FFF
+ani #(y), 0x100	FD5900
+bii #(y), 0xFF	FD5DFF
+inc uh	FD60
+ori #(u), 0xFF	FD6BFF
+adi #(u), 0xFF	FD6FFF
+ani #(v), -1	refused
+bii #(v), -1	refused
+dca #(x)	FD8C
+adc #(0xFFFF)	FDA3FFFF
+psh u	FDA8
+dca #(u)	FDAC
+bit #(0xFFFF)	FDAFFFFF
+psh a	FDC8
+ani #(0x0000), 0x5A	FDE900005A
+ori #(0x0000), 0x5A	FDEB00005A
+bii #(0x0000), 0x5A	FDED00005A
+adi #(0xFFFF), 0x5A	FDEFFFFF5A
+.dw 0x1234	1234
+adc xl	02
+sta xl	0A
+adc yl	12
+sta yl	1A
+adc ul	22
+sta ul	2A
+adc vl	refused
+sta vl	refused
+dec xl	42
+ldi xh, 0x100	4800
+ldi xl, 0x100	4A00
+cpi xh, 0x100	4C00
+cpi xl, 0x100	4E00
+dec yl	52
+ldi yh, 0x100	5800
+ldi yl, 0x100	5A00
+cpi yh, 0x100	5C00
+cpi yl, 0x100	5E00
+dec ul	62
+ldi uh, 0x100	6800
+ldi ul, 0x100	6A00
+cpi uh, 0x100	6C00
+cpi ul, 0x100	6E00
+dec vl	refused
+ani (v), 0x00	refused
+ori (v), 0x00	refused
+bii (v), 0x00	refused
+adi (v), 0x00	refused
+bcr $ + 258	refused
+lda xh	84
+bhs $ + 3	8701
+lop ul, $ + 3	refused
+bzs $ + 3	8B01
+bvr $ + 258	refused
+bvs $ + 3	8F01
+bcs $ - 253	93FF
+bzr $ - 253	99FF
+bch $ - 253	9EFF
+adc uh	A2
+cpa uh	A6
+ldi s, 0x0000	AA0000
+eor (0xFFFF)	ADFFFF
+sbc vh	refused
+adi a, 0x100	B300
+cpi a, 0x00	B700
+ani a, -1	B9FF
+dca (v)	refused
+bii a, 0x00	BF00
+vej 0xC8	C8
+vej 0xD8	D8
+vej 0xE8	E8
+vej 0xC1	refused
+vcs 0x100	C300
+vzr 0xFF	C9FF
+vvs 0x00	CF00
+rol	DB
+ani (0x789A), 0x00	E9789A00
+ori (0x789A), 0xFF	EB789AFF
+bii (0x789A), 0x100	ED789A00
+adi (0x789A), -1	EF789AFF
+lda #(x)	FD05
+sta #(x)	FD0E
+pop y	FD1A
+lda #(u)	FD25
+sta #(u)	FD2E
+dcs #(v)	refused
+ani #(x), 0xFF	FD49FF
+off	FD4C
+adi #(x), 0x100	FD4F00
+ani #(y), -1	FD59FF
+bii #(y), 0x100	FD5D00
+dec uh	FD62
+ori #(u), 0x100	FD6B00
+adi #(u), 0x100	FD6F00
+ori #(v), 0x00	refused
+adi #(v), 0x00	refused
+cdv	FD8E
+adc #(0x10000)	FDA30000
+and #(0x0000)	FDA90000
+eor #(0x0000)	FDAD0000
+bit #(0x10000)	FDAF0000
+adr x	FDCA
+ani #(0xFFFF), 0x5A	FDE9FFFF5A
+ori #(0xFFFF), 0x5A	FDEBFFFF5A
+bii #(0xFFFF), 0x5A	FDEDFFFF5A
+adi #(0x10000), 0x5A	FDEF00005A
+.dw 0xFFFF	FFFF
+adc (x)	03
+ora (x)	0B
+adc (y)	13
+ora (y)	1B
+adc (u)	23
+ora (u)	2B
+adc (v)	refused
+ora (v)	refused
+sde x	43
+ldi xh, -1	48FF
+ldi xl, -1	4AFF
+cpi xh, -1	4CFF
+cpi xl, -1	4EFF
+sde y	53
+ldi yh, -1	58FF
+ldi yl, -1	5AFF
+cpi yh, -1	5CFF
+cpi yl, -1	5EFF
+sde u	63
+ldi uh, -1	68FF
+ldi ul, -1	6AFF
+cpi uh, -1	6CFF
+cpi ul, -1	6EFF
+sde v	refused
+ani (v), 0xFF	refused
+ori (v), 0xFF	refused
+bii (v), 0xFF	refused
+adi (v), 0xFF	refused
+bcr $ + 1	9101
+bhr $ + 2	8500
+bhs $ + 257	87FF
+bzr $ + 2	8900
+bzs $ + 257	8BFF
+bvr $ + 1	9D01
+bvs $ + 257	8FFF
+bcs $ - 254	refused
+bzr $ - 254	refused
+bch $ - 254	refused
+adc (0x0000)	A30000
+cpa (0x0000)	A70000
+ldi s, 0xFFFF	AAFFFF
+eor (0x10000)	AD0000
+sbi a, 0x00	B100
+adi a, -1	B3FF
+cpi a, 0xFF	B7FF
+jmp 0x0000	BA0000
+eai a, 0x00	BD00
+bii a, 0xFF	BFFF
+vej 0xCA	CA
+vej 0xDA	DA
+vej 0xEA	EA
+vej 0xBE	refused
+vhr 0x00	C500
+vzr 0x100	C900
+vvs 0xFF	CFFF
+inc a	DD
+ani (0x789A), 0xFF	E9789AFF
+ori (0x789A), 0x100	EB789A00
+bii (0x789A), -1	ED789AFF
+aex	F1
+cpa #(x)	FD07
+bit #(x)	FD0F
+ora #(y)	FD1B
+cpa #(u)	FD27
+bit #(u)	FD2F
+eor #(v)	refused
+ani #(x), 0x100	FD4900
+bii #(x), 0x00	FD4D00
+adi #(x), -1	FD4FFF
+stx y	FD5A
+bii #(y), -1	FD5DFF
+ani #(u), 0x00	FD6900
+ori #(u), -1	FD6BFF
+adi #(u), -1	FD6FFF
+ori #(v), 0xFF	refused
+adi #(v), 0xFF	refused
+psh y	FD98
+lda #(0x0000)	FDA50000
+and #(0xFFFF)	FDA9FFFF
+eor #(0xFFFF)	FDADFFFF
+hlt	FDB1
+atp	FDCC
+ani #(0x10000), 0x5A	FDE900005A
+ori #(0x10000), 0x5A	FDEB00005A
+bii #(0x10000), 0x5A	FDED00005A
+adi #(0x789A), 0x00	FDEF789A00
+lda xl	04
+dcs (x)	0C
+lda yl	14
+dcs (y)	1C
+lda ul	24
+dcs (u)	2C
+lda vl	refused
+dcs (v)	refused
+inc x	44
+ani (x), 0x00	4900
+ori (x), 0x00	4B00
+bii (x), 0x00	4D00
+adi (x), 0x00	4F00
+inc y	54
+ani (y), 0x00	5900
+ori (y), 0x00	5B00
+bii (y), 0x00	5D00
+adi (y), 0x00	5F00
+inc u	64
+ani (u), 0x00	6900
+ori (u), 0x00	6B00
+bii (u), 0x00	6D00
+adi (u), 0x00	6F00
+lin v	refused
+ani (v), 0x100	refused
+ori (v), 0x100	refused
+bii (v), 0x100	refused
+adi (v), 0x100	refused
+adc xh	82
+bhr $ + 3	8501
+bhs $ + 258	refused
+bzr $ + 3	8901
+bzs $ + 258	refused
+bch $ + 2	8E00
+bvs $ + 258	refused
+lda yh	94
+rtn	9A
+bvs $ - 253	9FFF
+adc (0xFFFF)	A3FFFF
+cpa (0xFFFF)	A7FFFF
+ldi s, 0x10000	AA0000
+sta (0x0000)	AE0000
+sbi a, 0xFF	B1FF
+lda vh	refused
+cpi a, 0x100	B700
+jmp 0xFFFF	BAFFFF
+eai a, 0xFF	BDFF
+bii a, 0x100	BF00
+vej 0xCC	CC
+vej 0xDC	DC
+vej 0xEC	EC
+vej 0xF8	refused
+vhr 0xFF	C5FF
+vzs 0x00	CB00
+vvs 0x100	CF00
+dec a	DF
+ani (0x789A), 0x100	E9789A00
+ori (0x789A), -1	EB789AFF
+adi (0x0000), 0x5A	EF00005A
+tin	F5
+ldx x	FD08
+sbc #(y)	FD11
+dcs #(y)	FD1C
+ldx u	FD28
+sbc #(v)	refused
+sta #(v)	refused
+ani #(x), -1	FD49FF
+bii #(x), 0xFF	FD4DFF
+inc yh	FD50
+ori #(y), 0x00	FD5B00
+stx p	FD5E
+ani #(u), 0xFF	FD69FF
+bii #(u), 0x00	FD6D00
+inc vh	refused
+ori #(v), 0x100	refused
+adi #(v), 0x100	refused
+dca #(y)	FD9C
+lda #(0xFFFF)	FDA5FFFF
+and #(0x10000)	FDA90000
+eor #(0x10000)	FDAD0000
+ita	FDBA
+am0	FDCE
+ani #(0x789A), 0x00	FDE9789A00
+ori #(0x789A), 0x00	FDEB789A00
+bii #(0x789A), 0x00	FDED789A00
+adi #(0x789A), 0xFF	FDEF789AFF
+lda (x)	05
+eor (x)	0D
+lda (y)	15
+eor (y)	1D
+lda (u)	25
+eor (u)	2D
+lda (v)	refused
+eor (v)	refused
+lin x	45
+ani (x), 0xFF	49FF
+ori (x), 0xFF	4BFF
+bii (x), 0xFF	4DFF
+adi (x), 0xFF	4FFF
+lin y	55
+ani (y), 0xFF	59FF
+ori (y), 0xFF	5BFF
+bii (y), 0xFF	5DFF
+adi (y), 0xFF	5FFF
+lin u	65
+ani (u), 0xFF	69FF
+ori (u), 0xFF	6BFF
+bii (u), 0xFF	6DFF
+adi (u), 0xFF	6FFF
+lde v	refused
+ani (v), -1	refused
+ori (v), -1	refused
+bii (v), -1	refused
+adi (v), -1	refused
+bcs $ + 2	8300
+bhr $ + 257	85FF
+bhs $ + 1	9701
+bzr $ + 257	89FF
+bzs $ + 1	9B01
+bch $ + 3	8E01
+bvs $ + 1	9F01
+bhr $ - 253	95FF
+bzs $ - 253	9BFF
+bvs $ - 254	refused
+adc (0x10000)	A30000
+cpa (0x10000)	A70000
+ora (0x0000)	AB0000
+sta (0xFFFF)	AEFFFF
+sbi a, 0x100	B100
+ldi a, 0x00	B500
+cpi a, -1	B7FF
+jmp 0x10000	BA0000
+eai a, 0x100	BD00
+bii a, -1	BFFF
+vej 0xCE	CE
+vej 0xDE	DE
+vej 0xEE	EE
+vcr 0x00	C100
+vhr 0x100	C500
+vzs 0xFF	CBFF
+ror	D1
+spu	E1
+ani (0x789A), -1	E9789AFF
+bii (0x0000), 0x5A	ED00005A
+adi (0xFFFF), 0x5A	EFFFFF5A
+cin	F7
+and #(x)	FD09
+adc #(y)	FD13
+eor #(y)	FD1D
+and #(u)	FD29
+adc #(v)	refused
+bit #(v)	refused
+stx x	FD4A
+bii #(x), 0x100	FD4D00
+dec yh	FD52
+ori #(y), 0xFF	FD5BFF
+adi #(y), 0x00	FD5F00
+ani #(u), 0x100	FD6900
+bii #(u), 0xFF	FD6DFF
+dec vh	refused
+ori #(v), -1	refused
+adi #(v), -1	refused
+sbc #(0x0000)	FDA10000
+lda #(0x10000)	FDA50000
+tta	FDAA
+sta #(0x0000)	FDAE0000
+dca #(v)	refused
+drr #(x)	FDD3
+ani #(0x789A), 0xFF	FDE9789AFF
+ori #(0x789A), 0xFF	FDEB789AFF
+bii #(0x789A), 0xFF	FDED789AFF
+adi #(0x789A), 0x100	FDEF789A00
+cpa xl	06
+sta (x)	0E
+cpa yl	16
+sta (y)	1E
+cpa ul	26
+sta (u)	2E
+cpa vl	refused
+sta (v)	refused
+dec x	46
+ani (x), 0x100	4900
+ori (x), 0x100	4B00
+bii (x), 0x100	4D00
+adi (x), 0x100	4F00
+dec y	56
+ani (y), 0x100	5900
+ori (y), 0x100	5B00
+bii (y), 0x100	5D00
+adi (y), 0x100	5F00
+dec u	66
+ani (u), 0x100	6900
+ori (u), 0x100	6B00
+bii (u), 0x100	6D00
+adi (u), 0x100	6F00
+ldi vh, 0x00	refused
+ldi vl, 0x00	refused
+cpi vh, 0x00	refused
+cpi vl, 0x00	refused
+sbc xh	80
+bcs $ + 3	8301
+bhr $ + 258	refused
+lop ul, $ + 2	8800
+bzr $ + 258	refused
+dca (x)	8C
+bch $ + 257	8EFF
+sbc yh	90
+bhr $ - 254	refused
+bzs $ - 254	refused
+sbc uh	A0
+lda uh	A4
+spv	A8
+ora (0xFFFF)	ABFFFF
+sta (0x10000)	AE0000
+sbi a, -1	B1FF
+ldi a, 0xFF	B5FF
+rpv	B8
+ori a, 0x00	BB00
+eai a, -1	BDFF
+vej 0xC0	C0
+vej 0xD0	D0
+vej 0xE0	E0
+vej 0xF0	F0
+vcr 0xFF	C1FF
+vhs 0x00	C700
+vzs 0x100	CB00
+drr (x)	D3
+rpu	E3
+ori (0x0000), 0x5A	EB00005A
+bii (0xFFFF), 0x5A	EDFFFF5A
+adi (0x10000), 0x5A	EF00005A
+rec	F9
+pop x	FD0A
+lda #(y)	FD15
+sta #(y)	FD1E
+pop u	FD2A
+lda #(v)	refused
+inc xh	FD40
+ori #(x), 0x00	FD4B00
+bii #(x), -1	FD4DFF
+ldx p	FD58
+ori #(y), 0x100	FD5B00
+adi #(y), 0xFF	FD5FFF
+ani #(u), -1	FD69FF
+bii #(u), 0x100	FD6D00
+ani #(v), 0x00	refused
+bii #(v), 0x00	refused
+sie	FD81
+sbc #(0xFFFF)	FDA1FFFF
+cpa #(0x0000)	FDA70000
+ora #(0x0000)	FDAB0000
+sta #(0xFFFF)	FDAEFFFF
+rie	FDBE
+drl #(x)	FDD7
+ani #(0x789A), 0x100	FDE9789A00
+ori #(0x789A), 0x100	FDEB789A00
+bii #(0x789A), 0x100	FDED789A00
+adi #(0x789A), -1	FDEF789AFF
+cpa (x)	07
+bit (x)	0F
+cpa (y)	17
+bit (y)	1F
+cpa (u)	27
+bit (u)	2F
+cpa (v)	refused
+bit (v)	refused
+lde x	47
+ani (x), -1	49FF
+ori (x), -1	4BFF
+bii (x), -1	4DFF
+adi (x), -1	4FFF
+lde y	57
+ani (y), -1	59FF
+ori (y), -1	5BFF
+bii (y), -1	5DFF
+adi (y), -1	5FFF
+lde u	67
+ani (u), -1	69FF
+ori (u), -1	6BFF
+bii (u), -1	6DFF
+adi (u), -1	6FFF
+ldi vh, 0xFF	refused
+ldi vl, 0xFF	refused
+cpi vh, 0xFF	refused
+cpi vl, 0xFF	refused
+bcr $ + 2	8100
+bcs $ + 257	83FF
+bhr $ + 1	9501
+lop ul, $ + 1	8801
+bzr $ + 1	9901
+bvr $ + 2	8D00
+bch $ + 258	refused
+bcr $ - 253	91FF
+cpa yh	96
+dca (y)	9C
+sbc (0x0000)	A10000
+lda (0x0000)	A50000
+and (0x0000)	A90000
+ora (0x10000)	AB0000
+bit (0x0000)	AF0000
+adc vh	refused
+ldi a, 0x100	B500
+ani a, 0x00	B900
+ori a, 0xFF	BBFF
+sjp 0x0000	BE0000
+vej 0xC2	C2
+vej 0xD2	D2
+vej 0xE2	E2
+vej 0xF2	F2
+vcr 0x100	C100
+vhs 0xFF	C7FF
+vmj 0x00	CD00
+shr	D5
+ani (0x0000), 0x5A	E900005A
+ori (0xFFFF), 0x5A	EBFFFF5A
+bii (0x10000), 0x5A	ED00005A
+adi (0x789A), 0x00	EF789A00
+sec	FB
+ora #(x)	FD0B
+cpa #(y)	FD17
+bit #(y)	FD1F
+ora #(u)	FD2B
+cpa #(v)	refused
+dec xh	FD42
+ori #(x), 0xFF	FD4BFF
+stx s	FD4E
+ani #(y), 0x00	FD5900
+ori #(y), -1	FD5BFF
+adi #(y), 0x100	FD5F00
+stx u	FD6A
+bii #(u), -1	FD6DFF
+ani #(v), 0xFF	refused
+bii #(v), 0xFF	refused
+psh x	FD88
+sbc #(0x10000)	FDA10000
+cpa #(0xFFFF)	FDA7FFFF
+ora #(0xFFFF)	FDABFFFF
+sta #(0x10000)	FDAE0000
+rdp	FDC0
+adr y	FDDA
+ani #(0x789A), -1	FDE9789AFF
+ori #(0x789A), -1	FDEB789AFF
+bii #(0x789A), -1	FDED789AFF
+.db 0x00, 0xFF	00FF

@@ -4,9 +4,8 @@ One assembler for the [Calc-U-SDK](../Calc-U-SDK): SC61860, LH5801/LH5803 and Z8
 a `.SYMBOLS:` file and `calcu-asm-debug` JSON for the Calc-U debugger. The plan is in [PLAN.md](PLAN.md), the
 syntax in [docs/syntax.md](docs/syntax.md).
 
-**Status: milestone M0.** The core (syntax, expressions, symbols, directives, banks, phases, outputs, listing,
-debug info, diagnostics) works with the data-only CPU `none`. The real CPUs follow: SC61860 (M1), LH5801/LH5803
-(M2), Z80 (M3).
+**Status: milestone M2 in progress.** SC61860 (PC-1403) is done and released (M1); LH5801/LH5803 instructions
+are in (M2, its converters and the PC-1500 loadable file follow); Z80 follows in M3.
 
 ## Build and use
 

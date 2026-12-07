@@ -1,6 +1,9 @@
 # Changelog
 
 ## [0.3.0] - work in progress
+- **LH5801 and LH5803** (PC-1500, the PC-1600's second CPU): `.cpu lh5801` (or `lh5803`, the same instructions)
+  with Sharp's mnemonics as sdaslh5801 writes them (`lda (x)`, `sta #(0xF00A)`, `ldi xh, hi(X)`, `vej 0xC0`), the
+  undocumented V-register instructions included. A branch picks its forward or backward opcode from the target.
 
 ## [0.2.0] - 2026-12-07
 - **cuasm in WebAssembly:** `cuasm-wasm.tar.gz`, a new release asset, holds cuasm as a WebAssembly module with its

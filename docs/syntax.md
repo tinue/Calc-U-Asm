@@ -79,7 +79,7 @@ only in conditions (§10).
 names the value and the field. Byte fields are `.db` items, the `.ds` fill, a CPU's byte operands and the key of
 `.case`; word fields are `.dw` items, a CPU's word operands and the address of `.case`. Operands a CPU encodes
 otherwise have the range its encoding allows, given with the CPU: relative jumps (a distance, not a value), sc61860
-`lp` 0..63 and `cal` 0..0x1FFF, and so on. `lo()` and `hi()` always give 0..255.
+`lp` 0..63 and `cal` 0..0x1FFF, lh5801 `vej` (an even 0xC0..0xF6), and so on. `lo()` and `hi()` always give 0..255.
 
 Any result outside the 64-bit range is an error: `x << n` whose value is not x·2ⁿ (so `1 << 63` is an error, since
 2⁶³ does not fit, while `-1 << 63`, the most negative value, is fine), `-` of the most negative value, and
@@ -95,7 +95,7 @@ defined: `LEN = $ - TEXT`.
 
 | Directive | Meaning |
 |---|---|
-| `.cpu NAME` | Once, before the first written byte (§6: `.org`, `.bank` and `.phase` may come before it). `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian). Planned: `lh5801`, `lh5803` (M2), `z80` (M3). |
+| `.cpu NAME` | Once, before the first written byte (§6: `.org`, `.bank` and `.phase` may come before it). `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian), `lh5801` and its alias `lh5803` (big-endian). Planned: `z80` (M3). |
 | `.machine NAME` | The target machine, once; it needs its CPU. It chooses the loadable file (§9) and the machine's fixed pseudo-instructions. This build: `pc1403` (with `.cpu sc61860`). Planned: `pc1500` (M2); `pc1600` (M3), which enables `farcall`. |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
 | `.bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]` | Starts or continues an output with its own address space (§6). |
