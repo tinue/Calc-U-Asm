@@ -1,6 +1,9 @@
 # Changelog
 
 ## [0.2.0] - work in progress
+- **Diagnostics:** an error writing a loadable file (such as a tape name the PC-1403 cannot show) points at the
+  output's `.org` and shows the line, and `cuasm convert` shows each refused line with a caret under the column, as
+  assembly errors do.
 
 ## [0.1.0] - 2026-12-07
 - **First version:** `cuasm`, one assembler with one syntax (`docs/syntax.md`) for the Sharp pocket computers'

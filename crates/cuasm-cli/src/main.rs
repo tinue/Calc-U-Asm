@@ -234,9 +234,6 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         return Ok(ExitCode::FAILURE);
     }
     let paths = output_files(&a, &asm)?;
-    if paths.is_empty() {
-        eprintln!("cuasm: warning: the source produced no bytes; no binary written");
-    }
     if a.formats.is_some_and(|(_, load)| load) && asm.machine.is_none() {
         return Err("-f load: the source has no `.machine`, so there is no loadable file to write".into());
     }
@@ -266,14 +263,14 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         if load {
             let l = match asm.loadable(i, a.name.as_deref()) {
                 Ok(l) => l,
-                Err(e) => {
-                    eprintln!("cuasm: error: {e}");
+                Err(d) => {
+                    eprint!("{}", d.render(&asm.sources));
                     eprintln!("cuasm: 1 error; nothing written");
                     return Ok(ExitCode::FAILURE);
                 }
             };
-            if let Some(note) = &l.name_note {
-                eprintln!("cuasm: warning: {note}");
+            if let Some(w) = &l.name_warning {
+                eprint!("{}", w.render(&asm.sources));
             }
             // The loadable file always has its own extension; -o chooses the name in front of it. An -o that
             // already has that extension names the loadable file, and the plain one gets `.bin`.
@@ -336,10 +333,13 @@ fn convert(argv: &[String]) -> Result<ExitCode, String> {
     let input = input.ok_or("no source file given")?;
     let bytes = std::fs::read(&input).map_err(|e| format!("cannot read {input}: {e}"))?;
     let text = String::from_utf8(bytes).map_err(|_| format!("{input} is not UTF-8 text"))?;
-    match cuasm::convert::convert(&from, &text) {
+    let result = cuasm::convert::convert(&from, &text);
+    // The messages' places are in source 0: the input.
+    let sources = [cuasm::SourceFile::new(0, input, text)];
+    match result {
         Ok(c) => {
             for w in &c.warnings {
-                eprintln!("{input}:{}:{}: warning: {}", w.line, w.col, w.message);
+                eprint!("{}", w.render(&sources));
             }
             match output {
                 Some(o) => write(Path::new(&o), c.text.as_bytes())?,
@@ -349,13 +349,9 @@ fn convert(argv: &[String]) -> Result<ExitCode, String> {
         }
         Err(errs) => {
             for e in &errs {
-                if e.line == 0 {
-                    eprintln!("cuasm: error: {}", e.message);
-                } else {
-                    eprintln!("{input}:{}:{}: error: {}", e.line, e.col, e.message);
-                }
+                eprint!("{}", e.render(&sources));
             }
-            let n = errs.iter().filter(|e| e.line > 0).count();
+            let n = errs.iter().filter(|e| e.span.is_some()).count();
             if n > 0 {
                 eprintln!("cuasm: {n} line{} refused; nothing written", if n == 1 { "" } else { "s" });
             }

@@ -95,6 +95,8 @@ fn convert_from_sc61_then_assemble() {
     let (code, err) = cuasm(&d, &["convert", "--from", "sc61", "bad.asm", "-o", "bad2.asm"]);
     assert_eq!(code, 1);
     assert!(err.starts_with("bad.asm:2:9: error: sc61 `DS` is not converted"), "{err}");
+    // The refused line is shown with a caret under the column, as for assembly errors.
+    assert!(err.contains("    2 |         DS 3\n      |         ^\n"), "{err}");
     assert!(!d.join("bad2.asm").exists());
     let (code, err) = cuasm(&d, &["convert", "--from", "zasm", "old.asm"]);
     assert_eq!((code, err.trim()), (1, "cuasm: error: converting from zasm arrives with milestone M3"));

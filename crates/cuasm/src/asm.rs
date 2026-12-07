@@ -18,8 +18,7 @@ use crate::parser::{
     parse_endm, parse_line_ext, parse_macro_head,
 };
 use crate::{
-    ADDRESS_LIMIT, Assembly, LineRecord, Options, Output, Phase, Resolver, Row, SourceFile, Symbol, SymbolKind,
-    machine, md5,
+    ADDRESS_LIMIT, Assembly, LineRecord, Options, Output, Phase, Resolver, Row, SourceFile, Symbol, SymbolKind, machine,
 };
 
 const MAX_INCLUDE_DEPTH: usize = 32;
@@ -399,6 +398,8 @@ struct Placed {
 struct OutState {
     name: Option<String>,
     opened_at: Option<Span>,
+    /// The first `.org` in the output.
+    first_org: Option<Span>,
     size: Option<u32>,
     fill: u8,
     base: Option<u32>,
@@ -547,7 +548,7 @@ impl<'a> Asm<'a> {
         self.source_index.insert(t.path.clone(), id);
         let starts = std::iter::once(0).chain(t.text.match_indices('\n').map(|(i, _)| i + 1)).collect();
         self.line_starts.push(starts);
-        self.sources.push(SourceFile { id, path: t.path, md5: md5::hex(t.text.as_bytes()), text: t.text });
+        self.sources.push(SourceFile::new(id, t.path, t.text));
         id
     }
 
@@ -1451,7 +1452,9 @@ impl<'a> Asm<'a> {
                     return fail;
                 }
                 let Some(v) = self.eval1_in(e, i, 0, ADDRESS_LIMIT as i64 - 1, "address") else { return fail };
-                self.outs[self.cur].lc = v as u32;
+                let o = &mut self.outs[self.cur];
+                o.lc = v as u32;
+                o.first_org.get_or_insert(span);
                 (true, 0, true)
             }
             Dir::Bank { name, name_span, opts } => self.pass1_bank(i, name, *name_span, opts, span),
@@ -1769,6 +1772,7 @@ impl<'a> Asm<'a> {
                     bytes: b?,
                     fill: o.fill,
                     sized: o.size.is_some(),
+                    origin: o.first_org.or(o.opened_at),
                 })
             })
             .collect();
@@ -1947,6 +1951,9 @@ impl<'a> Asm<'a> {
         let mut order: HashMap<(SourceId, u32), usize> = HashMap::new();
         for (i, l) in self.lines.iter().enumerate() {
             order.entry((l.src, l.line)).or_insert(i);
+        }
+        if outputs.is_empty() && !self.diags.list.iter().any(|d| d.severity == crate::Severity::Error) {
+            self.diags.push(Diagnostic::warning(None, "the source produced no bytes; no binary written"));
         }
         let mut diagnostics = std::mem::take(&mut self.diags.list);
         diagnostics.sort_by_key(|d| match d.span {

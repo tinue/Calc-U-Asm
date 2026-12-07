@@ -3,7 +3,7 @@
 //! Only `.machine pc1403` so far: a `CSAVE M` tape image (`X.tap`), which carries a name (7 characters) and the
 //! start address, and no run address. `pc1500` and `pc1600` follow with their CPUs (M2, M3).
 
-use crate::{Assembly, Output, machine};
+use crate::{Assembly, Diagnostic, Output, machine};
 
 /// The loadable file of one output.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,8 +18,8 @@ pub struct Loadable {
     pub header_len: Option<usize>,
     /// The name written into the file.
     pub name: String,
-    /// Set when the name had to be shortened or changed, for a warning.
-    pub name_note: Option<String>,
+    /// Set when the name had to be shortened or changed.
+    pub name_warning: Option<Diagnostic>,
 }
 
 impl Assembly {
@@ -31,15 +31,20 @@ impl Assembly {
 
     /// The loadable file of `output` for the source's `.machine`. `name` is the name for the header (default:
     /// the source's stem); it is written in upper case and cut to the format's length.
-    pub fn loadable(&self, output: usize, name: Option<&str>) -> Result<Loadable, String> {
-        let o = self.outputs.get(output).ok_or_else(|| format!("there is no output {output}"))?;
+    /// Errors point at the output's `.org` (or `.bank`).
+    pub fn loadable(&self, output: usize, name: Option<&str>) -> Result<Loadable, Diagnostic> {
+        let o =
+            self.outputs.get(output).ok_or_else(|| Diagnostic::error(None, format!("there is no output {output}")))?;
         let wanted = name.map(str::to_string).unwrap_or_else(|| self.stem());
         let Some(m) = self.machine.as_deref() else {
-            return Err("no `.machine`: there is no loadable file to write; write the plain .bin".into());
+            return Err(Diagnostic::error(
+                None,
+                "no `.machine`: there is no loadable file to write; write the plain .bin",
+            ));
         };
         match machine::by_name(m).and_then(|m| m.build) {
-            Some(build) => build(o, &wanted),
-            None => Err(format!("no loadable file for machine {m} yet")),
+            Some(build) => build(o, &wanted).map_err(|e| Diagnostic::error(o.origin, e)),
+            None => Err(Diagnostic::error(o.origin, format!("no loadable file for machine {m} yet"))),
         }
     }
 }
@@ -49,9 +54,11 @@ pub(crate) fn pc1403_tape(o: &Output, wanted: &str) -> Result<Loadable, String> 
     let header_name = sharpdx::pc1403::tape_name(Some(wanted));
     let bytes = sharpdx::pc1403::machine_tape(&o.bytes, Some(&header_name), o.start, None)
         .map_err(|e| format!("cannot write the PC-1403 tape: {e}"))?;
-    let name_note = (header_name != wanted.to_uppercase())
-        .then(|| format!("the tape name is `{header_name}`: a PC-1403 tape name has at most 7 characters"));
-    Ok(Loadable { bytes, extension: "tap", format: "pc1403-tap", header_len: None, name: header_name, name_note })
+    let name_warning = (header_name != wanted.to_uppercase()).then(|| {
+        let msg = format!("the tape name is `{header_name}`: a PC-1403 tape name has at most 7 characters");
+        Diagnostic::warning(None, msg)
+    });
+    Ok(Loadable { bytes, extension: "tap", format: "pc1403-tap", header_len: None, name: header_name, name_warning })
 }
 
 #[cfg(test)]
@@ -71,7 +78,10 @@ mod tests {
         let a = asm(".cpu sc61860\n.machine pc1403\n.org 0x8030\nSTART: lia 0x41\njrnz START\nrtn", "count.asm");
         assert!(a.wants_loadable(0));
         let l = a.loadable(0, None).unwrap();
-        assert_eq!((l.extension, l.format, l.name.as_str(), l.name_note.clone()), ("tap", "pc1403-tap", "COUNT", None));
+        assert_eq!(
+            (l.extension, l.format, l.name.as_str(), l.name_warning.clone()),
+            ("tap", "pc1403-tap", "COUNT", None)
+        );
         let t = sharpdx::pc1403::tape::read(&l.bytes).unwrap();
         assert_eq!(t.problems, []);
         assert_eq!(t.kind, sharpdx::pc1403::tape::TapeType::Machine);
@@ -87,16 +97,19 @@ mod tests {
         let l = a.loadable(0, None).unwrap();
         assert_eq!(l.name, "A_LONG_");
         assert_eq!(
-            l.name_note.as_deref(),
+            l.name_warning.map(|d| d.message).as_deref(),
             Some("the tape name is `A_LONG_`: a PC-1403 tape name has at most 7 characters")
         );
         assert_eq!(a.loadable(0, Some("hi")).unwrap().name, "HI");
-        assert!(a.loadable(0, Some("é")).unwrap_err().starts_with("cannot write the PC-1403 tape: name \"É\""));
+        // A refusal points at the output's `.org`.
+        let e = a.loadable(0, Some("é")).unwrap_err();
+        assert!(e.message.starts_with("cannot write the PC-1403 tape: name \"É\""), "{}", e.message);
+        assert_eq!(e.span.map(|s| (s.line, s.col)), Some((3, 1)));
 
         let plain = asm(".cpu sc61860\n.org 0x8000\nrtn", "p.asm");
         assert!(!plain.wants_loadable(0));
         assert_eq!(
-            plain.loadable(0, None).unwrap_err(),
+            plain.loadable(0, None).unwrap_err().message,
             "no `.machine`: there is no loadable file to write; write the plain .bin"
         );
         // A ROM image (size=) stays raw by default, but can still be wrapped.

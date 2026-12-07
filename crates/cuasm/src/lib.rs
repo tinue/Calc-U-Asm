@@ -168,6 +168,9 @@ pub struct Output {
     pub fill: u8,
     /// The output has a `size=`: a ROM image, which stays a raw `.bin` by default (PLAN §6.1).
     pub sized: bool,
+    /// The statement that places the output: its first `.org`, else its `.bank`. Errors about the output as a
+    /// whole (its loadable file) point there.
+    pub origin: Option<Span>,
 }
 
 /// The loadable file written beside an output, as the debug info records it (`outputs[].loadable`).
@@ -236,6 +239,12 @@ pub struct SourceFile {
     pub path: String,
     pub text: String,
     pub md5: String,
+}
+
+impl SourceFile {
+    pub fn new(id: SourceId, path: String, text: String) -> SourceFile {
+        SourceFile { id, md5: md5::hex(text.as_bytes()), path, text }
+    }
 }
 
 /// The listing's view of one source line.
