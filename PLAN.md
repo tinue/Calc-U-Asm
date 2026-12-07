@@ -734,6 +734,37 @@ Each milestone ends with a proof that can be shown.
   an instruction before the PC, and one that deletes the PC's line: applied, applied with the PC moved and the
   moved-labels note, refused.
 
+**M1e: language features in the extension (after M1c, beside M1d; added 2026-12-07)**
+
+The extension assembles every cuasm source in memory after each edit (M1c), so it can answer what the editor asks
+from the same assembly. The assembler keeps the knowledge: the scoping of local labels, macro parameters and
+expansions stays in the library, so M2 and M3 reach these features with no change in the extension.
+
+- **Library: references.** While evaluating, the assembler records each use of a name with its span and the symbol
+  it resolved to (locals by their scope, names in a macro expansion at the call's place as for diagnostics), and
+  each `.include`/`.incbin` with the file it found. `Assembly` gains `references`; the WASM answer gains `symbols`
+  (name, value, bank, kind, defined at), `references` (span → symbol) and `includes` (span → resolved path). Macros
+  count as symbols (defined at `.macro`).
+- **Extension** (one cached answer per main source, the one the check while typing made):
+  - **Go to definition** (Cmd-click, F12) on a label, local label, constant or macro, across the program's files,
+    `PC1403.inc` included; **Find all references**; **hover** with the value, bank and place of definition.
+  - **Include links:** `.include "X"` opens the file the assembler used (the CLI's search, `-I` included).
+  - **Into the ROM:** a name of `PC1403.inc` that is a ROM routine or variable jumps on into the SDK's commented
+    ROM source. The include says where each name comes from (source file and line, or a stable anchor), written
+    by PC-1403-ROM-Dev's export (`export-inc.py`); the extension opens that file from its packed `machines/`. The
+    same for the PC-1500/1600 includes when their exports switch to cuasm (M2, M3).
+  - **A `cuasm` language:** language id, file extensions, comment and bracket rules, and a TextMate grammar
+    (directives, mnemonics from the CPU tables, registers, numbers, strings, local labels), so `.asm` files get
+    highlighting and breakpoints without `debug.allowBreakpointsEverywhere`. Until M2 and M3 switch the PC-1500
+    and PC-1600 sources to cuasm, `.asm` is shared with zasm and sdas: the extension gives the `cuasm` language
+    only to a file that names a `.cpu` or `.machine` cuasm has (as the check while typing decides) or that a cuasm
+    assembly read. That is temporary: after M3 every `.asm` of the SDK is cuasm and the language goes by
+    extension (part of the cleanup milestone).
+- **Proof:** in the c1403 template and a PC-1403 ROM source: Cmd-click from a call to a routine of the program, a
+  local label, a constant of `PC1403.inc` (opens it), and a ROM routine (opens the ROM source at its line);
+  references of a label found in all files; the `.include` link; highlighting; a golden test for `references`
+  (locals, macro arguments and expansions, includes, a forward reference) and a WASM test for the new fields.
+
 **M2: LH5801/LH5803 (switches PC-1500 and the PC-1600's LH5803)**
 
 - The table exported from `lh5801.py` (`lh5803` an alias); hooks for branch direction, `lop` and `vej`; the sdas converter; **the tasm converter** (§8.2, added 2026-12-07).
@@ -765,6 +796,8 @@ checks out a repo for them:
 - **cuasm:** the oracle runners in `oracle/` that call an old tool; the frozen expected files and the converters stay.
 - **Calc-U:** the readers of the old assemblers' listings (sc61 `.lst`, sdas `.rst`, zasm `.lst`), their fixtures
   (`fixtures/sc61/` and the like) and the parity tests; the `.dbg.json` reader and its fixtures stay.
+- **Extension:** every `.asm` is cuasm now, so the `cuasm` language goes by file extension (M1e's guess from the
+  `.cpu`/`.machine` line goes), and the zasm/sdas problem matchers and tool settings go.
 - **Docs:** the sharp skill (toolchain, pc1403, lh5801-build, pc1600-disassembly), the SDK's and ROM-Dev's READMEs,
   CLAUDE.md and AGENTS.md files name cuasm only; the old assemblers appear as history at most.
 - **Proof:** a fresh checkout of cuasm, the SDK, ROM-Dev and Calc-U without PC-1403-Material and without any old
@@ -822,6 +855,8 @@ checks out a repo for them:
 | 15b | Spec changes after the freeze | 2026-12-07: every path in `.dbg.json` is relative to the `.dbg.json`'s directory; 2026-12-07: conditional assembly (§10) and macros (§11), `hasbank()` and `defined()`, `-D NAME` (M1b spec, approved); 2026-12-07, after a review: `_` in numbers only between two digits (was: anywhere after the first), and clarifications of what cuasm already did (includes read again, `<<` as ·2ⁿ, case-insensitive options and names, the dot in names, `.cpu` before the first *written* byte, `hasbank()` forward references, calls without arguments) |
 | 16 | CI and releases | no CI on push; ReleaseIt's `release` with `release.yaml` (preset `cargo`, `dev-X.Y.Z` branches): its `checks` run fmt, clippy, tests, a fuzz minute and gates 0–4 on the Mac; `.github/workflows/release.yml`, triggered by the `-pre` tag, tests and builds 5 platforms, signs and notarizes macOS like sharpdx (`.pkg` too, secrets per `.github/macos-signing.md`), and publishes with `SHA256SUMS` (2026-12-07) |
 | 17 | More converters | `--from tasm` (TASM 3.2, `-5801` table) in M2, proven on Jeff Birt's CE-158 and PC-1500 sources (2026-12-07) |
+| 18 | Language features | M1e: go to definition, references, hover, include links, jumps into the ROM sources and a `cuasm` language, answered from the library's references through WASM; `.asm` shared with zasm/sdas only until M3 (2026-12-07) |
+| 19 | Releases in M1 | cuasm 0.2.0 only when M1 is finished, M1c to M1e included (2026-12-07) |
 
 **Still open:** nothing.
 
