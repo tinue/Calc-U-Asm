@@ -17,6 +17,38 @@ pub enum Endian {
     Big,
 }
 
+impl Endian {
+    pub fn bytes(self, w: u16) -> [u8; 2] {
+        match self {
+            Endian::Little => w.to_le_bytes(),
+            Endian::Big => w.to_be_bytes(),
+        }
+    }
+}
+
+/// A byte field: −128..255. The error is the message, for the caller to place.
+pub(crate) fn fit_byte(v: i64, what: &str) -> Result<u8, String> {
+    if (-128..=255).contains(&v) {
+        Ok(v as u8)
+    } else {
+        Err(format!("{v} ({}) does not fit in {what} (-128..255); write lo(x) or x & 0xFF to truncate", fmt_hex(v)))
+    }
+}
+
+/// A word field: −32768..65535. The error is the message, for the caller to place.
+pub(crate) fn fit_word(v: i64, what: &str) -> Result<u16, String> {
+    if (-32768..=65535).contains(&v) {
+        Ok(v as u16)
+    } else {
+        Err(format!("{v} ({}) does not fit in {what} (-32768..65535); write x & 0xFFFF to truncate", fmt_hex(v)))
+    }
+}
+
+/// `0x12C`, `-0x81`.
+pub(crate) fn fmt_hex(v: i64) -> String {
+    if v < 0 { format!("-0x{:X}", v.unsigned_abs()) } else { format!("0x{v:X}") }
+}
+
 /// Why an instruction could not be sized or encoded.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InsnError {
@@ -50,6 +82,10 @@ pub trait Cpu: Sync {
     fn is_mnemonic(&self, word: &str) -> bool {
         !matches!(self.size(&word.to_ascii_lowercase(), &[]), Err(InsnError::Unknown))
     }
+    /// Whether the CPU's ROM reads `.case` tables (a key byte and a big-endian address).
+    fn has_case_tables(&self) -> bool {
+        false
+    }
 }
 
 /// `none`: data directives only. Words are little-endian.
@@ -65,15 +101,21 @@ impl Cpu for NoCpu {
     fn is_register(&self, _: &str) -> bool {
         false
     }
-    fn size(&self, _: &str, _: &[Operand]) -> Result<u32, InsnError> {
-        Err(InsnError::Unknown)
+    fn size(&self, mnem: &str, _: &[Operand]) -> Result<u32, InsnError> {
+        Err(InsnError::At(None, format!("`{mnem}`: cpu none has no instructions, only data directives")))
     }
-    fn encode(&self, _: &str, _: &[Operand], _: &mut dyn Env, _: &mut Vec<u8>) -> Result<(), InsnError> {
-        Err(InsnError::Unknown)
+    fn encode(&self, mnem: &str, ops: &[Operand], _: &mut dyn Env, _: &mut Vec<u8>) -> Result<(), InsnError> {
+        self.size(mnem, ops).map(drop)
+    }
+    fn is_mnemonic(&self, _: &str) -> bool {
+        false
     }
 }
 
 static NONE: NoCpu = NoCpu;
+
+/// The `.cpu` names this build knows (besides the test CPU).
+pub const KNOWN: &[&str] = &["none", "sc61860"];
 
 /// The CPUs this build knows, by `.cpu` name.
 pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {

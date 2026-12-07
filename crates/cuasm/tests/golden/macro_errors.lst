@@ -1,4 +1,4 @@
-cuasm 0.1.0   macro_errors.asm   cpu sc61860
+cuasm {VERSION}   macro_errors.asm   cpu sc61860
 
   Line  Addr  Bytes        Source
      1                     ; Diagnostics in macro expansions point at the call, with a note per level (syntax §8, §11).

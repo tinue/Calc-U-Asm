@@ -78,6 +78,7 @@ impl Resolver for FsResolver {
     }
 }
 
+#[derive(Default)]
 struct Args {
     opts: Options,
     include_dirs: Vec<PathBuf>,
@@ -93,18 +94,7 @@ struct Args {
 }
 
 fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
-    let mut a = Args {
-        opts: Options::default(),
-        include_dirs: Vec::new(),
-        main_out: None,
-        bank_outs: Vec::new(),
-        list: false,
-        sym: false,
-        debug: false,
-        formats: None,
-        name: None,
-        source: String::new(),
-    };
+    let mut a = Args::default();
     let mut source = None;
     let mut i = 0;
     // `-Xvalue` or `-X value`
@@ -153,10 +143,7 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             _ if arg.starts_with("-I") => a.include_dirs.push(PathBuf::from(value(&mut i, "-I", &arg[2..])?)),
             _ if arg.starts_with("-D") => {
                 let def = value(&mut i, "-D", &arg[2..])?;
-                // `-D NAME` alone is `NAME=1` (syntax §10).
-                let (name, v) = def.split_once('=').unwrap_or((def.as_str(), "1"));
-                let n = cuasm::parse_value(v).map_err(|e| format!("-D {def}: {e}"))?;
-                a.opts.defines.push((name.trim().to_string(), n));
+                a.opts.defines.push(cuasm::parse_define(&def).map_err(|e| format!("-D {def}: {e}"))?);
             }
             _ if arg.starts_with("-o") => {
                 let o = value(&mut i, "-o", &arg[2..])?;
@@ -250,15 +237,9 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
     let mut writes: Vec<(PathBuf, Vec<u8>)> = Vec::new();
     // Every path in the debug info is relative to its own directory, so the emulator finds the files from it
     // alone, wherever cuasm ran.
-    let side_base = match &a.main_out {
-        Some(m) => {
-            let (d, s) = base_of(m);
-            d.join(s)
-        }
-        None => {
-            let (d, s) = base_of(&a.source);
-            d.join(s)
-        }
+    let side_base = {
+        let (d, s) = base_of(a.main_out.as_deref().unwrap_or(&a.source));
+        d.join(s)
     };
     let cwd = std::env::current_dir().map_err(|e| format!("cannot read the working directory: {e}"))?;
     let absolute = |p: &Path| normalize_path(&slashes(&cwd.join(p)));

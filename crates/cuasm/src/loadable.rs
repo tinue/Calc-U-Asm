@@ -58,12 +58,11 @@ impl Assembly {
 
 #[cfg(test)]
 mod tests {
-    use crate::{MemResolver, Options, assemble};
+    use crate::Options;
+    use crate::tests::asm_with;
 
     fn asm(src: &str, path: &str) -> crate::Assembly {
-        let mut r = MemResolver::new();
-        r.add(path, src.as_bytes());
-        let a = assemble(path, &mut r, &Options::default());
+        let a = asm_with(&[(path, src)], &Options::default());
         assert!(a.ok(), "{}", a.render_diagnostics());
         a
     }
@@ -110,12 +109,7 @@ mod tests {
 
     #[test]
     fn machine_checks() {
-        let errs = |src: &str| {
-            let mut r = MemResolver::new();
-            r.add("m.asm", src.as_bytes());
-            let a = assemble("m.asm", &mut r, &Options::default());
-            a.diagnostics.iter().map(|d| d.message.clone()).collect::<Vec<_>>()
-        };
+        let errs = |src: &str| crate::tests::asm(src).diagnostics.into_iter().map(|d| d.message).collect::<Vec<_>>();
         assert_eq!(errs(".cpu none\n.machine pc1403"), ["`.machine pc1403` needs cpu sc61860"]);
         assert_eq!(errs(".machine pc1500"), ["`.machine pc1500` is not available yet (milestone M2)"]);
         assert_eq!(errs(".machine pdp"), ["unknown machine `pdp`; known: pc1403"]);

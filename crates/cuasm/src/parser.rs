@@ -1,6 +1,6 @@
 //! One source line into a [`Line`]: an optional label and one statement (syntax §2.1).
 
-use crate::diag::{SourceId, Span};
+use crate::diag::{Diagnostic, SourceId, Span};
 use crate::expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 use crate::lexer::{LexError, P, Tok, Token, lex_line, lex_line_ext};
 
@@ -83,12 +83,23 @@ pub struct ParseError {
     pub msg: String,
 }
 
+impl From<ParseError> for Diagnostic {
+    fn from(e: ParseError) -> Diagnostic {
+        Diagnostic::error(Some(e.span), e.msg)
+    }
+}
+
 pub const DIRECTIVES: &[&str] = &[
     ".cpu", ".machine", ".case", ".org", ".bank", ".phase", ".dephase", ".include", ".incbin", ".db", ".byte", ".dw",
     ".word", ".ds", ".assert", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro", ".endm",
 ];
 
 /// The condition directives (syntax §10), which the loader handles.
+/// Whether `name` (any case) is one of [`DIRECTIVES`].
+pub fn is_directive(name: &str) -> bool {
+    DIRECTIVES.iter().any(|d| d.eq_ignore_ascii_case(name))
+}
+
 pub const COND_DIRECTIVES: &[&str] = &[".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef"];
 
 /// Old directives, mapped to the hint the error gives.
@@ -275,7 +286,7 @@ impl<'a> Cursor<'a> {
                     let span = here.to(self.prev_span());
                     return Ok(Expr { kind: ExprKind::Call(f, Box::new(arg)), span });
                 }
-                if name.starts_with('.') && DIRECTIVES.contains(&name.to_ascii_lowercase().as_str()) {
+                if name.starts_with('.') && is_directive(name) {
                     return self.error(here, format!("`{name}` is a directive, not a value"));
                 }
                 ExprKind::Sym(name.clone())
@@ -434,7 +445,7 @@ pub fn parse_line_ext(text: &str, source: SourceId, line: u32, internal: bool) -
     let mut labels = Vec::new();
     while let (Some(Tok::Ident(name)), Some(Tok::Punct(P::Colon))) = (c.peek(), c.peek_at(1)) {
         let span = c.here();
-        if DIRECTIVES.contains(&name.to_ascii_lowercase().as_str()) {
+        if is_directive(name) {
             return c.error(span, format!("`{name}` is a directive, not a label"));
         }
         labels.push(Label { name: name.clone(), span });
@@ -481,7 +492,7 @@ pub fn parse_line_ext(text: &str, source: SourceId, line: u32, internal: bool) -
     }
 
     if lower.starts_with('.') {
-        if !DIRECTIVES.contains(&lower.as_str()) {
+        if !is_directive(&lower) {
             if let Some(hint) = old_directive(&lower) {
                 return c.error(here, format!("`{word}` is {hint} here"));
             }
@@ -576,8 +587,8 @@ impl Head {
 /// A condition directive (syntax §10).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cond {
-    If(Expr),
-    Elif(Expr),
+    /// `.if` or `.elif` and its expression.
+    Expr(Expr),
     Else,
     Endif,
     /// `.ifdef` (false) or `.ifndef` (true), and the name.
@@ -590,8 +601,7 @@ pub fn parse_cond(h: &Head, text: &str, source: SourceId, line: u32) -> Result<C
     h.no_label(source, line, &word)?;
     let mut c = h.cursor(source, line, text);
     let cond = match word.as_str() {
-        ".if" => Cond::If(c.expr()?),
-        ".elif" => Cond::Elif(c.expr()?),
+        ".if" | ".elif" => Cond::Expr(c.expr()?),
         ".else" => Cond::Else,
         ".endif" => Cond::Endif,
         _ => {
@@ -666,40 +676,8 @@ mod tests {
         parse_line(s, 0, 1).unwrap_err().msg
     }
 
-    fn ev(e: &Expr) -> i64 {
-        // A tiny evaluator for literal-only trees, to check precedence.
-        match &e.kind {
-            ExprKind::Num(v) | ExprKind::Char(v) => *v,
-            ExprKind::Paren(a) => ev(a),
-            ExprKind::Unary(UnOp::Neg, a) => -ev(a),
-            ExprKind::Unary(UnOp::Not, a) => !ev(a),
-            ExprKind::Binary(op, a, b) => {
-                let (a, b) = (ev(a), ev(b));
-                match op {
-                    BinOp::Add => a + b,
-                    BinOp::Sub => a - b,
-                    BinOp::Mul => a * b,
-                    BinOp::Shl => a << b,
-                    BinOp::Or => a | b,
-                    BinOp::And => a & b,
-                    BinOp::Eq => (a == b) as i64,
-                    BinOp::LogAnd => (a != 0 && b != 0) as i64,
-                    _ => unimplemented!(),
-                }
-            }
-            ExprKind::Cond(c, a, b) => {
-                if ev(c) != 0 {
-                    ev(a)
-                } else {
-                    ev(b)
-                }
-            }
-            _ => unimplemented!(),
-        }
-    }
-
     fn val(s: &str) -> i64 {
-        ev(&parse_expr_text(s).unwrap())
+        crate::parse_value(s).unwrap()
     }
 
     #[test]

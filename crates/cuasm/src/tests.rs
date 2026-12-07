@@ -2,7 +2,7 @@
 
 use crate::{Assembly, MemResolver, Options, Severity, SymbolKind, assemble};
 
-fn asm_with(files: &[(&str, &str)], opts: &Options) -> Assembly {
+pub(crate) fn asm_with(files: &[(&str, &str)], opts: &Options) -> Assembly {
     let mut r = MemResolver::new();
     for (p, t) in files {
         r.add(p, t.as_bytes());
@@ -10,12 +10,12 @@ fn asm_with(files: &[(&str, &str)], opts: &Options) -> Assembly {
     assemble(files[0].0, &mut r, opts)
 }
 
-fn asm(src: &str) -> Assembly {
+pub(crate) fn asm(src: &str) -> Assembly {
     asm_with(&[("main.asm", src)], &Options::default())
 }
 
 /// The bytes of the single output, or panics with the diagnostics.
-fn bytes(src: &str) -> Vec<u8> {
+pub(crate) fn bytes(src: &str) -> Vec<u8> {
     let a = asm(src);
     assert!(a.ok(), "{}", a.render_diagnostics());
     assert_eq!(a.outputs.len(), 1, "outputs: {:?}", a.outputs);
@@ -23,11 +23,11 @@ fn bytes(src: &str) -> Vec<u8> {
 }
 
 /// The messages of all errors.
-fn errors(src: &str) -> Vec<String> {
+pub(crate) fn errors(src: &str) -> Vec<String> {
     asm(src).diagnostics.iter().filter(|d| d.severity == Severity::Error).map(|d| d.message.clone()).collect()
 }
 
-fn first_error(src: &str) -> String {
+pub(crate) fn first_error(src: &str) -> String {
     errors(src).into_iter().next().unwrap_or_else(|| "(no error)".into())
 }
 
@@ -612,7 +612,7 @@ fn farcall_as_a_macro() {
 
 /// Each `tests/golden/X.asm` is assembled with the other files of the folder available; the listing, debug
 /// info, symbol file, diagnostics and bytes must equal `X.lst`, `X.dbg.json`, `X.sym`, `X.err`, `X.hex`.
-/// `CUASM_BLESS=1 cargo test golden` rewrites them.
+/// `CUASM_BLESS=1 cargo test golden` rewrites them. The tool version appears as `cuasm {VERSION}`.
 #[test]
 fn golden() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
@@ -638,8 +638,7 @@ fn golden() {
         let mut opts = Options::default();
         if let Some(args) = text.lines().next().and_then(|l| l.strip_prefix("; golden:")) {
             for d in args.split("-D").map(str::trim).filter(|d| !d.is_empty()) {
-                let (n, v) = d.split_once('=').unwrap_or((d, "1"));
-                opts.defines.push((n.to_string(), crate::parse_value(v).unwrap()));
+                opts.defines.push(crate::parse_define(d).unwrap());
             }
         }
         let a = assemble(main, &mut r.clone(), &opts);
@@ -659,6 +658,8 @@ fn golden() {
             ("err", a.render_diagnostics()),
             ("hex", hex),
         ] {
+            // The tool version is a placeholder so that a release bump does not touch every golden file.
+            let got = got.replace(concat!("cuasm ", env!("CARGO_PKG_VERSION")), "cuasm {VERSION}");
             let path = dir.join(format!("{stem}.{ext}"));
             if bless {
                 std::fs::write(&path, &got).unwrap();

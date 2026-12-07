@@ -287,6 +287,12 @@ pub fn parse_value(text: &str) -> Result<i64, String> {
     asm::eval_constant(&e)
 }
 
+/// Parses a `-D` definition: `NAME=VALUE`, or `NAME` alone for `NAME=1` (syntax §10).
+pub fn parse_define(text: &str) -> Result<(String, i64), String> {
+    let (name, v) = text.split_once('=').unwrap_or((text, "1"));
+    Ok((name.trim().to_string(), parse_value(v)?))
+}
+
 impl Assembly {
     /// No errors.
     pub fn ok(&self) -> bool {

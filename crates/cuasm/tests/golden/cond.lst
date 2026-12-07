@@ -1,4 +1,4 @@
-cuasm 0.1.0   cond.asm   cpu none
+cuasm {VERSION}   cond.asm   cpu none
 
   Line  Addr  Bytes        Source
      1                     ; golden: -D VARIANT=2 -D FLAG

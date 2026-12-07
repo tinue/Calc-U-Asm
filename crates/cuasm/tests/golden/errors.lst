@@ -1,4 +1,4 @@
-cuasm 0.1.0   errors.asm   cpu none
+cuasm {VERSION}   errors.asm   cpu none
 
   Line  Addr  Bytes        Source
      1                     ; Each line below is wrong in a different way.

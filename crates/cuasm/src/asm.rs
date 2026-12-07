@@ -7,14 +7,15 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
 
-use crate::cpu::{self, Cpu, Endian, Env, InsnError};
+use crate::cpu::{self, Cpu, Endian, Env, InsnError, fit_byte, fit_word, fmt_hex};
 use crate::diag::{Diagnostic, Diags, Note, SourceId, Span};
 use crate::expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 use crate::lexer::Tok;
 use crate::parser::{
-    Body, COND_DIRECTIVES, Cond, DIRECTIVES, DataItem, Dir, Head, Line, MacroHead, macro_args, parse_cond, parse_endm,
-    parse_line_ext, parse_macro_head,
+    Body, COND_DIRECTIVES, Cond, DataItem, Dir, Head, Line, MacroHead, is_directive, macro_args, parse_cond,
+    parse_endm, parse_line_ext, parse_macro_head,
 };
 use crate::{
     ADDRESS_LIMIT, Assembly, LineRecord, Options, Output, Phase, Resolver, Row, SourceFile, Symbol, SymbolKind, md5,
@@ -37,7 +38,7 @@ struct FlatLine {
     /// A line of a branch not taken (syntax §10).
     skipped: bool,
     /// A condition's value, 0 or 1, when it was evaluated.
-    cond: Option<i64>,
+    cond: Option<bool>,
     /// The line calls a macro: its expansion follows.
     call: bool,
 }
@@ -66,9 +67,10 @@ struct MacroDef {
 }
 
 struct Macro {
-    params: Vec<String>,
+    /// Shared, so that an expansion takes them without a copy.
+    params: Rc<[String]>,
     /// The body lines: text, file and line.
-    body: Vec<(String, SourceId, u32)>,
+    body: Rc<[(String, SourceId, u32)]>,
     /// The name at the definition.
     span: Span,
     /// Expansions so far: the N of `NAME#N.local`.
@@ -105,10 +107,9 @@ fn substitute(text: &str, params: &[String], args: &[String]) -> String {
     out
 }
 
-#[derive(Default)]
 struct SymDef {
     name: String,
-    kind: Option<SymbolKind>,
+    kind: SymbolKind,
     stmt: usize,
     span: Span,
     // labels (pass 1): run address and output; the output's bank number and name
@@ -119,17 +120,18 @@ struct SymDef {
     expr: Option<Expr>,
     bank_expr: Option<Expr>,
     /// `$` where the constant is defined (pass 1).
-    dollar: Cell<Option<i64>>,
+    dollar: Option<i64>,
     /// Further definitions of the same constant: (stmt, expr, span). They must give the same value.
     dups: Vec<(usize, Expr, Span)>,
     cache: Cell<Option<i64>>,
     busy: Cell<bool>,
 }
 
+#[derive(Default)]
 struct Symbols {
     defs: Vec<SymDef>,
     index: HashMap<String, usize>,
-    /// `-D` names a condition read.
+    /// `-D` names the source used: by a condition, or as the value of a `?=` constant.
     used_defines: RefCell<HashSet<String>>,
 }
 
@@ -140,6 +142,13 @@ struct Ctx<'d> {
     dollar: i64,
     limit: Option<usize>,
     load: Option<&'d [(String, i64)]>,
+}
+
+impl Ctx<'_> {
+    /// Pass 2 (and after): every symbol is known.
+    fn at(dollar: i64) -> Self {
+        Ctx { dollar, limit: None, load: None }
+    }
 }
 
 type EResult = Result<i64, Diagnostic>;
@@ -208,8 +217,7 @@ impl Symbols {
                         return Err(Diagnostic::error(Some(a.span), "`hasbank()` takes a symbol"));
                     };
                     let d = self.lookup(name, a.span, cx)?;
-                    let has =
-                        if d.kind == Some(SymbolKind::Const) { d.bank_expr.is_some() } else { d.label_bank.is_some() };
+                    let has = if d.kind == SymbolKind::Const { d.bank_expr.is_some() } else { d.label_bank.is_some() };
                     has as i64
                 }
                 Func::Defined => {
@@ -250,7 +258,7 @@ impl Symbols {
             }
             return Err(Diagnostic::error(Some(span), format!("undefined symbol `{name}`")));
         };
-        if cx.load.is_some() && d.kind != Some(SymbolKind::Const) {
+        if cx.load.is_some() && d.kind != SymbolKind::Const {
             return Err(Diagnostic::error(
                 Some(span),
                 format!(
@@ -295,7 +303,7 @@ impl Symbols {
                 .with_note(Some(d.span), format!("`{name}` is defined here")));
         }
         d.busy.set(true);
-        let dollar = d.dollar.get().unwrap_or(0);
+        let dollar = d.dollar.unwrap_or(0);
         let mut r = self.eval(expr, Ctx { dollar, ..cx });
         d.busy.set(false);
         if cx.load.is_some()
@@ -324,7 +332,7 @@ impl Symbols {
             };
         }
         match &d.bank_expr {
-            Some(b) => Ok(Some(self.eval(b, Ctx { dollar: d.dollar.get().unwrap_or(0), ..cx })?)),
+            Some(b) => Ok(Some(self.eval(b, Ctx { dollar: d.dollar.unwrap_or(0), ..cx })?)),
             None => Ok(None),
         }
     }
@@ -372,44 +380,8 @@ fn binary(op: BinOp, x: i64, y: i64, span: Span, rspan: Span) -> EResult {
 
 /// Evaluates an expression without symbols or `$` (for `-D`).
 pub(crate) fn eval_constant(e: &Expr) -> Result<i64, String> {
-    let syms = Symbols { defs: Vec::new(), index: HashMap::new(), used_defines: RefCell::default() };
-    syms.eval(e, Ctx { dollar: 0, limit: None, load: None }).map_err(|d| d.message)
-}
-
-/// A byte field: −128..255.
-fn check_byte(v: i64, span: Span, what: &str) -> Result<u8, Diagnostic> {
-    if (-128..=255).contains(&v) {
-        Ok(v as u8)
-    } else {
-        Err(Diagnostic::error(
-            Some(span),
-            format!("{v} ({}) does not fit in {what} (-128..255); write lo(x) or x & 0xFF to truncate", fmt_hex(v)),
-        ))
-    }
-}
-
-/// A word field: −32768..65535.
-fn check_word(v: i64, span: Span, what: &str) -> Result<u16, Diagnostic> {
-    if (-32768..=65535).contains(&v) {
-        Ok(v as u16)
-    } else {
-        Err(Diagnostic::error(
-            Some(span),
-            format!("{v} ({}) does not fit in {what} (-32768..65535); write x & 0xFFFF to truncate", fmt_hex(v)),
-        ))
-    }
-}
-
-/// `0x12C`, `-0x81`.
-fn fmt_hex(v: i64) -> String {
-    if v < 0 { format!("-0x{:X}", v.unsigned_abs()) } else { format!("0x{v:X}") }
-}
-
-fn push_word(out: &mut Vec<u8>, w: u16, endian: Endian) {
-    match endian {
-        Endian::Little => out.extend(w.to_le_bytes()),
-        Endian::Big => out.extend(w.to_be_bytes()),
-    }
+    let syms = Symbols::default();
+    syms.eval(e, Ctx::at(0)).map_err(|d| d.message)
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -452,6 +424,8 @@ struct Asm<'a> {
     resolver: &'a mut dyn Resolver,
     sources: Vec<SourceFile>,
     source_index: HashMap<String, SourceId>,
+    /// The byte offset of each line of each source, so a line's text is found without scanning the file.
+    line_starts: Vec<Vec<usize>>,
     lines: Vec<FlatLine>,
     syms: Symbols,
     diags: Diags,
@@ -459,7 +433,6 @@ struct Asm<'a> {
     cpu_span: Option<Span>,
     /// `.machine`: the name and the directive.
     machine: Option<(String, Span)>,
-    defines_used: HashSet<String>,
     // pass 1
     outs: Vec<OutState>,
     cur: usize,
@@ -486,13 +459,13 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         resolver,
         sources: Vec::new(),
         source_index: HashMap::new(),
+        line_starts: Vec::new(),
         lines: Vec::new(),
-        syms: Symbols { defs: Vec::new(), index: HashMap::new(), used_defines: RefCell::default() },
+        syms: Symbols::default(),
         diags: Diags::new(opts.max_errors),
         cpu: None,
         cpu_span: None,
         machine: None,
-        defines_used: HashSet::new(),
         outs: vec![OutState { fill: 0xFF, ..Default::default() }],
         cur: 0,
         phase: None,
@@ -533,9 +506,35 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
 
 fn unknown_cpu(name: &str) -> String {
     match cpu::planned(name) {
-        Some(m) => format!("cpu `{name}` is not available yet (milestone {m}); this build knows `none`, `sc61860`"),
-        None => format!("unknown cpu `{name}`; known: none, sc61860 (lh5801, lh5803 and z80 follow)"),
+        Some(m) => {
+            let known: Vec<String> = cpu::KNOWN.iter().map(|c| format!("`{c}`")).collect();
+            format!("cpu `{name}` is not available yet (milestone {m}); this build knows {}", known.join(", "))
+        }
+        None => format!("unknown cpu `{name}`; known: {} (lh5801, lh5803 and z80 follow)", cpu::KNOWN.join(", ")),
     }
+}
+
+/// Puts a local name (`.x`) under the global label before it; the error when there is none.
+fn qualify(scope: &Option<String>, name: &mut String, what: &str) -> Result<(), String> {
+    if name.starts_with('.') {
+        match scope {
+            Some(s) => name.insert_str(0, s),
+            None => return Err(format!("local {what} `{name}` has no global label before it")),
+        }
+    }
+    Ok(())
+}
+
+/// Qualifies the local names of an expression; false if one has no global label before it.
+fn qualify_expr(scope: &Option<String>, e: &mut Expr, diags: &mut Diags) -> bool {
+    let mut ok = true;
+    e.map_syms(&mut |name, span| {
+        if let Err(m) = qualify(scope, name, "name") {
+            diags.error(span, m);
+            ok = false;
+        }
+    });
+    ok
 }
 
 impl<'a> Asm<'a> {
@@ -545,6 +544,8 @@ impl<'a> Asm<'a> {
         }
         let id = self.sources.len() as SourceId;
         self.source_index.insert(t.path.clone(), id);
+        let starts = std::iter::once(0).chain(t.text.match_indices('\n').map(|(i, _)| i + 1)).collect();
+        self.line_starts.push(starts);
         self.sources.push(SourceFile { id, path: t.path, md5: md5::hex(t.text.as_bytes()), text: t.text });
         id
     }
@@ -574,7 +575,13 @@ impl<'a> Asm<'a> {
             let e = &self.expansions[(src - VIRTUAL) as usize];
             return e.lines.get(line as usize - 1).map(|l| l.0.as_str()).unwrap_or("");
         }
-        self.sources[src as usize].text.lines().nth(line as usize - 1).unwrap_or("")
+        let text = &self.sources[src as usize].text;
+        let starts = &self.line_starts[src as usize];
+        let Some(&a) = starts.get(line as usize - 1) else { return "" };
+        let b = starts.get(line as usize).copied().unwrap_or(text.len());
+        // As `str::lines`: without the `\n`, and without a `\r` before it.
+        let l = &text[a..b];
+        l.strip_suffix('\n').map_or(l, |l| l.strip_suffix('\r').unwrap_or(l))
     }
 
     fn push_line(&mut self, src: SourceId, line: u32, parsed: Option<Line>) -> usize {
@@ -633,13 +640,7 @@ impl<'a> Asm<'a> {
                 }
                 if word == ".macro" {
                     self.push_line(src, line_no, Some(Line::empty()));
-                    let head = match parse_macro_head(h, raw, src, line_no) {
-                        Ok(x) => Some(x),
-                        Err(e) => {
-                            self.diags.error(e.span, e.msg);
-                            None
-                        }
-                    };
+                    let head = self.diags.take(parse_macro_head(h, raw, src, line_no));
                     let span = h.stmt_span(src, line_no);
                     def = Some(MacroDef { head, span, body: Vec::new(), depth: 0, ok: true });
                     continue;
@@ -667,19 +668,18 @@ impl<'a> Asm<'a> {
 
     /// A line that is not a condition, a macro definition or a call.
     fn plain_line(&mut self, raw: &str, src: SourceId, line_no: u32, internal: bool, scope: &mut Option<String>) {
-        let parsed = match parse_line_ext(raw, src, line_no, internal) {
-            Ok(l) => Some(l),
-            Err(e) => {
-                self.diags.error(e.span, e.msg);
-                None
-            }
-        };
+        let parsed = self.diags.take(parse_line_ext(raw, src, line_no, internal));
         let idx = self.push_line(src, line_no, parsed);
         self.register(idx, scope);
 
         let Some(Line { body: Body::Dir { dir, span }, .. }) = &self.lines[idx].parsed else { return };
         let span = *span;
-        match dir.clone() {
+        // Only these act at load; cloning just them spares copying every `.db` and its expressions.
+        let dir = match dir {
+            Dir::Include(..) | Dir::Incbin { .. } | Dir::Cpu(..) | Dir::Machine(..) => dir.clone(),
+            _ => return,
+        };
+        match dir {
             Dir::Include(_, file_span) if internal => {
                 self.diags.error(file_span, "`.include` cannot be used in a macro expansion");
             }
@@ -765,25 +765,10 @@ impl<'a> Asm<'a> {
             }
             return;
         }
-        let parsed = match parse_cond(h, raw, src, line_no) {
-            Ok(c) => Some(c),
-            Err(e) => {
-                self.diags.error(e.span, e.msg);
-                None
-            }
-        };
+        let parsed = self.diags.take(parse_cond(h, raw, src, line_no));
         if opens {
-            let v = parsed.and_then(|c| self.cond_value(c, idx, scope));
-            self.lines[idx].cond = v.map(|v| (v != 0) as i64);
-            let on = v.is_some_and(|v| v != 0);
-            conds.push(CondFrame {
-                span,
-                word: word.to_string(),
-                parent: true,
-                active: on,
-                taken: v.is_none() || on,
-                seen_else: false,
-            });
+            let (active, taken) = self.decide(parsed, idx, scope);
+            conds.push(CondFrame { span, word: word.to_string(), parent: true, active, taken, seen_else: false });
             return;
         }
         let top = conds.last_mut().expect("checked above");
@@ -811,57 +796,37 @@ impl<'a> Asm<'a> {
                     top.active = false;
                     return;
                 }
-                let v = parsed.and_then(|c| self.cond_value(c, idx, scope));
-                self.lines[idx].cond = v.map(|v| (v != 0) as i64);
-                let on = v.is_some_and(|v| v != 0);
+                let (active, taken) = self.decide(parsed, idx, scope);
                 let top = conds.last_mut().expect("checked above");
-                top.active = on;
-                top.taken = v.is_none() || on;
+                (top.active, top.taken) = (active, taken);
             }
         }
     }
 
+    /// Evaluates an `.if`, `.elif` or `.ifdef` and records the outcome on its line: whether its block is
+    /// assembled, and whether the chain is decided (after an error too, so that no other branch is assembled).
+    fn decide(&mut self, parsed: Option<Cond>, idx: usize, scope: &Option<String>) -> (bool, bool) {
+        let v = parsed.and_then(|c| self.cond_value(c, idx, scope));
+        self.lines[idx].cond = v;
+        let on = v == Some(true);
+        (on, v.is_none() || on)
+    }
+
     /// The value of a condition; None after an error (reported).
-    fn cond_value(&mut self, c: Cond, idx: usize, scope: &Option<String>) -> Option<i64> {
+    fn cond_value(&mut self, c: Cond, idx: usize, scope: &Option<String>) -> Option<bool> {
         let opts = self.opts;
         match c {
-            Cond::If(mut e) | Cond::Elif(mut e) => {
-                let mut ok = true;
-                e.map_syms(&mut |name, span| {
-                    if name.starts_with('.') {
-                        match scope {
-                            Some(s) => *name = format!("{s}{name}"),
-                            None => {
-                                self.diags.error(span, format!("local name `{name}` has no global label before it"));
-                                ok = false;
-                            }
-                        }
-                    }
-                });
-                if !ok {
+            Cond::Expr(mut e) => {
+                if !qualify_expr(scope, &mut e, &mut self.diags) {
                     return None;
                 }
                 let cx = Ctx { dollar: 0, limit: Some(idx), load: Some(opts.defines.as_slice()) };
-                match self.syms.eval(&e, cx) {
-                    Ok(v) => Some(v),
-                    Err(d) => {
-                        self.diags.push(d);
-                        None
-                    }
-                }
+                self.diags.take(self.syms.eval(&e, cx)).map(|v| v != 0)
             }
             Cond::Ifdef(not, mut name, span) => {
-                if name.starts_with('.') {
-                    match scope {
-                        Some(s) => name = format!("{s}{name}"),
-                        None => {
-                            self.diags.error(span, format!("local name `{name}` has no global label before it"));
-                            return None;
-                        }
-                    }
-                }
+                self.diags.take(qualify(scope, &mut name, "name").map_err(|m| Diagnostic::error(Some(span), m)))?;
                 let defined = self.syms.is_defined(&name, Some(opts.defines.as_slice()));
-                Some((defined != not) as i64)
+                Some(defined != not)
             }
             Cond::Else | Cond::Endif => None,
         }
@@ -890,9 +855,7 @@ impl<'a> Asm<'a> {
         };
         match word {
             ".endm" => {
-                if let Err(e) = parse_endm(h, raw, src, line) {
-                    self.diags.error(e.span, e.msg);
-                }
+                self.diags.take(parse_endm(h, raw, src, line));
                 if d.depth > 0 {
                     self.diags.error(h.word_span(src, line), "the body's conditions are not closed: `.endif` missing");
                     d.ok = false;
@@ -940,7 +903,7 @@ impl<'a> Asm<'a> {
         }
         let params: Vec<String> = params.into_iter().map(|(p, _)| p).collect();
         if let Some(m) = self.macros.get(&name) {
-            let same = m.params == params
+            let same = *m.params == *params
                 && m.body.len() == d.body.len()
                 && m.body.iter().zip(&d.body).all(|(a, b)| a.0 == b.0);
             if !same {
@@ -952,7 +915,7 @@ impl<'a> Asm<'a> {
             }
             return;
         }
-        self.macros.insert(name, Macro { params, body: d.body, span: name_span, count: 0 });
+        self.macros.insert(name, Macro { params: params.into(), body: d.body.into(), span: name_span, count: 0 });
     }
 
     /// A macro or parameter name may not be a mnemonic or register of the CPU.
@@ -973,13 +936,7 @@ impl<'a> Asm<'a> {
     fn call_line(&mut self, h: &Head, raw: &str, src: SourceId, line_no: u32, scope: &mut Option<String>) {
         let word_col = h.toks[h.word].col as usize;
         let labels = raw.get(..word_col - 1).unwrap_or("");
-        let parsed = match parse_line_ext(labels, src, line_no, src >= VIRTUAL) {
-            Ok(l) => Some(l),
-            Err(e) => {
-                self.diags.error(e.span, e.msg);
-                None
-            }
-        };
+        let parsed = self.diags.take(parse_line_ext(labels, src, line_no, src >= VIRTUAL));
         let idx = self.push_line(src, line_no, parsed);
         self.lines[idx].call = true;
         self.register(idx, scope);
@@ -1003,7 +960,7 @@ impl<'a> Asm<'a> {
             return;
         }
         let m = &self.macros[&name];
-        let (params, body) = (m.params.clone(), m.body.clone());
+        let (params, body) = (Rc::clone(&m.params), Rc::clone(&m.body));
 
         // Arguments: the text of each, local names made full in the caller's scope.
         let ranges = macro_args(h);
@@ -1028,17 +985,13 @@ impl<'a> Asm<'a> {
                 let (a, b) = (t.col as usize - 1, (t.col + t.len) as usize - 1);
                 text.push_str(&raw[at..a]);
                 match &t.tok {
-                    Tok::Ident(n) if n.starts_with('.') && !DIRECTIVES.contains(&n.to_ascii_lowercase().as_str()) => {
-                        match scope {
-                            Some(s) => text.push_str(&format!("{s}{n}")),
-                            None => {
-                                self.diags.error(
-                                    Span::new(src, line_no, t.col, t.len),
-                                    format!("local name `{n}` has no global label before it"),
-                                );
-                                return;
-                            }
+                    Tok::Ident(n) if n.starts_with('.') && !is_directive(n) => {
+                        let mut n = n.clone();
+                        if let Err(m) = qualify(scope, &mut n, "name") {
+                            self.diags.error(Span::new(src, line_no, t.col, t.len), m);
+                            return;
                         }
+                        text.push_str(&n);
                     }
                     _ => text.push_str(&raw[a..b]),
                 }
@@ -1058,7 +1011,7 @@ impl<'a> Asm<'a> {
         let count = m.count;
 
         let mut lines = Vec::with_capacity(body.len());
-        for (text, bsrc, bline) in &body {
+        for (text, bsrc, bline) in body.iter() {
             lines.push((substitute(text, &params, &args), *bsrc, *bline));
         }
         let texts: Vec<String> = lines.iter().map(|l| l.0.clone()).collect();
@@ -1153,12 +1106,9 @@ impl<'a> Asm<'a> {
         let mut labels = Vec::new();
         for mut l in std::mem::take(&mut line.labels) {
             if l.name.starts_with('.') {
-                match scope {
-                    Some(s) => l.name = format!("{s}{}", l.name),
-                    None => {
-                        self.diags.error(l.span, format!("local label `{}` has no global label before it", l.name));
-                        continue;
-                    }
+                if let Err(m) = qualify(scope, &mut l.name, "label") {
+                    self.diags.error(l.span, m);
+                    continue;
                 }
                 self.define(idx, &l.name, SymbolKind::Local, l.span, None, None);
             } else {
@@ -1171,36 +1121,16 @@ impl<'a> Asm<'a> {
         }
         line.labels = labels;
 
-        let mut qualify = |e: &mut Expr, diags: &mut Diags| {
-            e.map_syms(&mut |name, span| {
-                if name.starts_with('.') {
-                    match scope {
-                        Some(s) => *name = format!("{s}{name}"),
-                        None => diags.error(span, format!("local name `{name}` has no global label before it")),
-                    }
-                }
-            })
-        };
         match &mut line.body {
             Body::Empty => {}
             Body::Const { name, name_span, expr, bank, default } => {
-                qualify(expr, &mut self.diags);
+                qualify_expr(scope, expr, &mut self.diags);
                 if let Some(b) = bank {
-                    qualify(b, &mut self.diags);
+                    qualify_expr(scope, b, &mut self.diags);
                 }
-                let mut ok = true;
-                if name.starts_with('.') {
-                    match scope {
-                        Some(s) => *name = format!("{s}{name}"),
-                        None => {
-                            self.diags
-                                .error(*name_span, format!("local constant `{name}` has no global label before it"));
-                            ok = false;
-                        }
-                    }
-                }
+                let ok = qualify(scope, name, "constant").map_err(|m| self.diags.error(*name_span, m)).is_ok();
                 if let Some(&(_, v)) = self.opts.defines.iter().rev().find(|(n, _)| n == name) {
-                    self.defines_used.insert(name.clone());
+                    self.syms.used_defines.get_mut().insert(name.clone());
                     if *default {
                         *expr = Expr { kind: ExprKind::Num(v), span: expr.span };
                     } else {
@@ -1215,11 +1145,15 @@ impl<'a> Asm<'a> {
             }
             Body::Insn { ops, .. } => {
                 for op in ops {
-                    op.for_each_expr_mut(&mut |e| qualify(e, &mut self.diags));
+                    op.for_each_expr_mut(&mut |e| {
+                        qualify_expr(scope, e, &mut self.diags);
+                    });
                 }
             }
             Body::Dir { dir, .. } => {
-                let mut q = |e: &mut Expr| qualify(e, &mut self.diags);
+                let mut q = |e: &mut Expr| {
+                    qualify_expr(scope, e, &mut self.diags);
+                };
                 match dir {
                     Dir::Case(a, b) => {
                         q(a);
@@ -1266,7 +1200,7 @@ impl<'a> Asm<'a> {
         if let Some(&i) = self.syms.index.get(name) {
             let d = &mut self.syms.defs[i];
             if kind == SymbolKind::Const
-                && d.kind == Some(SymbolKind::Const)
+                && d.kind == SymbolKind::Const
                 && let Some(e) = expr
             {
                 d.dups.push((stmt, e, span));
@@ -1282,12 +1216,18 @@ impl<'a> Asm<'a> {
         self.syms.index.insert(name.to_string(), self.syms.defs.len());
         self.syms.defs.push(SymDef {
             name: name.to_string(),
-            kind: Some(kind),
+            kind,
             stmt,
             span,
+            label: None,
+            label_bank: None,
+            label_bank_name: None,
             expr,
             bank_expr,
-            ..Default::default()
+            dollar: None,
+            dups: Vec::new(),
+            cache: Cell::new(None),
+            busy: Cell::new(false),
         });
     }
 
@@ -1303,13 +1243,7 @@ impl<'a> Asm<'a> {
 
     fn eval1(&mut self, e: &Expr, stmt: usize) -> Option<i64> {
         let cx = Ctx { dollar: self.run_now() as i64, limit: Some(stmt), load: None };
-        match self.syms.eval(e, cx) {
-            Ok(v) => Some(v),
-            Err(d) => {
-                self.diags.push(d);
-                None
-            }
-        }
+        self.diags.take(self.syms.eval(e, cx))
     }
 
     /// A pass-1 value that must lie in `lo..=hi`.
@@ -1385,7 +1319,7 @@ impl<'a> Asm<'a> {
                     let out = &self.outs[self.cur];
                     let (number, name) = (out.number, out.name.clone());
                     let d = &mut self.syms.defs[k];
-                    if d.stmt == i && d.kind != Some(SymbolKind::Const) {
+                    if d.stmt == i && d.kind != SymbolKind::Const {
                         d.label = Some((run as i64, self.cur));
                         d.label_bank = number;
                         d.label_bank_name = name;
@@ -1429,16 +1363,16 @@ impl<'a> Asm<'a> {
             Body::Const { name, .. } => {
                 if let Some(&k) = self.syms.index.get(name) {
                     let run = self.run_now() as i64;
-                    let d = &self.syms.defs[k];
+                    let d = &mut self.syms.defs[k];
                     if d.stmt == i {
-                        d.dollar.set(Some(run));
+                        d.dollar = Some(run);
                     }
                 }
                 (true, 0, false)
             }
             Body::Insn { mnem, span, ops } => {
                 let word = self.span_text(*span);
-                if let Some(m) = self.macros.get(&word) {
+                if let Some(m) = self.macros.get(word) {
                     let def = m.span;
                     self.diags.push(
                         Diagnostic::error(Some(*span), format!("macro `{word}` is used before its definition"))
@@ -1464,9 +1398,6 @@ impl<'a> Asm<'a> {
 
     fn insn_error(&mut self, c: &dyn Cpu, mnem: &str, span: Span, e: InsnError) {
         match e {
-            InsnError::Unknown if c.name() == "none" => {
-                self.diags.error(span, format!("`{mnem}`: cpu none has no instructions, only data directives"))
-            }
             InsnError::Unknown => self.diags.error(span, format!("unknown instruction `{mnem}` for cpu {}", c.name())),
             InsnError::At(s, msg) => self.diags.error(s.unwrap_or(span), msg),
             InsnError::Reported => {}
@@ -1508,7 +1439,7 @@ impl<'a> Asm<'a> {
                 (true, 0, false)
             }
             Dir::Case(..) => {
-                if self.cpu.map(|c| c.name()) != Some("sc61860") {
+                if !self.cpu.is_some_and(|c| c.has_case_tables()) {
                     self.diags.error(span, "`.case` is for cpu sc61860 only");
                     return fail;
                 }
@@ -1608,7 +1539,7 @@ impl<'a> Asm<'a> {
         let mut ok = true;
         for o in opts {
             let lim = ADDRESS_LIMIT as i64;
-            let slot = match o.key.as_str() {
+            let (slot, lo, hi) = match o.key.as_str() {
                 "size" => (&mut size, 1, lim),
                 "fill" => (&mut fill, -128, 255),
                 "base" => (&mut base, 0, lim - 1),
@@ -1622,20 +1553,13 @@ impl<'a> Asm<'a> {
                     continue;
                 }
             };
-            if slot.0.is_some() {
+            if slot.is_some() {
                 self.diags.error(o.key_span, format!("`{}=` is given twice", o.key));
                 ok = false;
                 continue;
             }
-            let (lo, hi) = (slot.1, slot.2);
-            let v = self.eval1_in(&o.value, i, lo, hi, &o.key);
-            match o.key.as_str() {
-                "size" => size = v,
-                "fill" => fill = v,
-                "base" => base = v,
-                _ => number = v,
-            }
-            ok &= v.is_some();
+            *slot = self.eval1_in(&o.value, i, lo, hi, &o.key);
+            ok &= slot.is_some();
         }
         if !ok {
             return fail;
@@ -1739,7 +1663,7 @@ impl<'a> Asm<'a> {
                 line: fl.line,
                 marker: fl.marker.clone(),
                 skipped: fl.skipped,
-                cond: fl.cond.map(|v| v != 0),
+                cond: fl.cond,
                 ..Default::default()
             };
             if fl.src >= VIRTUAL {
@@ -1753,7 +1677,7 @@ impl<'a> Asm<'a> {
                 rows.push(row);
                 continue;
             };
-            let cx = Ctx { dollar: p.run as i64, limit: None, load: None };
+            let cx = Ctx::at(p.run as i64);
             if !line.labels.is_empty() || call {
                 row.addr = Some((p.out, p.load, p.run));
             }
@@ -1859,28 +1783,18 @@ impl<'a> Asm<'a> {
     fn pass2_const(&mut self, i: usize, name: &str, span: Span) -> Option<i64> {
         let &k = self.syms.index.get(name)?;
         let d = &self.syms.defs[k];
-        if d.kind != Some(SymbolKind::Const) {
+        if d.kind != SymbolKind::Const {
             return None;
         }
-        let v = match self.syms.value_of(name, span, Ctx { dollar: 0, limit: None, load: None }) {
-            Ok(v) => v,
-            Err(e) => {
-                self.diags.push(e);
-                return None;
-            }
-        };
+        let v = self.diags.take(self.syms.value_of(name, span, Ctx::at(0)))?;
         if d.stmt == i {
-            if let Some(b) = &d.bank_expr
-                && let Err(e) = self.syms.eval(b, Ctx { dollar: d.dollar.get().unwrap_or(0), limit: None, load: None })
-            {
-                self.diags.push(e);
-            }
+            self.diags.take(self.syms.bank_of(name, span, Ctx::at(0)));
             return Some(v);
         }
         // A repeated definition: the same value, or an error.
         let (_, e, dspan) = d.dups.iter().find(|(s, _, _)| *s == i)?.clone();
         let first = d.span;
-        match self.syms.eval(&e, Ctx { dollar: self.layout[i].run as i64, limit: None, load: None }) {
+        match self.syms.eval(&e, Ctx::at(self.layout[i].run as i64)) {
             Ok(w) if w == v => Some(w),
             Ok(w) => {
                 self.diags.push(
@@ -1914,11 +1828,33 @@ impl<'a> Asm<'a> {
         }
     }
 
-    fn span_text(&self, s: Span) -> String {
+    fn span_text(&self, s: Span) -> &str {
         let line = self.line_text(s.source, s.line);
         let a = (s.col as usize - 1).min(line.len());
         let b = (a + s.len as usize).min(line.len());
-        line.get(a..b).unwrap_or("").to_string()
+        line.get(a..b).unwrap_or("")
+    }
+
+    /// A data field: its value, or 0 with the error recorded and `ok` cleared.
+    fn data_field<T: Default>(
+        &mut self,
+        e: &Expr,
+        cx: Ctx,
+        ok: &mut bool,
+        fit: impl FnOnce(i64) -> Result<T, String>,
+    ) -> T {
+        let r = self.syms.eval(e, cx).and_then(|v| fit(v).map_err(|m| Diagnostic::error(Some(e.span), m)));
+        let v = self.diags.take(r);
+        *ok &= v.is_some();
+        v.unwrap_or_default()
+    }
+
+    fn data_byte(&mut self, e: &Expr, cx: Ctx, what: &str, ok: &mut bool) -> u8 {
+        self.data_field(e, cx, ok, |v| fit_byte(v, what))
+    }
+
+    fn data_word(&mut self, e: &Expr, cx: Ctx, what: &str, ok: &mut bool) -> u16 {
+        self.data_field(e, cx, ok, |v| fit_word(v, what))
     }
 
     /// Bytes of a data directive.
@@ -1926,73 +1862,29 @@ impl<'a> Asm<'a> {
         let mut out = Vec::new();
         let mut ok = true;
         let endian = self.cpu.map(|c| c.endian()).unwrap_or(Endian::Little);
-        let eval = |e: &Expr, syms: &Symbols, diags: &mut Diags| match syms.eval(e, cx) {
-            Ok(v) => Some(v),
-            Err(d) => {
-                diags.push(d);
-                None
-            }
-        };
-        let byte = |e: &Expr, out: &mut Vec<u8>, what: &str, syms: &Symbols, diags: &mut Diags| -> bool {
-            match eval(e, syms, diags).map(|v| check_byte(v, e.span, what)) {
-                Some(Ok(b)) => {
-                    out.push(b);
-                    true
-                }
-                Some(Err(d)) => {
-                    diags.push(d);
-                    out.push(0);
-                    false
-                }
-                None => {
-                    out.push(0);
-                    false
-                }
-            }
-        };
         match dir {
             Dir::Db(items) => {
                 for it in items {
                     match it {
                         DataItem::Str(s, _) => out.extend_from_slice(s),
-                        DataItem::Expr(e) => ok &= byte(e, &mut out, "a byte", &self.syms, &mut self.diags),
+                        DataItem::Expr(e) => out.push(self.data_byte(e, cx, "a byte", &mut ok)),
                     }
                 }
             }
             Dir::Dw(es) => {
                 for e in es {
-                    let w = match self.syms.eval(e, cx).and_then(|v| check_word(v, e.span, "a word")) {
-                        Ok(w) => w,
-                        Err(d) => {
-                            self.diags.push(d);
-                            ok = false;
-                            0
-                        }
-                    };
-                    push_word(&mut out, w, endian);
+                    out.extend(endian.bytes(self.data_word(e, cx, "a word", &mut ok)));
                 }
             }
             Dir::Case(k, a) => {
-                ok &= byte(k, &mut out, "the key byte", &self.syms, &mut self.diags);
-                let w = match self.syms.eval(a, cx).and_then(|v| check_word(v, a.span, "the address word")) {
-                    Ok(w) => w,
-                    Err(d) => {
-                        self.diags.push(d);
-                        ok = false;
-                        0
-                    }
-                };
-                push_word(&mut out, w, Endian::Big);
+                out.push(self.data_byte(k, cx, "the key byte", &mut ok));
+                out.extend(Endian::Big.bytes(self.data_word(a, cx, "the address word", &mut ok)));
             }
             Dir::Ds(_, fill) => {
                 let size = self.layout[i].size as usize;
                 let f = match fill {
                     None => self.outs[self.layout[i].out].fill,
-                    Some(e) => {
-                        let mut one = Vec::new();
-                        ok &= byte(e, &mut one, "the fill byte", &self.syms, &mut self.diags);
-                        one[0]
-                    }
+                    Some(e) => self.data_byte(e, cx, "the fill byte", &mut ok),
                 };
                 out.resize(size, f);
             }
@@ -2010,7 +1902,7 @@ impl<'a> Asm<'a> {
         let mut warn = Vec::new();
         for op in ops {
             op.for_each_expr(&mut |e| {
-                e.for_each_sym(true, &mut |name, span| {
+                e.for_each_sym(&mut |name, span| {
                     let Some(d) = self.syms.get(name) else { return };
                     let Some((_, o)) = d.label else { return };
                     if o == cur {
@@ -2033,33 +1925,21 @@ impl<'a> Asm<'a> {
     // ------------------------------------------------------------------ results
 
     fn finish(mut self, outputs: Vec<Output>, rows: Vec<Row>, mut records: Vec<LineRecord>) -> Assembly {
-        self.defines_used.extend(self.syms.used_defines.borrow().iter().cloned());
+        let used = self.syms.used_defines.take();
         for (name, _) in &self.opts.defines {
-            if !self.defines_used.contains(name) {
+            if !used.contains(name) {
                 self.diags.push(Diagnostic::warning(None, format!("-D {name}: the source has no `{name} ?= …`")));
             }
         }
         let mut symbols = Vec::new();
         for d in &self.syms.defs {
-            let Some(kind) = d.kind else { continue };
-            let cx = Ctx { dollar: 0, limit: None, load: None };
+            let kind = d.kind;
+            let cx = Ctx::at(0);
             let (value, bank, output) = match d.label {
                 Some((v, o)) => (v, d.label_bank, self.outs[o].final_index),
                 None if kind == SymbolKind::Const => {
-                    let v = match self.syms.value_of(&d.name, d.span, cx) {
-                        Ok(v) => v,
-                        Err(e) => {
-                            self.diags.push(e);
-                            continue;
-                        }
-                    };
-                    let bank = match &d.bank_expr {
-                        Some(b) => {
-                            self.syms.eval(b, Ctx { dollar: d.dollar.get().unwrap_or(0), limit: None, load: None }).ok()
-                        }
-                        None => None,
-                    };
-                    (v, bank, None)
+                    let Some(v) = self.diags.take(self.syms.value_of(&d.name, d.span, cx)) else { continue };
+                    (v, self.syms.bank_of(&d.name, d.span, cx).ok().flatten(), None)
                 }
                 None => continue, // a label pass 1 never placed (its line failed)
             };
@@ -2123,7 +2003,7 @@ struct Env2<'s> {
 
 impl Env for Env2<'_> {
     fn eval(&mut self, e: &Expr) -> Result<i64, InsnError> {
-        self.syms.eval(e, Ctx { dollar: self.pc, limit: None, load: None }).map_err(|d| {
+        self.syms.eval(e, Ctx::at(self.pc)).map_err(|d| {
             self.diags.push(d);
             InsnError::Reported
         })

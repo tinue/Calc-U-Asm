@@ -1,4 +1,4 @@
-cuasm 0.1.0   data.asm   cpu none
+cuasm {VERSION}   data.asm   cpu none
 
   Line  Addr       Bytes        Source
      1                          ; Data directives, includes, banks and a phase, with cpu none.

@@ -104,25 +104,26 @@ impl Expr {
         }
     }
 
-    /// Calls `f` on every name in the expression (not inside `bank(…)` when `skip_bank`).
-    pub fn for_each_sym(&self, skip_bank: bool, f: &mut dyn FnMut(&str, Span)) {
+    /// Calls `f` on every name in the expression, except the name inside `bank(…)` and the other functions that
+    /// take a name.
+    pub fn for_each_sym(&self, f: &mut dyn FnMut(&str, Span)) {
         match &self.kind {
             ExprKind::Sym(s) => f(s, self.span),
             ExprKind::Num(_) | ExprKind::Char(_) | ExprKind::Dollar => {}
-            ExprKind::Unary(_, a) | ExprKind::Paren(a) => a.for_each_sym(skip_bank, f),
+            ExprKind::Unary(_, a) | ExprKind::Paren(a) => a.for_each_sym(f),
             ExprKind::Call(func, a) => {
-                if !(skip_bank && func.takes_name()) {
-                    a.for_each_sym(skip_bank, f)
+                if !func.takes_name() {
+                    a.for_each_sym(f)
                 }
             }
             ExprKind::Binary(_, a, b) => {
-                a.for_each_sym(skip_bank, f);
-                b.for_each_sym(skip_bank, f);
+                a.for_each_sym(f);
+                b.for_each_sym(f);
             }
             ExprKind::Cond(a, b, c) => {
-                a.for_each_sym(skip_bank, f);
-                b.for_each_sym(skip_bank, f);
-                c.for_each_sym(skip_bank, f);
+                a.for_each_sym(f);
+                b.for_each_sym(f);
+                c.for_each_sym(f);
             }
         }
     }
