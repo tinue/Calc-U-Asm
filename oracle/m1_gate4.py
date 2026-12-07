@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """M1 gate 4 (PLAN §11): debugger parity. Writes Calc-U's cuasm fixtures, which its test compares with sc61's.
 
-For each of Calc-U-1403's sc61 fixtures (`products/calc-u-1403/tests/fixtures/sc61/NAME.asm`) and the c1403
-template (Calc-U-SDK `machines/pc1403/templates/pc1403h-program`, as `count.asm`), this script:
+For each of Calc-U-1403's sc61 fixtures (`products/calc-u-1403/tests/fixtures/sc61/NAME.asm`), `count` among them
+(the c1403 template in its sc61 form, as the SDK had it until it switched to cuasm), this script:
 
-1. for the template only: assembles it with sc61 (`sc61 count.asm /b`) into the sc61 fixtures, so that there is an
-   old listing to compare with;
-2. converts the source with `cuasm convert --from sc61` (and the template's PC1403.inc beside it);
-3. assembles it with `cuasm --debug` and checks that its binary equals sc61's;
-4. writes the converted source, the binary and the `.dbg.json` into `fixtures/cuasm/`.
+1. converts the source with `cuasm convert --from sc61`, with the SDK's PC1403.inc (cuasm syntax) beside it;
+2. assembles it with `cuasm --debug` and checks that its binary equals sc61's (the fixture's `.bin`);
+3. writes the converted source, the binary and the `.dbg.json` into `fixtures/cuasm/`.
+
+Frozen (PLAN §8.1): sc61's outputs are the fixtures' `.bin` and `.lst`; sc61 itself no longer runs.
 
 The comparison itself is Calc-U's test `cuasm_listing_parity` (products/calc-u-1403/tests): both listings loaded
 through the emulator's listing reader, the maps address → (file name, line, bytes) and the symbols equal.
 PC1403.inc is not copied into the fixtures: neither reader reads sources, and the binaries are checked here.
 
 Usage: oracle/m1_gate4.py [--cuasm PATH] [--check]   (--check: write nothing, only report differences)
-Env:   CUASM_SHARP (default ~/Development/sharp), CALCU_DIR (default ../Calc-U), CALCU_SDK_DIR (../Calc-U-SDK)
+Env:   CALCU_DIR (default ../Calc-U), CALCU_SDK_DIR (../Calc-U-SDK)
 """
 
 import argparse
@@ -27,30 +27,15 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SHARP = Path(os.environ.get("CUASM_SHARP", Path.home() / "Development" / "sharp"))
-SC61 = SHARP / "PC-1403" / "PC-1403-ROM-Dev" / "disasm" / "tools" / "bin" / "sc61"
 CALCU = Path(os.environ.get("CALCU_DIR", REPO.parent / "Calc-U"))
 SDK = Path(os.environ.get("CALCU_SDK_DIR", REPO.parent / "Calc-U-SDK"))
 FIXTURES = CALCU / "products" / "calc-u-1403" / "tests" / "fixtures"
-TEMPLATE = SDK / "machines" / "pc1403" / "templates" / "pc1403h-program" / "NAME.asm"
 INCLUDE = SDK / "machines" / "pc1403" / "include" / "PC1403.inc"
-NAMES = ["dapdemo", "data", "farcall", "opcodes", "rom0a"]
+NAMES = ["count", "dapdemo", "data", "farcall", "opcodes", "rom0a"]
 
 
 def run(cmd: list, cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run([str(c) for c in cmd], cwd=cwd, capture_output=True, text=True)
-
-
-def sc61_template(work: Path) -> Path:
-    """The template as count.asm, assembled by sc61 in `work`; returns the directory."""
-    d = work / "sc61"
-    d.mkdir()
-    (d / "count.asm").write_text(TEMPLATE.read_text().replace("{{name}}", "count"))
-    shutil.copy(INCLUDE, d / "PC1403.inc")
-    r = run([SC61, "count.asm", "/b"], d)  # sc61 exits 2 even on success
-    if "NO ERRORS" not in r.stdout or not (d / "count.bin").is_file():
-        sys.exit(f"sc61 failed on the template:\n{r.stdout}{r.stderr}")
-    return d
 
 
 def main() -> int:
@@ -58,7 +43,7 @@ def main() -> int:
     ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
     ap.add_argument("--check", action="store_true", help="write nothing into Calc-U")
     args = ap.parse_args()
-    for p in (SC61, FIXTURES / "sc61", TEMPLATE, INCLUDE):
+    for p in (FIXTURES / "sc61", INCLUDE):
         if not p.exists():
             print(f"missing: {p}", file=sys.stderr)
             return 2
@@ -66,13 +51,10 @@ def main() -> int:
     bad = 0
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        tpl = sc61_template(work)
-        cases = [(FIXTURES / "sc61", n) for n in NAMES] + [(tpl, "count")]
+        cases = [(FIXTURES / "sc61", n) for n in NAMES]
         cu = work / "cuasm"
         cu.mkdir()
-        conv = run([args.cuasm, "convert", "--from", "sc61", INCLUDE, "-o", cu / "PC1403.inc"], work)
-        if conv.returncode != 0:
-            sys.exit(f"converting PC1403.inc failed:\n{conv.stderr}")
+        shutil.copy(INCLUDE, cu / "PC1403.inc")
         for src_dir, name in cases:
             conv = run([args.cuasm, "convert", "--from", "sc61", src_dir / f"{name}.asm", "-o", cu / f"{name}.asm"], work)
             asm = conv.returncode == 0 and run([args.cuasm, "--debug", f"{name}.asm"], cu)
@@ -91,9 +73,7 @@ def main() -> int:
         for _, name in cases:
             for ext in ("asm", "bin", "dbg.json"):
                 shutil.copy(cu / f"{name}.{ext}", out / f"{name}.{ext}")
-        for ext in ("asm", "lst", "bin"):
-            shutil.copy(tpl / f"count.{ext}", FIXTURES / "sc61" / f"count.{ext}")
-    print(f"{len(cases)}/{len(cases)} IDENTICAL; written to {out} (and the template's sc61 files to sc61/)")
+    print(f"{len(cases)}/{len(cases)} IDENTICAL; written to {out}")
     return 0
 
 
