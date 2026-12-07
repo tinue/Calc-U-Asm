@@ -644,6 +644,23 @@ outer X
     assert_eq!((a.includes[0].path.as_str(), a.includes[0].binary, a.includes[0].span.line), ("sub/f.bin", true, 13));
 }
 
+#[test]
+fn the_editor_lists_agree_with_the_assembler() {
+    for name in crate::cpu::KNOWN.iter().chain(&["test8"]) {
+        let c = crate::cpu::by_name(name).unwrap();
+        for m in c.mnemonics() {
+            assert!(c.is_mnemonic(m), "{name}: {m} listed but not a mnemonic");
+        }
+        for r in c.registers() {
+            assert!(c.is_register(r), "{name}: {r} listed but not a register");
+        }
+    }
+    assert!(crate::cpu::by_name("sc61860").unwrap().mnemonics().len() > 100);
+    for f in crate::FUNCTIONS {
+        assert_eq!(crate::Func::from_name(f).map(|f| f.name()), Some(*f));
+    }
+}
+
 // ---------------------------------------------------------------- golden files
 
 /// The references and includes, one per line: `file:line:col text -> what it stands for (where it is defined)`.

@@ -43,6 +43,9 @@ pub enum Func {
     Defined,
 }
 
+/// The functions' names, for an editor's highlighting.
+pub const FUNCTIONS: &[&str] = &["lo", "hi", "bank", "hasbank", "defined"];
+
 impl Func {
     pub fn from_name(name: &str) -> Option<Func> {
         match name {

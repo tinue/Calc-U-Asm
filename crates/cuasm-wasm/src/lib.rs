@@ -60,12 +60,20 @@ pub fn version() -> String {
     cuasm::VERSION.to_string()
 }
 
-/// What this build assembles: `{"version", "cpus": [...], "machines": [...]}`, the `.cpu` and `.machine` names. The
-/// extension checks only sources that name one of them, so a new CPU reaches it with no change there.
+/// What this build assembles: `{"version", "cpus": [...], "machines": [...], "syntax"}`, the `.cpu` and `.machine`
+/// names. The extension checks only sources that name one of them, so a new CPU reaches it with no change there.
+/// `"syntax": {"directives": [...], "functions": [...], "cpus": {"<cpu>": {"mnemonics": [...], "registers": [...]}}}`,
+/// all lower case, for the editor's highlighting grammar.
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn capabilities() -> String {
     let machines: Vec<&str> = cuasm::machine::available().map(|m| m.name).collect();
-    json!({"version": cuasm::VERSION, "cpus": cuasm::cpu::KNOWN, "machines": machines}).to_string()
+    let cpus: serde_json::Map<String, Value> = cuasm::cpu::KNOWN
+        .iter()
+        .filter_map(|n| cuasm::cpu::by_name(n))
+        .map(|c| (c.name().to_string(), json!({"mnemonics": c.mnemonics(), "registers": c.registers()})))
+        .collect();
+    let syntax = json!({"directives": cuasm::DIRECTIVES, "functions": cuasm::FUNCTIONS, "cpus": cpus});
+    json!({"version": cuasm::VERSION, "cpus": cuasm::cpu::KNOWN, "machines": machines, "syntax": syntax}).to_string()
 }
 
 /// Assembles as `cuasm` would; see the crate's documentation for the request and the answer.
@@ -335,6 +343,9 @@ mod tests {
     fn capabilities_name_the_cpus_and_machines() {
         let c: Value = serde_json::from_str(&capabilities()).unwrap();
         assert_eq!((c["cpus"][1].as_str(), c["machines"][0].as_str()), (Some("sc61860"), Some("pc1403")));
+        let m = c["syntax"]["cpus"]["sc61860"]["mnemonics"].as_array().unwrap();
+        assert!(m.iter().any(|x| x == "lia") && m.iter().any(|x| x == "jrnz"), "{m:?}");
+        assert!(c["syntax"]["directives"].as_array().unwrap().iter().any(|d| d == ".macro"));
     }
 
     #[test]

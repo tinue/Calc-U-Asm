@@ -137,6 +137,12 @@ impl Cpu for Sc61860 {
     fn has_case_tables(&self) -> bool {
         true
     }
+    fn mnemonics(&self) -> Vec<&'static str> {
+        let mut m: Vec<&'static str> = OPS.iter().map(|o| o.mnem).chain(DIRECTION_FREE).collect();
+        m.sort_unstable();
+        m.dedup();
+        m
+    }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         row(mnem, ops).map(|o| o.operand.size())
     }

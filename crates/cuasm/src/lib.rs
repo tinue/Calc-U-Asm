@@ -25,10 +25,11 @@ mod tests;
 use std::collections::HashMap;
 
 pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
-pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
+pub use expr::{BinOp, Expr, ExprKind, FUNCTIONS, Func, Operand, UnOp};
 pub use files::{FileOptions, Files, FilesError, OutFile};
 #[cfg(feature = "loadable")]
 pub use loadable::Loadable;
+pub use parser::DIRECTIVES;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
