@@ -350,7 +350,19 @@ fn sc61(text: &str) -> Result<Conversion, Vec<ConvertMessage>> {
                         Some((label.clone(), ".include", format!("\"{f}\"")))
                     }
                 }
-                d @ ("START" | "DS" | "INCBIN" | "LIST" | "NOLIST" | "EJECT" | "IF" | "ELSE" | "ENDIF") => {
+                // sc61's IF takes a value (non-zero assembles), no label; it has no ELIF, IFDEF or macros.
+                d @ ("IF" | "ELSE" | "ENDIF") if !label.is_empty() => {
+                    ln.refuse(0, format!("sc61 `{d}` takes no label"));
+                    None
+                }
+                "IF" => conv(&mut ln).map(|o| (String::new(), ".if", o)),
+                d @ ("ELSE" | "ENDIF") if !operands.is_empty() => {
+                    ln.refuse(ops_col, format!("sc61 `{d}` takes no operand"));
+                    None
+                }
+                "ELSE" => Some((String::new(), ".else", String::new())),
+                "ENDIF" => Some((String::new(), ".endif", String::new())),
+                d @ ("START" | "DS" | "INCBIN" | "LIST" | "NOLIST" | "EJECT") => {
                     ln.refuse(op_col, format!("sc61 `{d}` is not converted"));
                     None
                 }
@@ -466,7 +478,8 @@ mod tests {
         assert_eq!(refused("\tLIA 2*3"), "1:7: `*` is not converted from sc61 (only `+`, `-` between terms)");
         assert_eq!(refused("\tLIA (1)"), "1:6: `(` is not converted from sc61");
         assert_eq!(refused("\tLIA X.N"), "1:7: sc61 `.N` is not converted (only .H and .L)");
-        assert_eq!(refused("\tIF X"), "1:2: sc61 `IF` is not converted");
+        assert_eq!(refused("L1: IF X"), "1:1: sc61 `IF` takes no label");
+        assert_eq!(refused("\tENDIF X"), "1:8: sc61 `ENDIF` takes no operand");
         assert_eq!(refused("\tFOO 1"), "1:2: `FOO` is not an sc61 instruction or directive");
         assert_eq!(refused("\tLIA $G1"), "1:6: `$G1` is not an sc61 number");
         assert_eq!(refused("\tLIA \"A\""), "1:6: `\"` is not converted from sc61");
@@ -476,6 +489,14 @@ mod tests {
         assert_eq!(refused("\tDB \"Ä\""), "1:6: `Ä` is not ASCII: sc61's bytes for it are not known");
         assert_eq!(refused("\tLIA 1+"), "1:8: an operand is missing");
         assert_eq!(refused("1X: RTN"), "1:1: `1X:` is not an sc61 label");
+    }
+
+    #[test]
+    fn conditions() {
+        assert_eq!(
+            conv("\tIF   DEBUG\n\tLIA  1\n\tELSE\n\tLIA  $02 ; two\n\tENDIF\n"),
+            "\t.if  DEBUG\n\tlia  1\n\t.else\n\tlia  0x02 ; two\n\t.endif\n"
+        );
     }
 
     #[test]
