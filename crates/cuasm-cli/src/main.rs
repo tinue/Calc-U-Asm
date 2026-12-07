@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use cuasm::{Assembly, Options, Resolver, SourceText, normalize_path};
+use cuasm::{Assembly, Options, Resolver, SourceText, normalize_path, relative_path};
 
 const USAGE: &str = "\
 usage: cuasm [options] SOURCE.asm
@@ -221,10 +221,6 @@ fn output_files(a: &Args, asm: &Assembly) -> Result<Vec<(PathBuf, bool)>, String
         .collect())
 }
 
-fn file_name(p: &Path) -> String {
-    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
-}
-
 fn write(path: &Path, data: &[u8]) -> Result<(), String> {
     std::fs::write(path, data).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
@@ -251,7 +247,23 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
     }
     // Everything is built before anything is written, so a refused loadable file leaves no files behind.
     let mut writes: Vec<(PathBuf, Vec<u8>)> = Vec::new();
-    let mut files = Vec::new(); // the plain file's name per output, for the debug info
+    // Every path in the debug info is relative to its own directory, so the emulator finds the files from it
+    // alone, wherever cuasm ran.
+    let side_base = match &a.main_out {
+        Some(m) => {
+            let (d, s) = base_of(m);
+            d.join(s)
+        }
+        None => {
+            let (d, s) = base_of(&a.source);
+            d.join(s)
+        }
+    };
+    let cwd = std::env::current_dir().map_err(|e| format!("cannot read the working directory: {e}"))?;
+    let absolute = |p: &Path| normalize_path(&slashes(&cwd.join(p)));
+    let debug_dir = absolute(side_base.parent().unwrap_or(Path::new("")));
+    let debug_path = |p: &Path| relative_path(&absolute(p), &debug_dir);
+    let mut files = Vec::new(); // the plain file per output, for the debug info
     let mut loadables = Vec::new();
     for (i, (path, given)) in paths.iter().enumerate() {
         let (mut bin, load) = a.formats.unwrap_or_else(|| {
@@ -281,7 +293,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
                 bin_path = path.with_extension("bin");
             }
             lf = Some(cuasm::LoadableFile {
-                file: file_name(&lpath),
+                file: debug_path(&lpath),
                 format: l.format.to_string(),
                 header_len: l.header_len,
             });
@@ -290,23 +302,13 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         if bin {
             writes.push((bin_path.clone(), asm.outputs[i].bytes.clone()));
         }
-        files.push(file_name(&bin_path));
+        files.push(debug_path(&bin_path));
         loadables.push(lf);
     }
     for (p, data) in &writes {
         write(p, data)?;
     }
     // Side files go beside the main binary when -o names it, else beside the source.
-    let side_base = match &a.main_out {
-        Some(m) => {
-            let (d, s) = base_of(m);
-            d.join(s)
-        }
-        None => {
-            let (d, s) = base_of(&a.source);
-            d.join(s)
-        }
-    };
     let side = |ext: &str| PathBuf::from(format!("{}{ext}", side_base.display()));
     if a.list {
         write(&side(".lst"), asm.listing().as_bytes())?;
@@ -315,7 +317,8 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         write(&side(".sym"), asm.sym_file().as_bytes())?;
     }
     if a.debug {
-        write(&side(".dbg.json"), asm.debug_json_files(&files, &loadables).as_bytes())?;
+        let sources: Vec<String> = asm.sources.iter().map(|s| debug_path(Path::new(&s.path))).collect();
+        write(&side(".dbg.json"), asm.debug_json_files(&files, &loadables, &sources).as_bytes())?;
     }
     Ok(ExitCode::SUCCESS)
 }

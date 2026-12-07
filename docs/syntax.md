@@ -198,4 +198,6 @@ character is an error.
 `X.sym` lists every label, local label (by its full name `Global.local`) and constant whose value is 0..0xFFFF,
 sorted by value and then by name; other values are left out. The format has no bank: symbols of different banks at
 the same address each get their line, and the bank is in the debug info.
-- Source paths are as the assembler resolved them (relative to the working directory when given relatively).
+- Every path in it (`sources[].path`, `outputs[].file`, `outputs[].loadable.file`) is relative to the directory of
+  the `.dbg.json`, so a reader finds the files from that file alone, wherever the assembler ran. A source on another
+  root (another drive) keeps its absolute path.

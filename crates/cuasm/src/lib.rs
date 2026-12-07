@@ -109,6 +109,21 @@ pub fn normalize_path(p: &str) -> String {
     if absolute { format!("/{joined}") } else { joined }
 }
 
+/// `path` written relative to the directory `dir`. Both are `/`-separated and absolute, or both relative to the
+/// same directory with no leading `..` in `dir`; `path` is returned as it is when they share no root.
+pub fn relative_path(path: &str, dir: &str) -> String {
+    let (path, dir) = (normalize_path(path), normalize_path(dir));
+    if path.starts_with('/') != dir.starts_with('/') {
+        return path;
+    }
+    let p: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    let d: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
+    let common = p.iter().zip(&d).take_while(|(a, b)| a == b).count();
+    let mut out: Vec<&str> = vec![".."; d.len() - common];
+    out.extend(&p[common..]);
+    out.join("/")
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Warnings {
     /// "`call X` could be `cal`" and the like (`-W size`). Off by default.
@@ -312,12 +327,18 @@ impl Assembly {
 
     /// `calcu-asm-debug` JSON with the given file name per output.
     pub fn debug_json_with(&self, files: &[String]) -> String {
-        json::debug_json(self, files, &[])
+        json::debug_json(self, files, &[], None)
     }
 
-    /// `calcu-asm-debug` JSON with the file name per output and the loadable file written beside it, if any.
-    pub fn debug_json_files(&self, files: &[String], loadables: &[Option<LoadableFile>]) -> String {
-        json::debug_json(self, files, loadables)
+    /// `calcu-asm-debug` JSON with the file name per output, the loadable file written beside it, if any, and the
+    /// path to write for each source (the CLI's: relative to the debug info's directory).
+    pub fn debug_json_files(
+        &self,
+        files: &[String],
+        loadables: &[Option<LoadableFile>],
+        source_paths: &[String],
+    ) -> String {
+        json::debug_json(self, files, loadables, Some(source_paths))
     }
 
     /// The `.SYMBOLS:` table Calc-U reads: `HHHH name` per line, sorted by address. Constants outside

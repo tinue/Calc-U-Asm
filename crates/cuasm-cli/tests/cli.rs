@@ -39,6 +39,22 @@ fn writes_outputs_and_side_files() {
 }
 
 #[test]
+fn debug_info_paths_are_relative_to_its_directory() {
+    // cuasm runs in d, the source is in src/, its include in src/inc/, -o puts the outputs in out/.
+    let d = workdir("relative");
+    std::fs::create_dir_all(d.join("src/inc")).unwrap();
+    std::fs::create_dir_all(d.join("out")).unwrap();
+    std::fs::write(d.join("src/inc/k.inc"), "K = 7\n").unwrap();
+    std::fs::write(d.join("src/p.asm"), ".cpu none\n.include \"inc/k.inc\"\n.org 0x100\n.db K\n").unwrap();
+    let (code, err) = cuasm(&d, &["--debug", "-o", "out/p.bin", "src/p.asm"]);
+    assert_eq!(code, 0, "{err}");
+    let dbg = std::fs::read_to_string(d.join("out/p.dbg.json")).unwrap();
+    assert!(dbg.contains("\"path\": \"../src/p.asm\""), "{dbg}");
+    assert!(dbg.contains("\"path\": \"../src/inc/k.inc\""), "{dbg}");
+    assert!(dbg.contains("\"file\": \"p.bin\""), "{dbg}");
+}
+
+#[test]
 fn errors_write_nothing_and_exit_1() {
     let d = workdir("errors");
     std::fs::write(d.join("e.asm"), ".db 300\n").unwrap();

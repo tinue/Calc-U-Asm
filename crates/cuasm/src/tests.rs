@@ -600,3 +600,15 @@ fn fuzz_no_panic() {
     }
     eprintln!("fuzz: {runs} sources in {secs} s, no panic");
 }
+
+#[test]
+fn relative_paths() {
+    use crate::relative_path;
+    assert_eq!(relative_path("/a/b/x.asm", "/a/b"), "x.asm");
+    assert_eq!(relative_path("/a/src/x.asm", "/a/out"), "../src/x.asm");
+    assert_eq!(relative_path("/a/b/./c/../x.asm", "/a/b/"), "x.asm");
+    assert_eq!(relative_path("/x.asm", "/a/b"), "../../x.asm");
+    assert_eq!(relative_path("src/x.asm", ""), "src/x.asm");
+    assert_eq!(relative_path("src/x.asm", "src"), "x.asm");
+    assert_eq!(relative_path("x.asm", "/a"), "x.asm"); // no shared root: as it is
+}

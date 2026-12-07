@@ -46,7 +46,12 @@ fn array(out: &mut String, key: &str, items: Vec<String>, last: bool) {
     let _ = writeln!(out, "  ]{comma}");
 }
 
-pub(crate) fn debug_json(a: &Assembly, files: &[String], loadables: &[Option<crate::LoadableFile>]) -> String {
+pub(crate) fn debug_json(
+    a: &Assembly,
+    files: &[String],
+    loadables: &[Option<crate::LoadableFile>],
+    source_paths: Option<&[String]>,
+) -> String {
     let mut out = String::from("{\n");
     let _ = writeln!(out, "  \"format\": \"calcu-asm-debug\",");
     let _ = writeln!(out, "  \"version\": 1,");
@@ -57,7 +62,10 @@ pub(crate) fn debug_json(a: &Assembly, files: &[String], loadables: &[Option<cra
         "sources",
         a.sources
             .iter()
-            .map(|s| format!("{{\"id\": {}, \"path\": {}, \"md5\": \"{}\"}}", s.id, str(&s.path), s.md5))
+            .map(|s| {
+                let path = source_paths.and_then(|p| p.get(s.id as usize)).unwrap_or(&s.path);
+                format!("{{\"id\": {}, \"path\": {}, \"md5\": \"{}\"}}", s.id, str(path), s.md5)
+            })
             .collect(),
         false,
     );
