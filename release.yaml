@@ -30,6 +30,8 @@ checks:
   - python3 oracle/m1_sweep.py          # gate 1: the SC61860 sweep against sc61
   - python3 oracle/m1_sc61860.py        # gate 3: 47/47 images IDENTICAL
   - python3 oracle/m1_gate4.py --check  # gate 4's inputs; the parity itself is Calc-U's cuasm_listing tests
+  # PLAN §8.2: ROM-Dev's sc61860.py cuasm emitter: 47/47 assemble to the dumps and equal the converter's output
+  - CUASM=target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1403/PC-1403-ROM-Dev/disasm/tools/cuasm-gate.py"
 
 release:
   # The signed + notarized `cuasm` from the macOS tarball goes into
