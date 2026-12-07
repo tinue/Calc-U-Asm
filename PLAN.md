@@ -753,9 +753,11 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
     `PC1403.inc` included; **Find all references**; **hover** with the value, bank and place of definition.
   - **Include links:** `.include "X"` opens the file the assembler used (the CLI's search, `-I` included).
   - **Into the ROM:** a name of `PC1403.inc` that is a ROM routine or variable jumps on into the SDK's commented
-    ROM source. The include says where each name comes from (source file and line, or a stable anchor), written
-    by PC-1403-ROM-Dev's export (`export-inc.py`); the extension opens that file from its packed `machines/`. The
-    same for the PC-1500/1600 includes when their exports switch to cuasm (M2, M3).
+    ROM source. ~~The include says where each name comes from, written by `export-inc.py`~~ (changed 2026-12-07,
+    done in SDK `cdbe90d`): the extension assembles the machine's ROM sources (cuasm sources, packed in
+    `machines/`) once and takes the name's label there (by value when several banks have one), else a constant of
+    that value; no export format and no ROM-Dev change. The same for the PC-1500/1600 includes when their sources
+    switch to cuasm (M2, M3).
   - **A `cuasm` language:** language id, file extensions, comment and bracket rules, and a TextMate grammar
     (directives, mnemonics from the CPU tables, registers, numbers, strings, local labels), so `.asm` files get
     highlighting and breakpoints without `debug.allowBreakpointsEverywhere`. Until M2 and M3 switch the PC-1500
