@@ -2,7 +2,7 @@
 """Writes tables/lh5801.toml from the opcode dictionaries of PC-1600-ROM-Dev's tools/romdis/lh5801.py (PLAN §1).
 
 lh5801.py's `PRI` and `FD` were checked against all 7,561 instructions of the PC-1500 A04 listing; its `UNDOC`
-rows (the V register) come from Jeff Birt's opcode tables. This script only renames its operand kinds into
+rows (the V register, `vej` F8..FE) come from Jeff Birt's opcode tables. This script only renames its operand kinds into
 cuasm's and orders the rows; `--check` fails when the committed table differs from a fresh export (the drift
 test, part of gate 2).
 
@@ -37,8 +37,9 @@ HEADER = """\
 #                                         `dir = "back"`: target = next - n (next = the following instruction).
 #                                         A mnemonic with both rows picks the direction from the target (0: fwd)
 #   vec                                   a byte: the vector FFxx that vmj and the conditional vector calls take
-#   vej                                   vej: the opcode is the (even) vector C0..F6 itself; `last` ends the range
-# `undoc = true`: an undocumented opcode (the V register), after Jeff Birt's "Sharp lh5801 Opcode Tables.xlsx".
+#   vej                                   vej: the opcode is the (even) vector C0..FE itself; `last` ends the range
+# `undoc = true`: an undocumented opcode (the V register, `vej` F8..FE), after Jeff Birt's "Sharp lh5801 Opcode
+# Tables.xlsx".
 # lh5803 is an alias of this table (PLAN decision 11).
 """
 
@@ -65,14 +66,23 @@ def kind(o, flow):
 def export(L):
     rows = []
     vej = sorted(c for c, (m, _, _, _) in L.PRI.items() if m == "vej")
-    assert vej == list(range(0xC0, 0xF8, 2)), vej
+    assert vej == list(range(0xC0, 0x100, 2)), vej
+    # One range row per run of documented or undocumented vectors (C0..F6, F8..FE).
+    runs = {}
+    for c in vej:
+        u = (False, c) in L.UNDOC
+        runs.setdefault(u, []).append(c)
+    for u, cs in runs.items():
+        assert cs == list(range(cs[0], cs[-1] + 2, 2)), cs
+    first = {cs[0]: (cs[-1], u) for u, cs in runs.items()}
     for page, table in ((0, L.PRI), (0xFD, L.FD)):
         for code in sorted(table):
             mnem, ops, flow, back = table[code]
             if mnem == "vej":
-                if code == vej[0]:
-                    rows.append(f'  {{ page = 0x00, code = 0x{code:02X}, last = 0x{vej[-1]:02X}, mnem = "vej", '
-                                f'ops = "vej" }},')
+                if code in first:
+                    last, u = first[code]
+                    rows.append(f'  {{ page = 0x00, code = 0x{code:02X}, last = 0x{last:02X}, mnem = "vej", '
+                                f'ops = "vej"' + (", undoc = true" if u else "") + " },")
                 continue
             fields = [f"page = 0x{page:02X}", f"code = 0x{code:02X}", f'mnem = "{mnem}"',
                       f'ops = "{", ".join(kind(o, flow) for o in ops)}"']

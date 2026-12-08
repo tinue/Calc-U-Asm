@@ -79,7 +79,7 @@ only in conditions (§10).
 names the value and the field. Byte fields are `.db` items, the `.ds` fill, a CPU's byte operands and the key of
 `.case`; word fields are `.dw` items, a CPU's word operands and the address of `.case`. Operands a CPU encodes
 otherwise have the range its encoding allows, given with the CPU: relative jumps (a distance, not a value), sc61860
-`lp` 0..63 and `cal` 0..0x1FFF, lh5801 `vej` (an even 0xC0..0xF6), z80 `(ix + d)` −128..127, a bit number
+`lp` 0..63 and `cal` 0..0x1FFF, lh5801 `vej` (an even 0xC0..0xFE; 0xF8..0xFE are undocumented, §12), z80 `(ix + d)` −128..127, a bit number
 0..7, `rst` 0x00, 0x08 … 0x38 and `im` 0..2. `lo()` and `hi()` always give 0..255.
 
 Any result outside the 64-bit range is an error: `x << n` whose value is not x·2ⁿ (so `1 << 63` is an error, since
@@ -350,8 +350,9 @@ comment, `.db 0xED, 0x4C ; neg` (`data` set; `; unknown opcode` when there is no
 | `z80`, `z80u` | DD or FD before an opcode without an index form: `.db 0xDD`, then the opcode alone; ED before an opcode outside the set: both bytes | the CPU ignores the prefix (or runs the two bytes as a no-op); no mnemonic writes them |
 | `none` | every byte | |
 
-`undoc` marks an undocumented instruction (it runs, but no manual lists it): under `z80u` and the LH5801's V-register
-rows, it is still an instruction that assembles.
+`undoc` marks an undocumented instruction (it runs, but no manual lists it): under `z80u`, and the LH5801's V-register
+rows and its vector calls `vej 0xF8` … `vej 0xFE` (calls through FFF8 … FFFE, after Jeff Birt's opcode tables), it is
+still an instruction that assembles.
 
 **Spellings.** Bytes are `0xNN`, words and addresses `0xNNNN` (upper-case digits); a bit number, `im`'s mode, the
 count of `ptc` and the `0` of `out (c), 0` are decimal. Z80: `(ix + 0x00)`, `(iy - 0x01)` (the sign and the

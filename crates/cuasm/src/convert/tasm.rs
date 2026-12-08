@@ -938,10 +938,10 @@ impl State {
                 return Err((place(s), "`VEJ` is converted as TASM writes it: `VEJ (C4)`".into()));
             }
             let v = u8::from_str_radix(inner, 16).unwrap();
-            if !(0xC0..=0xF6).contains(&v) || v % 2 == 1 {
+            if v < 0xC0 || v % 2 == 1 {
                 // TASM's table writes the vector as the opcode; the lh5801 table has no such row.
                 return Ok(Stmt::new(".db", format!("0x{v:02X}")).warned(format!(
-                    "`VEJ ({inner})` is not an lh5801 vector call (an even C0..F6): it becomes `.db 0x{v:02X}`, the byte TASM wrote"
+                    "`VEJ ({inner})` is not an lh5801 vector call (an even C0..FE): it becomes `.db 0x{v:02X}`, the byte TASM wrote"
                 )));
             }
             return Ok(Stmt::new("vej", format!("0x{}", inner.to_ascii_uppercase())));
@@ -1599,6 +1599,15 @@ mod tests {
                     \x20   bzr     START    ; $8000 why\n    ani     #(K1),lo(~0xC0)\n    eai     a,0xFF\n\
                     \x20   ldi     ul,0x0A\n    .dw     START\n    .db     \"AB\\r\"\nL2: .ds     2, 0xFF\n";
         assert_eq!(conv(src), want);
+    }
+
+    #[test]
+    fn vej_vectors() {
+        // F8..FE are undocumented vectors of the lh5801 table; an odd one is the byte TASM wrote.
+        assert_eq!(
+            conv("    VEJ (F8)\n    VEJ (FE)\n    VEJ (C5)\n"),
+            "    vej     0xF8\n    vej     0xFE\n    .db     0xC5\n"
+        );
     }
 
     #[test]

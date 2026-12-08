@@ -4,6 +4,10 @@
 - The library is also checked for `wasm32-unknown-emscripten` (sharpdx's C library links it for Calc-U's Web
   engines). Rust consumers fetch cuasm from its SHA-1 mirror `Calc-U-Asm-sha1` (Cargo cannot fetch this
   SHA-256 repository); `tools/sha1-mirror.sh` updates it after a release.
+- **LH5801/LH5803:** the opcodes F8, FA, FC and FE are undocumented vector calls `vej 0xF8` … `vej 0xFE` (through
+  FFF8 … FFFE, as Jeff Birt's opcode tables list them and Calc-U-1600's core runs them): they assemble, and the
+  disassembler writes them as `vej` with `undoc` set instead of `.db ; unknown opcode`. The tasm converter keeps
+  `VEJ (F8)` … `VEJ (FE)` as `vej`.
 
 ## [0.5.0] - 2026-12-08
 - **Disassembler:** `cuasm disasm --cpu C IN.bin` turns a binary image back into cuasm source that reassembles to

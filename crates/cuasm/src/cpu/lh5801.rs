@@ -5,7 +5,7 @@
 //! - a branch picks its forward or backward opcode from the target (forward for a distance of 0, as sdas does);
 //!   `lop` has only the backward one. The distance counts from the next instruction; both opcodes are two bytes,
 //!   so the size never depends on the target;
-//! - `vej V` is the one-byte opcode V itself, an even vector C0..F6.
+//! - `vej V` is the one-byte opcode V itself, an even vector C0..FE (F8..FE undocumented: two table rows).
 //!
 //! Shapes: a register name (`xl`, `x`, `a` …), memory at a register `(x)` and in ME1 `#(x)`, memory at an address
 //! `(ADDR)` and `#(ADDR)`, and a plain value. The FD page and the ME1 forms are only rows with the FD prefix.
@@ -170,6 +170,14 @@ fn flow(op: &Op) -> Flow {
     }
 }
 
+/// Whether `v` is a `vej` vector: an opcode of a `vej` row (the even C0..FE).
+fn is_vej(v: i64) -> bool {
+    u8::try_from(v).is_ok_and(|c| {
+        let slot = DECODE[0][c as usize];
+        slot != 0 && OPS[slot as usize - 1].mnem == "vej"
+    })
+}
+
 /// Whether a backward branch has a forward twin: the assembler picks the forward one for a distance of 0.
 fn has_forward_twin(op: &Op) -> bool {
     op.dir == Dir::Back && OPS.iter().any(|o| o.back == Some(op.code) && o.fd == op.fd)
@@ -271,10 +279,10 @@ impl Cpu for Lh5801 {
                 }
                 Shape::Vej => {
                     let (e, v) = vals.next().expect("a value per value shape");
-                    if !(0xC0..=0xF6).contains(&v) || v % 2 != 0 {
+                    if !is_vej(v) {
                         return Err(InsnError::At(
                             Some(e.span),
-                            format!("{v} ({}) is not a `vej` vector: an even value 0xC0..0xF6", fmt_hex(v)),
+                            format!("{v} ({}) is not a `vej` vector: an even value 0xC0..0xFE", fmt_hex(v)),
                         ));
                     }
                     code = v as u8;
@@ -334,7 +342,8 @@ mod tests {
     fn each_shape_list_has_one_row_but_branch_pairs() {
         for (i, a) in OPS.iter().enumerate() {
             for b in &OPS[i + 1..] {
-                if a.mnem == b.mnem && a.ops == b.ops {
+                // `vej` has two ranges: C0..F6 and the undocumented F8..FE.
+                if a.mnem == b.mnem && a.ops == b.ops && a.mnem != "vej" {
                     assert_eq!((a.dir, b.dir), (Dir::Fwd, Dir::Back), "{} {:?}", a.mnem, a.ops);
                 }
             }
@@ -372,8 +381,13 @@ mod tests {
     #[test]
     fn vej_is_its_vector() {
         assert_eq!(bytes("vej 0xC0\nvej 0xF6\nvej 0xE4"), vec![0xC0, 0xF6, 0xE4]);
-        assert_eq!(first_error("vej 0xC1"), "193 (0xC1) is not a `vej` vector: an even value 0xC0..0xF6");
-        assert_eq!(first_error("vej 0xF8"), "248 (0xF8) is not a `vej` vector: an even value 0xC0..0xF6");
+        // F8..FE: undocumented (Jeff Birt's tables; Calc-U-1600's core runs them), assembled like the rest.
+        assert_eq!(bytes("vej 0xF8\nvej 0xFA\nvej 0xFC\nvej 0xFE"), vec![0xF8, 0xFA, 0xFC, 0xFE]);
+        assert_eq!(crate::tests::bytes(".cpu lh5803\nvej 0xFE"), vec![0xFE]);
+        assert_eq!(first_error("vej 0xC1"), "193 (0xC1) is not a `vej` vector: an even value 0xC0..0xFE");
+        assert_eq!(first_error("vej 0xBE"), "190 (0xBE) is not a `vej` vector: an even value 0xC0..0xFE");
+        assert_eq!(first_error("vej 0xF9"), "249 (0xF9) is not a `vej` vector: an even value 0xC0..0xFE");
+        assert_eq!(first_error("vej 0x1F8"), "504 (0x1F8) is not a `vej` vector: an even value 0xC0..0xFE");
     }
 
     #[test]

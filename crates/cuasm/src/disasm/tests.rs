@@ -169,7 +169,12 @@ fn lh5801_rows_decode_to_themselves() {
     let mut opcodes = 0;
     for name in ["lh5801", "lh5803"] {
         for o in lh5801::OPS {
-            let codes: Vec<u8> = if o.mnem == "vej" { (0xC0..=0xF6).step_by(2).collect() } else { vec![o.code] };
+            let codes: Vec<u8> = if o.mnem == "vej" {
+                let last = if o.undoc { 0xFE } else { 0xF6 };
+                (o.code..=last).step_by(2).collect()
+            } else {
+                vec![o.code]
+            };
             for c in codes {
                 let mut b = if o.fd { vec![0xFD] } else { vec![] };
                 b.extend([c, 0x12, 0x34, 0x56]);
@@ -181,7 +186,7 @@ fn lh5801_rows_decode_to_themselves() {
             }
         }
     }
-    assert_eq!((lh5801::OPS.len(), opcodes / 2), (334, 361));
+    assert_eq!((lh5801::OPS.len(), opcodes / 2), (335, 365));
 }
 
 fn z80_shape(s: z80::Shape, o: Op) -> bool {
@@ -289,8 +294,8 @@ fn every_opcode_of_every_page_round_trips() {
     assert_eq!(
         report,
         "sc61860     : 232 decoded, 24 .db\nsc61860: 2560 round trips\n\
-         lh5801     : 244 decoded, 11 .db\nlh5801   FD: 117 decoded, 139 .db\nlh5801: 5120 round trips\n\
-         lh5803     : 244 decoded, 11 .db\nlh5803   FD: 117 decoded, 139 .db\nlh5803: 5120 round trips\n\
+         lh5801     : 248 decoded, 7 .db\nlh5801   FD: 117 decoded, 139 .db\nlh5801: 5120 round trips\n\
+         lh5803     : 248 decoded, 7 .db\nlh5803   FD: 117 decoded, 139 .db\nlh5803: 5120 round trips\n\
          z80     : 252 decoded, 0 .db\nz80   CB: 248 decoded, 8 .db\nz80   DD: 39 decoded, 216 .db\n\
          z80   ED: 56 decoded, 200 .db\nz80   FD: 39 decoded, 216 .db\nz80 DDCB: 31 decoded, 225 .db\n\
          z80 FDCB: 31 decoded, 225 .db\nz80: 17920 round trips\n\
@@ -420,13 +425,17 @@ fn lh5801_spellings_and_flows() {
     // A backward branch over 0 bytes would assemble forward.
     assert_eq!(t(&[0x9E, 0x00]), ".db 0x9E, 0x00 ; bch 0x0102");
     assert_eq!(t(&[0x99, 0x00]), ".db 0x99, 0x00 ; bzr 0x0102");
-    assert_eq!(t(&[0xF8]), ".db 0xF8 ; unknown opcode");
+    assert_eq!(t(&[0xF8]), "vej 0xF8"); // undocumented
+    assert_eq!(t(&[0xFE]), "vej 0xFE");
     assert_eq!(t(&[0xFD, 0x00]), ".db 0xFD, 0x00 ; unknown opcode");
     let f = |b: &[u8]| {
         let i = dec("lh5803", 0x100, b);
         (i.flow, i.target)
     };
     assert_eq!(f(&[0xC0]), (Flow::Vector, Some(0xFFC0)));
+    assert_eq!(f(&[0xF8]), (Flow::Vector, Some(0xFFF8)));
+    assert_eq!(f(&[0xFE]), (Flow::Vector, Some(0xFFFE)));
+    assert_eq!((dec("lh5801", 0x100, &[0xF8]).undoc, dec("lh5801", 0x100, &[0xF6]).undoc), (true, false));
     assert_eq!(f(&[0xCD, 0x04]), (Flow::Vector, Some(0xFF04)));
     assert_eq!(f(&[0xC9, 0x00]), (Flow::CondCall, Some(0xFF00)));
     assert_eq!(f(&[0xBE, 0xE2, 0x2B]), (Flow::Call, Some(0xE22B)));
