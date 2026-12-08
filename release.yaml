@@ -67,6 +67,9 @@ checks:
   - export CUASM=$PWD/target/release/cuasm && cd "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1600/PC-1600-ROM-Dev" && tools/regenerate-disasm.sh && tools/export-inc-lh5801.py --check && tools/check-inc-lh5801.py --sources disasm/rom disasm/rom/*/*LH5803*.inc disasm/rom/pc1500/*.inc disasm/rom/ce15*/*.inc && git diff --exit-code
 
 release:
+  # The SHA-1 mirror sharpdx builds from follows every release and pre-release: a moved -pre tag
+  # moves there too, a deleted one goes.
+  post_release: [tools/sha1-mirror.sh]
   # The signed + notarized `cuasm` from the macOS tarball goes into
   # ~/.local/bin after `release` / `--rc` (the .pkg needs sudo to install).
   install:
