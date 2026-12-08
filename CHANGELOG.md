@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.7.0] - work in progress
+## [0.7.0] - 2026-12-08
 - **The request/answer API in the library:** `cuasm::request` (feature `request`, off by default, brings serde) assembles
   from a JSON request through a read callback and answers in JSON, as cuasm-wasm did: `run(request, read)` and
   `capabilities()`. cuasm-wasm is now a thin wrapper around it, and sharpdx's `cuasm_assemble` (sharpdx 0.4.6, for Calc-U)
