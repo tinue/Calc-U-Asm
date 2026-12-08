@@ -1,6 +1,5 @@
-# z80dasm's decoding of oracle/m3_roundtrip.py's image (address, TAB, text), one line per case.
-# Written by m3_roundtrip.py --z80dasm PATH --write-expected (z80dasm -u); frozen at the PC-1600's switch to cuasm (PLAN §8.1),
-# the undocumented rows added in M4.
+# z80dasm's decoding of oracle/z80_roundtrip.py's image (address, TAB, text), one line per case.
+# Recorded from z80dasm 1.2.0 (`-u`) and frozen.
 4000	nop
 4001	ld bc,03456h
 4004	inc bc

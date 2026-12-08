@@ -1,4 +1,4 @@
-//! TASM 3.2 with its `-5801` table → cuasm (PLAN §8.2, decision 17).
+//! TASM 3.2 with its `-5801` table → cuasm.
 //!
 //! The subset converted is what Jeff Birt's CE-158 and PC-1500 sources use, read the way TASM reads them:
 //!

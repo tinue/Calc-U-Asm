@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
-"""M3 gate 2 (PLAN §8.1), extended to z80u in M4: every row of tables/z80.toml, documented and undocumented (not
-the duplicates), is written as a cuasm instruction (a bit number, `rst` target and `im` mode: every value),
-assembled by cuasm under `.cpu z80u`, and decoded again by z80dasm (`-u`: undocumented instructions as
-instructions); the text must come back unchanged (numbers compared by value, spaces ignored), each instruction at
-the address its row's size says.
+"""The Z80 round trip: every row of tables/z80.toml, documented and undocumented (not the duplicates), is written
+as a cuasm instruction (a bit number, `rst` target and `im` mode: every value), assembled by cuasm under
+`.cpu z80u`, and compared with z80dasm's decoding of that image (`-u`: undocumented instructions as instructions),
+recorded in oracle/expected/z80_roundtrip_z80dasm.txt (one decoded line per case); the text must come back
+unchanged (numbers compared by value, spaces ignored), each instruction at the address its row's size says.
 
-z80dasm spells three undocumented forms otherwise than cuasm (Calc-U's Z80 disassembler and PLAN.md); the gate
-reads them as cuasm's (`Z80DASM`): `sli` is `sll`, `in f,(c)` is `in (c)`, and a DD CB / FD CB register copy
+z80dasm spells three undocumented forms otherwise than cuasm (and Calc-U's Z80 disassembler); the gate reads them
+as cuasm's (`Z80DASM`): `sli` is `sll`, `in f,(c)` is `in (c)`, and a DD CB / FD CB register copy
 `rlc (ix+d) & ld b,(ix+d)` is `rlc (ix + d), b` (z80dasm's form does not reassemble).
 
-z80dasm's answers are kept in oracle/expected/m3_roundtrip_z80dasm.txt (one decoded line per case); the gate
-compares against that file and needs no z80dasm. `--z80dasm PATH --write-expected` writes it again (z80dasm 1.2.0,
-Homebrew `z80dasm`), until the cleanup after M3.
-
-Usage: oracle/m3_roundtrip.py [--cuasm PATH] [--z80dasm PATH [--write-expected]] [-v]
+Usage: oracle/z80_roundtrip.py [--cuasm PATH] [-v]
 """
 
 import argparse
@@ -24,9 +20,9 @@ import tempfile
 from pathlib import Path
 
 from common import CUASM, REPO
-from m3_sweep import rows, size
+from z80_sweep import rows, size
 
-EXPECTED = REPO / "oracle" / "expected" / "m3_roundtrip_z80dasm.txt"
+EXPECTED = REPO / "oracle" / "expected" / "z80_roundtrip_z80dasm.txt"
 ORG = 0x4000
 VALUE = {"n": "0xA5", "nn": "0x3456", "(n)": "(0x40)", "(nn)": "(0x789A)", "rel": "$ + 0x14",
          "(ix+d)": "(ix + 0x12)", "(iy+d)": "(iy - 0x12)"}
@@ -92,40 +88,14 @@ def canon(text: str) -> str:
     return re.sub(r"\s", "", t).replace("+-", "-")
 
 
-def z80dasm(tool, image: bytes):
-    """(address, text) per decoded instruction."""
-    with tempfile.TemporaryDirectory() as d:
-        b = Path(d) / "rt.bin"
-        b.write_bytes(image)
-        r = subprocess.run([tool, "-u", "-a", "-g", hex(ORG), str(b)], capture_output=True, text=True, check=True)
-    out = []
-    for line in r.stdout.splitlines():
-        m = re.fullmatch(r"\t(.*?)\s*;([0-9a-f]{4})", line)
-        if m:
-            out.append((int(m.group(2), 16), m.group(1)))
-    return out
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cuasm", default=CUASM)
-    ap.add_argument("--z80dasm", help="the z80dasm to ask instead of the expected file")
-    ap.add_argument("--write-expected", action="store_true")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
-    if a.write_expected and not a.z80dasm:
-        ap.error("--write-expected needs --z80dasm")
     cs = cases()
     image = assemble(a.cuasm, cs)
-    if a.z80dasm:
-        decoded = z80dasm(a.z80dasm, image)
-        if a.write_expected:
-            EXPECTED.write_text(
-                "# z80dasm's decoding of oracle/m3_roundtrip.py's image (address, TAB, text), one line per case.\n"
-                "# Written by m3_roundtrip.py --z80dasm PATH --write-expected (z80dasm -u); frozen at the PC-1600's "
-                "switch to cuasm (PLAN §8.1),\n# the undocumented rows added in M4.\n" + "".join(f"{pc:04X}\t{t}\n" for pc, t in decoded))
-    else:
-        decoded = recorded()
+    decoded = recorded()
     bad, pc = 0, ORG
     if len(decoded) != len(cs):
         print(f"{len(decoded)} decoded instructions for {len(cs)} cases")
@@ -147,7 +117,7 @@ def main() -> int:
     if pc - ORG != len(image) and bad == 0:
         print(f"image is {len(image)} bytes, the rows' sizes add up to {pc - ORG}")
         bad += 1
-    print(f"gate 2: {len(cs) - bad}/{len(cs)} cases round-trip")
+    print(f"round trip: {len(cs) - bad}/{len(cs)} cases round-trip")
     return 1 if bad else 0
 
 

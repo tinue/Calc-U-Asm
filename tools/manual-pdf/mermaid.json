@@ -1,0 +1,42 @@
+{
+  "theme": "neutral",
+  "themeVariables": {
+    "fontFamily": "Helvetica Neue",
+    "fontSize": "14px"
+  },
+  "flowchart": {
+    "useMaxWidth": false,
+    "nodeSpacing": 30,
+    "rankSpacing": 35,
+    "padding": 10,
+    "diagramPadding": 4
+  },
+  "sequence": {
+    "useMaxWidth": false,
+    "actorFontSize": 14,
+    "messageFontSize": 14,
+    "noteFontSize": 14,
+    "actorFontFamily": "Helvetica Neue",
+    "messageFontFamily": "Helvetica Neue",
+    "noteFontFamily": "Helvetica Neue",
+    "width": 120,
+    "height": 44,
+    "boxMargin": 8,
+    "messageMargin": 22,
+    "actorMargin": 30,
+    "diagramMarginX": 4,
+    "diagramMarginY": 4
+  },
+  "class": {
+    "useMaxWidth": false
+  },
+  "state": {
+    "useMaxWidth": false
+  },
+  "er": {
+    "useMaxWidth": false
+  },
+  "gantt": {
+    "useMaxWidth": false
+  }
+}

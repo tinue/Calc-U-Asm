@@ -11,10 +11,12 @@ name: Release
 # a tag only rebuilds (recovering from a botched promotion).
 #
 # Assets: cuasm-<platform>.tar.gz / .zip (the binary, LICENSE, README.md,
-# CHANGELOG.md, syntax.md), the macOS cuasm-X.Y.Z.pkg, cuasm-wasm.tar.gz (the
-# library in WebAssembly with its Node.js glue, for the SDK's VS Code
-# extension: the same on every platform, built once), and SHA256SUMS, which
-# Calc-U-SDK's install.sh checks a downloaded archive against.
+# CHANGELOG.md, syntax.md, manual.md and its img/), the macOS cuasm-X.Y.Z.pkg,
+# cuasm-wasm.tar.gz (the library in WebAssembly with its Node.js glue, for the
+# SDK's VS Code extension: the same on every platform, built once),
+# cuasm-manual.pdf (docs/manual.md through tools/manual-pdf.sh), and
+# SHA256SUMS, which Calc-U-SDK's install.sh checks a downloaded archive
+# against.
 #
 # build-macos Developer-ID-signs `cuasm` (hardened runtime), notarizes it and
 # builds a notarized, stapled .pkg. It needs these repository secrets
@@ -300,9 +302,53 @@ jobs:
           rm -f "$RUNNER_TEMP/asc_api_key.p8"
           security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
 
+  build-manual:
+    name: build the manual's PDF
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      # pandoc and typst at the versions the PDF was made with on the Mac (md2pdf); the fonts the style falls back to.
+      - name: Install pandoc, typst, fonts
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/pandoc.deb" \
+            https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-1-amd64.deb
+          sudo apt-get update -q
+          sudo apt-get install -y -q "$RUNNER_TEMP/pandoc.deb" fonts-dejavu-core fonts-jetbrains-mono poppler-utils
+          curl -fsSL https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz \
+            | tar xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/typst-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+
+      - name: Install mermaid-cli
+        working-directory: tools/manual-pdf
+        run: npm ci
+
+      - name: Build
+        env:
+          # The runner's Chrome runs without its sandbox (unprivileged user namespaces are off).
+          MD2PDF_PUPPETEER: ${{ github.workspace }}/tools/manual-pdf/puppeteer.json
+        run: tools/manual-pdf.sh cuasm-manual.pdf
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          pdfinfo cuasm-manual.pdf
+          pages=$(pdfinfo cuasm-manual.pdf | awk '/^Pages:/ {print $2}')
+          [ "$pages" -gt 10 ] || { echo "::error::the manual has $pages pages"; exit 1; }
+          grep -q "Part IV" <<< "$(pdftotext cuasm-manual.pdf -)" || { echo "::error::the manual's text is incomplete"; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cuasm-manual.pdf
+          path: cuasm-manual.pdf
+          if-no-files-found: error
+
   publish:
     name: publish release
-    needs: [build, build-wasm, build-macos]
+    needs: [build, build-wasm, build-macos, build-manual]
     runs-on: ubuntu-latest
     permissions:
       contents: write

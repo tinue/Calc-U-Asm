@@ -1,8 +1,8 @@
-//! LH5801 (PC-1500) and LH5803 (the PC-1600's second CPU, an alias: PLAN decision 11). The table is
-//! `tables/lh5801.toml`, exported from PC-1600-ROM-Dev's `lh5801.py`; this file matches operand shapes to its rows
-//! and adds what a table cannot say (PLAN §1):
+//! LH5801 (PC-1500) and LH5803 (the PC-1600's second CPU, an alias). The table is `tables/lh5801.toml`, exported
+//! from PC-1600-ROM-Dev's `lh5801.py`; this file matches operand shapes to its rows and adds what a table cannot
+//! say:
 //!
-//! - a branch picks its forward or backward opcode from the target (forward for a distance of 0, as sdas does);
+//! - a branch picks its forward or backward opcode from the target (forward for a distance of 0);
 //!   `lop` has only the backward one. The distance counts from the next instruction; both opcodes are two bytes,
 //!   so the size never depends on the target;
 //! - `vej V` is the one-byte opcode V itself, an even vector C0..FE (F8..FE undocumented: two table rows).

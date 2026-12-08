@@ -1,4 +1,4 @@
-# SC61860 instruction table for cuasm (PLAN §1). build.rs turns it into static Rust tables.
+# SC61860 instruction table for cuasm. build.rs turns it into static Rust tables.
 #
 # Source: PC-1403-Ref CPU/data/sc61860-opcodes.csv, one row per CSV row, mnemonics in lower case with the CSV's
 # trailing "?" dropped. The test `sc61860_table_matches_ref_csv` fails on any drift when PC-1403-Ref is checked out
@@ -22,7 +22,7 @@
 # - `undoc = true`: the CSV's status is "undoc".
 # - Direction-free relative jumps `jr`, `jrnz`, `jrnc`, `jrz`, `jrc` are not rows: they pick the `p` or `m` row of
 #   the same name (cpu/sc61860.rs).
-# - CPID is D7, as the Ref says (the SC61 assembler writes D6, which is TSID).
+# - CPID is D7, as the Ref says (sc61 writes D6, which is TSID; `cuasm convert --from sc61` keeps the bytes: `tsid`).
 
 # The CSV's 16 rows with status "unknown": no mnemonic, written as `.db`.
 unknown = [0x16, 0x17, 0x2E, 0x36, 0x3C, 0x3D, 0x3E, 0x3F, 0x5C, 0x5E, 0x6C, 0x6D, 0x6E, 0xCF, 0xDC, 0xDE]

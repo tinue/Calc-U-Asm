@@ -1,5 +1,5 @@
-# zasm's answer per oracle/m3_sweep.py case (source line, TAB, bytes in hex or `refused`).
-# Written by m3_sweep.py --zasm PATH --write-expected; frozen at the PC-1600's switch to cuasm (PLAN §8.1).
+# zasm's answer per oracle/z80_sweep.py case (source line, TAB, bytes in hex or `refused`),
+# recorded from zasm and frozen.
 nop	00
 ld de, 0x0000	110000
 ld hl, 0xFFFF	21FFFF

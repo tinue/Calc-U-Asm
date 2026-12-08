@@ -1,4 +1,4 @@
-//! `cuasm convert`: rewrites a source in an old assembler's dialect into cuasm syntax (PLAN §8.2).
+//! `cuasm convert`: rewrites a source in another assembler's dialect into cuasm syntax.
 //!
 //! A converter covers the subset of its dialect that the corpora and user programs use, and refuses the rest
 //! with a line and column, so nothing is converted by guess. Comments are kept verbatim, and so is the column of

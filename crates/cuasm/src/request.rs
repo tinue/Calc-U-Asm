@@ -1,6 +1,6 @@
-//! Assembling by request (PLAN §7, "Bindings"): one function, JSON in and JSON out, for the bindings that cannot
-//! hold the library's types: the WASM build (`cuasm-wasm`, the VS Code extension's) and sharpdx's C ABI
-//! (`cuasm_assemble`). Feature `request`.
+//! Assembling by request: one function, JSON in and JSON out, for the bindings that cannot hold the library's
+//! types: the WASM build (`cuasm-wasm`, the VS Code extension's) and sharpdx's C ABI (`cuasm_assemble`). Feature
+//! `request`.
 //!
 //! The request mirrors the command line; the answer holds the diagnostics and the files the CLI would write, taken
 //! from the same library code ([`Assembly::files`]), so both give the same bytes and debug info. Nothing is
@@ -12,27 +12,34 @@
 //!
 //! Request: `{"source": "/abs/main.asm", "cwd": "/abs", "cpu": null, "defines": ["NAME=1"], "include_dirs": [],
 //! "max_errors": 100, "warn_size": false, "warn_cross_bank": true, "out": null, "bank_outs": [["B", "b.bin"]],
-//! "formats": "bin,load", "name": null, "list": false, "sym": false, "debug": true, "files": true}`; only `source`
-//! is required, `cwd` takes relative paths (default: the source's directory). `"files": false` only assembles,
-//! for diagnostics while typing.
+//! "list": false, "sym": false, "debug": true, "files": true}`; only `source` is required, `cwd` takes relative paths
+//! (default: the source's directory). `"files": false` only assembles, for diagnostics while typing. `"formats"` is
+//! still accepted with `"bin"`, the one format (cuasm writes no loadable files); `"load"` and a `"name"` are a bad
+//! request that says sde adds the header.
 //!
 //! Answer: `{"ok", "exit" (the CLI's exit code: 0, 1 errors, 2 a bad request), "error" (a bad request's message),
 //! "diagnostics": [{"severity", "file" (absolute), "line", "col", "len", "message", "notes": [{"file", "line",
 //! "col", "len", "message"}]}], "rendered" (what the CLI prints to stderr), "sources" (every file read, absolute,
-//! the main source first), "files": [{"path" (absolute), "base64"}], "symbols", "references", "includes"}`. Lines
-//! and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
+//! the main source first), "files": [{"path" (absolute), "base64"}], "program", "symbols", "references",
+//! "includes"}`. Lines and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
 //!
-//! For the editor (PLAN §11 M1e), also after errors, from what was read. Their places name the file by `"source"`, an
-//! index into `sources` (a large ROM source has thousands of references). `"symbols": [{"name", "kind" (label,
-//! local, const, macro, param, macro-local), "value" and "bank" (null for the last three), "macro" (a param's or
-//! macro-local's macro), "params" (a macro's), "source", "line", "col", "len" (where it is defined)}]`; an
-//! expansion's own labels are defined at the call. `"references": [{"source", "line", "col", "len", "symbol" (index
-//! into symbols)}]`, every use of a name where it is written, in a statement, a macro call's arguments or a macro
-//! body. `"includes": [{"source", "line", "col", "len" (the file name in the source, quotes included), "path"
-//! (absolute, the file read), "binary" (an `.incbin`)}]`.
+//! `program` is what a tool needs to make the file a machine loads from the plain outputs (sde adds the header;
+//! cuasm writes none), null when no file is returned: `{"machine", "cpu", "stem" (the main source's name without
+//! directory and extension), "entry" and "entry_bank" (`.entry` and `bank()` of its symbol, or null), "usage" (the
+//! `.usage` lines), "outputs": [{"path" (absolute, one of `files`), "start", "number" (the bank's `number=`, or
+//! null), "sized" (it has a `size=`: a ROM image)}]}`, the outputs in the order of `files`.
+//!
+//! `symbols`, `references` and `includes` are for the editor, also after errors, from what was read. Their places name
+//! the file by `"source"`, an index into `sources` (a large ROM source has thousands of references). `"symbols":
+//! [{"name", "kind" (label, local, const, macro, param, macro-local), "value" and "bank" (null for the last three),
+//! "macro" (a param's or macro-local's macro), "params" (a macro's), "source", "line", "col", "len" (where it is
+//! defined)}]`; an expansion's own labels are defined at the call. `"references": [{"source", "line", "col", "len",
+//! "symbol" (index into symbols)}]`, every use of a name where it is written, in a statement, a macro call's arguments
+//! or a macro body. `"includes": [{"source", "line", "col", "len" (the file name in the source, quotes included),
+//! "path" (absolute, the file read), "binary" (an `.incbin`)}]`.
 
 use crate::{
-    Assembly, Diagnostic, FileOptions, FilesError, Options, Resolver, SourceText, Span, Target, join_path,
+    Assembly, Diagnostic, FileOptions, FilesError, NO_LOADABLE, Options, Resolver, SourceText, Span, Target, join_path,
     normalize_path,
 };
 use serde::Deserialize;
@@ -86,7 +93,7 @@ pub fn run(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Stri
 fn bad_request(msg: String) -> Value {
     let rendered = format!("cuasm: error: {msg}\n");
     json!({"ok": false, "exit": 2, "error": msg, "diagnostics": [], "rendered": rendered, "sources": [], "files": [],
-        "symbols": [], "references": [], "includes": []})
+        "program": null, "symbols": [], "references": [], "includes": []})
 }
 
 struct CallbackResolver<'a> {
@@ -139,19 +146,18 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     opts.warnings.size = req.warn_size.unwrap_or(opts.warnings.size);
     opts.warnings.cross_bank = req.warn_cross_bank.unwrap_or(opts.warnings.cross_bank);
     let want_files = req.files.unwrap_or(true);
-    let file_opts = FileOptions {
-        main_out: req.out,
-        bank_outs: req.bank_outs,
-        formats: req.formats.as_deref().map(crate::parse_formats).transpose().map_err(bad_request)?,
-        name: req.name,
-        list: req.list,
-        sym: req.sym,
-        debug: req.debug,
-    };
+    if let Some(f) = &req.formats {
+        crate::check_formats(f).map_err(bad_request)?;
+    }
+    if req.name.is_some() {
+        return Err(bad_request(format!("name: {NO_LOADABLE}")));
+    }
+    let file_opts =
+        FileOptions { main_out: req.out, bank_outs: req.bank_outs, list: req.list, sym: req.sym, debug: req.debug };
 
     let mut resolver = CallbackResolver { cwd: cwd.clone(), include_dirs: req.include_dirs, read };
     let asm = crate::assemble(&source, &mut resolver, &opts);
-    let mut diags: Vec<Diagnostic> = asm.diagnostics.clone();
+    let diags: Vec<Diagnostic> = asm.diagnostics.clone();
     let mut rendered = asm.render_diagnostics();
     let absolute = |id: u32| asm.sources.get(id as usize).map(|s| normalize_path(&join_path(&cwd, &s.path)));
     let place = |s: Option<Span>| match s {
@@ -175,6 +181,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     };
     let nothing_written = |n: usize| crate::nothing_written(n) + "\n";
     let mut files = Vec::new();
+    let mut program = Value::Null;
     let mut exit = 0;
     if !asm.ok() {
         rendered.push_str(&nothing_written(asm.error_count()));
@@ -182,10 +189,25 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     } else if want_files {
         match asm.files(&source, &cwd, &file_opts) {
             Ok(f) => {
-                for w in &f.warnings {
-                    rendered.push_str(&w.render(&asm.sources));
-                }
-                diags.extend(f.warnings);
+                // The files start with one per output, in order (Assembly::files).
+                let outputs: Vec<Value> = asm
+                    .outputs
+                    .iter()
+                    .zip(&f.files)
+                    .map(|(o, file)| {
+                        json!({"path": normalize_path(&join_path(&cwd, &file.path)), "start": o.start,
+                               "number": o.number, "sized": o.sized})
+                    })
+                    .collect();
+                program = json!({
+                    "machine": asm.machine,
+                    "cpu": asm.cpu,
+                    "stem": asm.stem(),
+                    "entry": asm.entry.map(|(a, _)| a),
+                    "entry_bank": asm.entry_bank,
+                    "usage": asm.usage.iter().map(|(l, _)| l).collect::<Vec<_>>(),
+                    "outputs": outputs,
+                });
                 files = f
                     .files
                     .iter()
@@ -193,12 +215,6 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
                     .collect();
             }
             Err(FilesError::Usage(e)) => return Err(bad_request(e)),
-            Err(FilesError::Diagnostic(d)) => {
-                rendered.push_str(&d.render(&asm.sources));
-                rendered.push_str(&nothing_written(1));
-                diags.push(d);
-                exit = 1;
-            }
         }
     }
     let (symbols, references) = editor_symbols(&asm);
@@ -220,6 +236,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
         "sources": (0..asm.sources.len() as u32).filter_map(absolute).collect::<Vec<_>>(),
         "rendered": rendered,
         "files": files,
+        "program": program,
         "symbols": symbols,
         "references": references,
         "includes": includes,
@@ -374,15 +391,38 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "loadable")] // `.machine pc1403` writes a `.tap`
+    fn program_names_banks_and_entry() {
+        let src = ".cpu z80\n.machine pc1600\n.org 0x8000\nnop\n.bank B, base=0xC000, number=2\nGO: ret\n.entry GO\n\
+                   .usage \"CALL {GO}\"\n";
+        let a = call(json!({"source": "/w/p.asm"}), &[("/w/p.asm", src)]);
+        assert_eq!(a["exit"], 0, "{a}");
+        assert_eq!(
+            a["program"],
+            json!({"machine": "pc1600", "cpu": "z80", "stem": "p", "entry": 0xC000, "entry_bank": 2,
+                   "usage": ["CALL C000"], "outputs": [
+                       {"path": "/w/p.bin", "start": 0x8000, "number": null, "sized": false},
+                       {"path": "/w/p-B.bin", "start": 0xC000, "number": 2, "sized": false}]})
+        );
+        // No files, no program.
+        let a = call(json!({"source": "/w/p.asm", "files": false}), &[("/w/p.asm", src)]);
+        assert_eq!(a["program"], Value::Null);
+    }
+
+    #[test]
     fn files_and_diagnostics() {
         let src = ".cpu sc61860\n.machine pc1403\n.include \"x.inc\"\n.org 0x8030\nlia X\nrtn\n";
         let a =
             call(json!({"source": "/w/main.asm", "debug": true}), &[("/w/main.asm", src), ("/w/x.inc", "X = 0x41\n")]);
         assert_eq!(a["exit"], 0, "{a}");
         let paths: Vec<&str> = a["files"].as_array().unwrap().iter().map(|f| f["path"].as_str().unwrap()).collect();
-        assert_eq!(paths, ["/w/main.tap", "/w/main.bin", "/w/main.dbg.json"]);
-        assert_eq!(a["files"][1]["base64"], "AkE3"); // 02 41 37: lia 0x41, rtn
+        assert_eq!(paths, ["/w/main.bin", "/w/main.dbg.json"]); // `.machine` writes no loadable file
+        assert_eq!(a["files"][0]["base64"], "AkE3"); // 02 41 37: lia 0x41, rtn
+        // What sde needs for the header.
+        assert_eq!(
+            a["program"],
+            json!({"machine": "pc1403", "cpu": "sc61860", "stem": "main", "entry": null, "entry_bank": null,
+                   "usage": [], "outputs": [{"path": "/w/main.bin", "start": 0x8030, "number": null, "sized": false}]})
+        );
         assert_eq!(a["sources"], json!(["/w/main.asm", "/w/x.inc"]));
 
         // An error in the include names the include by its absolute path; nothing is returned.
@@ -403,8 +443,19 @@ mod tests {
         let a = call(json!({"source": "/w/main.asm", "formats": "elf"}), &[("/w/main.asm", src)]);
         assert_eq!(
             (a["exit"].as_i64(), a["error"].as_str()),
-            (Some(2), Some("-f elf: unknown format `elf`; known: bin, load"))
+            (Some(2), Some("-f elf: unknown format `elf`; known: bin"))
         );
+        // `bin` is still accepted; loadable files are sde's.
+        let a =
+            call(json!({"source": "/w/main.asm", "formats": "bin"}), &[("/w/main.asm", src), ("/w/x.inc", "X = 1\n")]);
+        assert_eq!(a["exit"], 0, "{a}");
+        for r in
+            [json!({"source": "/w/main.asm", "formats": "bin,load"}), json!({"source": "/w/main.asm", "name": "X"})]
+        {
+            let a = call(r, &[("/w/main.asm", src)]);
+            assert_eq!(a["exit"], 2, "{a}");
+            assert!(a["error"].as_str().unwrap().contains("sde adds the header"), "{a}");
+        }
         let a = call(json!({"source": "/w/main.asm", "nonsense": 1}), &[]);
         assert_eq!(a["exit"], 2);
         let a = call(json!({"source": "/w/missing.asm"}), &[]);

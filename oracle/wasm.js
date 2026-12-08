@@ -1,15 +1,14 @@
 #!/usr/bin/env node
-// M1c proof (PLAN §11): the WASM build gives what the CLI gives. Each case is assembled twice, by `cuasm --list
+// The WASM build gives what the CLI gives. Each case is assembled twice, by `cuasm --list
 // --sym --debug X.asm` in one folder and by the WASM's assemble() with the same request in a copy of it; the two
 // folders must then hold the same files with the same bytes (binaries, tapes, listings, symbols, debug info),
 // and the exit codes and diagnostics must be equal.
 //
-// Cases: Calc-U-1403's cuasm fixtures (gate 4's, with their frozen include), the SDK's c1403 template and its
-// PC-1403 ROM sources, and this repo's golden sources (errors included).
+// Cases: the SDK's PC-1403 template and PC-1403 ROM sources, and this repo's golden sources (errors included).
 //
-// Usage: oracle/m1c_wasm.js [--cuasm PATH] [--wasm DIR]
+// Usage: oracle/wasm.js [--cuasm PATH] [--wasm DIR]
 //   defaults: target/release/cuasm, target/cuasm-wasm (tools/build-wasm.sh)
-// Env: CALCU_DIR (default ../Calc-U), CALCU_SDK (default ../Calc-U-SDK)
+// Env: CALCU_SDK (default ../Calc-U-SDK)
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -23,16 +22,11 @@ const arg = (name, dflt) => {
 };
 const CUASM = arg('--cuasm', path.join(REPO, 'target', 'release', 'cuasm'));
 const WASM = arg('--wasm', path.join(REPO, 'target', 'cuasm-wasm'));
-const CALCU = process.env.CALCU_DIR || path.join(REPO, '..', 'Calc-U');
 const SDK = process.env.CALCU_SDK || path.join(REPO, '..', 'Calc-U-SDK');
 
 // [name, main source, {file name in the folder: path}, defines]
 function cases() {
     const out = [];
-    const fixtures = path.join(CALCU, 'products', 'calc-u-1403', 'tests', 'fixtures', 'cuasm');
-    const gateInc = path.join(REPO, 'oracle', 'expected', 'm1_gate4_PC1403.inc');
-    for (const n of ['count', 'dapdemo', 'data', 'farcall', 'opcodes', 'rom0a'])
-        out.push([`calcu:${n}`, `${n}.asm`, { [`${n}.asm`]: path.join(fixtures, `${n}.asm`), 'PC1403.inc': gateInc }]);
     const pc1403 = path.join(SDK, 'machines', 'pc1403');
     const inc = path.join(pc1403, 'include', 'PC1403.inc');
     out.push(['sdk:template', 'main.asm',
@@ -70,7 +64,7 @@ function main() {
         if (!fs.existsSync(p)) { console.error(`missing: ${p}`); return 2; }
     const wasm = require(path.join(WASM, 'cuasm_wasm.js'));
     const read = p => { try { return fs.readFileSync(p); } catch { return null; } };
-    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cuasm-m1c-'));
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cuasm-wasm-'));
     let bad = 0, n = 0;
     try {
         for (const [name, main, files, defines = []] of cases()) {

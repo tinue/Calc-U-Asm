@@ -16,8 +16,6 @@ mod files;
 mod json;
 mod lexer;
 mod listing;
-#[cfg(feature = "loadable")]
-mod loadable;
 pub mod machine;
 mod md5;
 mod parser;
@@ -34,8 +32,6 @@ pub use disasm::{Flow, Insn, Names, Need, NoNames, decode, render};
 pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 pub use files::{FileOptions, Files, FilesError, OutFile};
 pub use json::str as json_str;
-#[cfg(feature = "loadable")]
-pub use loadable::Loadable;
 /// The MD5 of `data` as 32 lower-case hex digits (the debug info's and the ROM sources' form).
 pub use md5::hex as md5_hex;
 pub use parser::DIRECTIVES;
@@ -209,20 +205,10 @@ pub struct Output {
     pub start: u32,
     pub bytes: Vec<u8>,
     pub fill: u8,
-    /// The output has a `size=`: a ROM image, which stays a raw `.bin` by default (PLAN §6.1).
+    /// The output has a `size=` (a ROM image).
     pub sized: bool,
-    /// The statement that places the output: its first `.org`, else its `.bank`. Errors about the output as a
-    /// whole (its loadable file) point there.
+    /// The statement that places the output: its first `.org`, else its `.bank`.
     pub origin: Option<Span>,
-}
-
-/// The loadable file written beside an output, as the debug info records it (`outputs[].loadable`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LoadableFile {
-    pub file: String,
-    pub format: String,
-    /// None when the payload is not kept whole after a header (a tape interleaves checksums).
-    pub header_len: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -358,12 +344,16 @@ pub(crate) struct Row {
 #[derive(Clone, Debug)]
 pub struct Assembly {
     pub cpu: Option<String>,
-    /// The `.machine`, which chooses the loadable file format.
+    /// The `.machine`: metadata for tools such as sde, which choose the form the machine loads by it.
     pub machine: Option<String>,
-    /// `.entry`: the run address written into the loadable file's header, and the directive.
+    /// `.entry`: the run address, and the directive. Metadata only, for tools such as sde (the run address of the
+    /// header it adds; with `.machine pc1403`, whose tape has none, the address of its CALL hint).
     pub entry: Option<(u32, Span)>,
     /// `bank()` of the `.entry` symbol, when `.entry` names a symbol with a bank (the PC-1600 file's run bank).
     pub entry_bank: Option<i64>,
+    /// `.usage`: how to start the program, one line per directive in source order, its values filled in; and each
+    /// directive. Metadata only: no output holds it (for tools such as sde, which show it after loading).
+    pub usage: Vec<(String, Span)>,
     pub outputs: Vec<Output>,
     pub symbols: Vec<Symbol>,
     pub lines: Vec<LineRecord>,
@@ -395,18 +385,22 @@ pub fn parse_define(text: &str) -> Result<(String, i64), String> {
     Ok((name.trim().to_string(), parse_value(v)?))
 }
 
-/// `-f bin,load` as [`FileOptions::formats`]: (plain binary, loadable file).
-pub fn parse_formats(text: &str) -> Result<(bool, bool), String> {
-    let (mut bin, mut load) = (false, false);
+/// Checks a `-f` value. cuasm writes the plain bytes only, so `bin` is the one format; it is still accepted, as
+/// it was before cuasm stopped writing loadable files. `load` names who writes those now.
+pub fn check_formats(text: &str) -> Result<(), String> {
     for p in text.split(',').map(str::trim) {
         match p {
-            "bin" => bin = true,
-            "load" => load = true,
-            _ => return Err(format!("-f {text}: unknown format `{p}`; known: bin, load")),
+            "bin" => {}
+            "load" => return Err(format!("-f {text}: {NO_LOADABLE}")),
+            _ => return Err(format!("-f {text}: unknown format `{p}`; known: bin")),
         }
     }
-    Ok((bin, load))
+    Ok(())
 }
+
+/// Why `-f load` and `--name` are refused.
+pub const NO_LOADABLE: &str = "cuasm writes no loadable files (no header, no tape); sde adds the header \
+     the machine loads: `sde put X.asm`, or `sde convert -d MACHINE --start-address A X.bin`";
 
 /// The line that ends a run with errors (without the newline).
 pub fn nothing_written(errors: usize) -> String {
@@ -447,12 +441,6 @@ impl Assembly {
         }
     }
 
-    /// Whether `output` gets a loadable file by default: there is a `.machine`, and the output is not a ROM
-    /// image (`size=`), which stays a raw `.bin` unless asked otherwise.
-    pub fn wants_loadable(&self, output: usize) -> bool {
-        self.machine.is_some() && !self.outputs[output].sized
-    }
-
     /// The readable listing.
     pub fn listing(&self) -> String {
         listing::listing(self)
@@ -466,18 +454,13 @@ impl Assembly {
 
     /// `calcu-asm-debug` JSON with the given file name per output.
     pub fn debug_json_with(&self, files: &[String]) -> String {
-        json::debug_json(self, files, &[], None)
+        json::debug_json(self, files, None)
     }
 
-    /// `calcu-asm-debug` JSON with the file name per output, the loadable file written beside it, if any, and the
-    /// path to write for each source (the CLI's: relative to the debug info's directory).
-    pub fn debug_json_files(
-        &self,
-        files: &[String],
-        loadables: &[Option<LoadableFile>],
-        source_paths: &[String],
-    ) -> String {
-        json::debug_json(self, files, loadables, Some(source_paths))
+    /// `calcu-asm-debug` JSON with the file name per output and the path to write for each source (the CLI's:
+    /// relative to the debug info's directory).
+    pub fn debug_json_files(&self, files: &[String], source_paths: &[String]) -> String {
+        json::debug_json(self, files, Some(source_paths))
     }
 
     /// The `.SYMBOLS:` table Calc-U reads: `HHHH name` per line, sorted by address. Constants outside

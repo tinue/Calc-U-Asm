@@ -1,5 +1,6 @@
 /target
 **/*.rs.bk
 /oracle/out
-/HANDOVER.md
 __pycache__/
+/tools/manual-pdf/node_modules/
+/docs/.manual-pdf.md

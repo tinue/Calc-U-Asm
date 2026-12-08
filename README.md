@@ -1,99 +1,102 @@
 # cuasm
 
-One assembler for the [Calc-U-SDK](../Calc-U-SDK): SC61860, LH5801/LH5803 and Z80 in one syntax, with a listing,
-a `.SYMBOLS:` file and `calcu-asm-debug` JSON for the Calc-U debugger, and the disassembler that turns their machine
-code back into that syntax. The plan is in [PLAN.md](PLAN.md), the syntax in [docs/syntax.md](docs/syntax.md).
+**cuasm** is the assembler for Sharp's pocket computers of the 1980s: one syntax for their three CPUs, from a
+source file to the bytes, a listing, symbols and debug info for the [Calc-U](https://calc-u.org) debugger. It also
+disassembles machine code back into that syntax and converts sources written for other assemblers.
 
-**Status: milestone M4 (0.5.0) done.** SC61860 (PC-1403), LH5801/LH5803 (PC-1500, the PC-1600's second
-CPU) and the Z80 (PC-1600) are done and released (M1–M3, 0.4.0). M4 adds the undocumented Z80 instructions
-(`.cpu z80u`), the decoder in the library (`cuasm::disasm`) and `cuasm disasm`; its three gates pass.
-
-## Build and use
-
-```sh
-cargo build --release
-target/release/cuasm --list --sym --debug program.asm   # program.bin, .lst, .sym, .dbg.json
-target/release/cuasm --help
-```
-
-## Disassembling
-
-`cuasm disasm` turns a binary image back into cuasm source, a linear sweep that reassembles to the same bytes under
-the same `.cpu`. Names come from `--names` (a `.sym`, a `.dbg.json` or a cuasm source such as an `.inc`; where
-the file tells them apart, a label wins over a constant of the same address, and between constants the width the
-source writes the value with: `0x0015` for an address, `0x15` for a Z80 port), `--data A-B` ranges are `.db`.
-With this `hello.asm`,
-
-```asm
-        .cpu    z80
-PUTCHAR = 0x0050
-        .org    0x8000
-START:  ld      hl, TEXT
-.next:  ld      a, (hl)
-        or      a
-        ret     z
-        call    PUTCHAR
-        inc     hl
-        jr      .next
-TEXT:   .db     "HI", 0
-```
-
-```sh
-target/release/cuasm --debug hello.asm                    # hello.bin, hello.dbg.json
-target/release/cuasm disasm --cpu z80 --org 0x8000 --names hello.dbg.json --data 0x800C-0x800E hello.bin
-```
-
-```asm
-; cuasm disasm --cpu z80 --org 0x8000 --names hello.dbg.json --data 0x800C-0x800E hello.bin
-; Image: hello.bin  (15 bytes at 8000), MD5 4bfa02f44a2e704b1851ad2caca8ce0b
-	.cpu z80
-PUTCHAR          = 0x0050
-	.org 0x8000
-START:
-	ld hl, TEXT                     ; 8000  210c80
-	ld a, (hl)                      ; 8003  7e
-	or a                            ; 8004  b7
-	ret z                           ; 8005  c8
-	call PUTCHAR                    ; 8006  cd5000
-	inc hl                          ; 8009  23
-	jr 0x8003                       ; 800A  18f7
-TEXT:
-	.db 0x48, 0x49, 0x00            ; 800C  484900
-```
-
-(`hello.asm`'s local label `.next` is not in the names: locals are left out.) `--json` writes one object per
-instruction (`addr, len, bytes, text, mnem, ops, flow, target, undoc, data`), and with `--at 0x8006,…` only those
-instructions. What the decoder guarantees and how it spells things is in [docs/syntax.md](docs/syntax.md) §12.
-
-## Layout
-
-| Path | |
+| CPU (`.cpu`) | Machines (`.machine`) |
 |---|---|
-| `crates/cuasm` | the library: lexer, parser, passes, CPUs (`src/cpu/`), listing, JSON, converters (`src/convert/`), the decoder (`src/disasm.rs`), the JSON request/answer API (`src/request.rs`, feature `request`; its doc comment is the spec); no file I/O |
-| `crates/cuasm-cli` | the `cuasm` binary: a file-system resolver, the options, `convert` and `disasm` (`src/disasm.rs`) |
-| `crates/cuasm-wasm` | the library in WebAssembly for the SDK's VS Code extension: a thin wrapper: `assemble` calls `cuasm::request` |
-| `tools/build-wasm.sh` | builds it into `target/cuasm-wasm/` and `target/cuasm-wasm.tar.gz`, the release asset |
-| `crates/cuasm/tests/golden` | golden sources and their listing, debug info, symbols, diagnostics and bytes |
-| `oracle/` | checks against the corpora in the sibling repositories |
+| `sc61860` | PC-1403, PC-1403H (`pc1403`) |
+| `lh5801` (`lh5803`) | PC-1500, PC-1500A (`pc1500`); the PC-1600's second CPU (`pc1600`) |
+| `z80`, `z80u` (with the undocumented instructions) | PC-1600 (`pc1600`) |
 
-## Tests
+cuasm is part of the [Calc-U-SDK](https://github.com/tinue/Calc-U-SDK), which brings it with the machines' include
+files, ROM disassemblies and a VS Code debugger. cuasm writes plain binaries; [sde](https://github.com/tinue/Sharp-Data-Exchange)
+sends a program to a real machine, as a tape or with the header the machine loads.
 
-```sh
-cargo test                                   # unit and golden tests, a 2-second fuzz run
-CUASM_BLESS=1 cargo test golden              # rewrite the golden files (review the diff!)
-CUASM_FUZZ_SECS=3600 cargo test --release fuzz -- --nocapture   # the one-hour fuzz run
-cargo build --release && oracle/m0_dumps.py  # M0 proof: 69 corpus dumps as data-only sources, all IDENTICAL
-tools/build-wasm.sh && oracle/m1c_wasm.js     # M1c proof: the WASM build writes what the CLI writes
-python3 oracle/m4_roundtrip.py && python3 oracle/m4_oracles.py && python3 oracle/m4_corpus.py  # M4's three gates
+## An example
+
+A PC-1600 program, `hello.asm`. The names of the ROM routines come from the SDK's `PC1600.inc`:
+
+```asm
+; HELLO, WORLD! on the PC-1600's display, until a key is pressed.
+        .cpu     z80
+        .machine pc1600
+        .include "PC1600.inc"   ; the ROM's names: CLS, CRSRSET, PRTASTR, KEYGET, …
+
+        .org     0xC0C5
+        .entry   start          ; the run address, for sde
+        .usage   "CALL &{start}"
+
+start:  call CLS                ; clear the display
+        ld   de, 0x0000         ; D = column, E = row: the top left
+        call CRSRSET
+        ld   de, hello
+        xor  a                  ; the text ends at a 0 byte
+        call PRTASTR
+        call KEYGET             ; wait for a key
+        ret
+
+hello:  .db  "HELLO, WORLD!", 0
 ```
 
-`tools/build-wasm.sh` needs `rustup target add wasm32-unknown-unknown` and the wasm-bindgen CLI of the version
-`crates/cuasm-wasm/Cargo.toml` pins (`cargo install wasm-bindgen-cli --version … --locked`); `oracle/m1c_wasm.js`
-needs node.
+```sh
+cuasm --list -I <SDK>/machines/pc1600/include hello.asm
+```
 
-`oracle/m0_dumps.py` and the M4 scripts run the release build. `m0_dumps.py` and `m4_roundtrip.py` need the
-ROM-Dev and SDK checkouts, `m4_corpus.py` the SDK's (`CUASM_SHARP`, default `~/Development/sharp`; `CUASM_SDK`,
-default `../Calc-U-SDK`).
+```mermaid
+flowchart LR
+    src[hello.asm] --> cuasm
+    inc[PC1600.inc] --> cuasm
+    cuasm --> bin["hello.bin<br/>the program's bytes"]
+    cuasm --> lst["hello.lst<br/>the listing"]
+```
+
+`hello.bin` holds the program's 34 bytes and nothing else. To run it on a PC-1600, sde sends the source:
+
+```sh
+sde put -I <SDK>/machines/pc1600/include hello.asm
+```
+
+sde assembles it with the cuasm library and sends it as a PC-1600 file, load address C0C5 from `.org`, run address
+from `.entry`, so the machine starts it once loaded; then sde shows the `.usage` line, `CALL &C0C5`.
+
+The listing `hello.lst` shows each line with its address and bytes:
+
+```
+  Line  Addr  Bytes        Source
+     6  C0C5                       .org     0xC0C5
+    10  C0C5  CD 12 01     start:  call CLS                ; clear the display
+    11  C0C8  11 00 00             ld   de, 0x0000         ; D = column, E = row: the top left
+    12  C0CB  CD 15 01             call CRSRSET
+    13  C0CE  11 D9 C0             ld   de, hello
+    14  C0D1  AF                   xor  a                  ; the text ends at a 0 byte
+    15  C0D2  CD EB 00             call PRTASTR
+    16  C0D5  CD 66 01             call KEYGET             ; wait for a key
+    17  C0D8  C9                   ret
+    19  C0D9  48 45 4C 4C  hello:  .db  "HELLO, WORLD!", 0
+        C0DD  4F 2C 20 57
+        C0E1  4F 52 4C 44
+        C0E5  21 00
+```
+
+`--debug` adds `hello.dbg.json`, with which Calc-U's debugger steps through the source.
+
+## Install
+
+The SDK's `install.sh` puts a released `cuasm` into its `toolchain/bin`. The binaries of each release (macOS,
+Linux, Windows) are on the [releases page](https://github.com/tinue/Calc-U-Asm/releases). From source:
+
+```sh
+cargo build --release           # target/release/cuasm
+```
+
+## Documentation
+
+- [The manual](docs/manual.md): getting started, the command line, the language, the CPUs.
+- [The syntax](docs/syntax.md): the normative rules.
+- [CHANGELOG.md](CHANGELOG.md).
+- [Developing cuasm](docs/development.md): layout, tests, releases.
 
 ## Licence
 

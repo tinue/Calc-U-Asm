@@ -1,4 +1,4 @@
-//! The readable listing (PLAN §6): fixed columns, every source line, includes and banks marked, symbols at the end.
+//! The readable listing: fixed columns, every source line, includes and banks marked, symbols at the end.
 
 use std::borrow::Cow;
 use std::fmt::Write as _;

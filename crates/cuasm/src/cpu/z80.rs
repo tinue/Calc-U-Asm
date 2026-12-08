@@ -1,5 +1,5 @@
 //! Z80 (the PC-1600's main CPU). The table is `tables/z80.toml`, the documented set of Zilog's manual and the
-//! undocumented rows; this file matches operand shapes to its rows and adds what a table cannot say (PLAN §1):
+//! undocumented rows; this file matches operand shapes to its rows and adds what a table cannot say:
 //!
 //! - `.cpu z80` assembles the documented rows and refuses an undocumented one by name; `.cpu z80u` assembles both;
 //! - `(ix + d)` / `(iy + d)`: the displacement byte, −128..127, goes after the opcode, or before it in the DD CB /
@@ -83,7 +83,7 @@ pub(crate) struct Op {
 }
 
 /// A duplicate opcode: the CPU runs `prefix code` exactly as the row's `of_prefix of_code` (same operand bytes).
-/// Nothing assembles to it; the decoder writes it as `.db` (PLAN §11, M4).
+/// Nothing assembles to it; the decoder writes it as `.db`.
 #[derive(Debug)]
 #[cfg_attr(not(test), allow(dead_code))] // `prefix` and `code` serve the table tests; the decoder indexes by them
 pub(crate) struct Dup {

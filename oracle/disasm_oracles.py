@@ -1,33 +1,33 @@
 #!/usr/bin/env python3
-"""M4 gate 2 (PLAN §11): the decoder against the frozen oracles. `cuasm disasm --json --at …` decodes each case at
+"""The decoder against the recorded oracles: `cuasm disasm --json --at …` decodes each case at
 its address; mnemonic, operands, length and target must be the oracle's (numbers compared by value, spaces ignored).
 
-(a) Z80, z80dasm: m3_roundtrip.py's image (every row of tables/z80.toml, documented and undocumented, every bit /
-    `rst` / `im` value), decoded by z80dasm 1.2.0 `-u` and recorded in oracle/expected/m3_roundtrip_z80dasm.txt.
+(a) Z80, z80dasm: z80_roundtrip.py's image (every row of tables/z80.toml, documented and undocumented, every bit /
+    `rst` / `im` value), decoded by z80dasm 1.2.0 `-u` and recorded in oracle/expected/z80_roundtrip_z80dasm.txt.
     Under `.cpu z80u` every case must decode as z80dasm did, with z80dasm's spellings read as cuasm's
-    (m3_roundtrip's `Z80DASM`: `sli` is `sll`, `in f,(c)` is `in (c)`, `rlc (ix+d) & ld b,(ix+d)` is
+    (z80_roundtrip's `Z80DASM`: `sli` is `sll`, `in f,(c)` is `in (c)`, `rlc (ix+d) & ld b,(ix+d)` is
     `rlc (ix + d), b`), its jump/call/`rst` operand the target, and `undoc` set exactly on the undocumented rows'
     cases. Under `.cpu z80` the documented cases decode the same, the undocumented ones as `.db` (`data`) with the
     same instruction in the comment.
 (b) LH5801, lh5801.py (PC-1600-ROM-Dev `tools/romdis/lh5801.py`): every opcode of its `PRI` and `FD` tables (the
     undocumented V rows included) with three operand samples (`LH_SAMPLES`), placed 8 bytes apart; lh5801.py's
     `decode` of each (mnemonic, operand kinds, values, length, target, vector, undocumented) is recorded in
-    oracle/expected/m4_lh5801.txt. Both `.cpu lh5801` and `lh5803` must decode the same; a backward branch over 0
-    bytes is `.db` (`data`, PLAN's invariant) but still the same instruction.
+    oracle/expected/disasm_lh5801.txt. Both `.cpu lh5801` and `lh5803` must decode the same; a backward branch over 0
+    bytes is `.db` (`data`: the decoder writes nothing that does not reassemble) but still the same instruction.
 (c) SC61860, the Ref CSV (PC-1403-Ref `CPU/data/sc61860-opcodes.csv`): its columns op, mnemonic, operand, bytes,
-    operation and status are recorded in oracle/expected/m4_sc61860_ref.csv. Every opcode (the `LP`/`CAL` ranges
+    operation and status are recorded in oracle/expected/disasm_sc61860_ref.csv. Every opcode (the `LP`/`CAL` ranges
     expanded) with two operand samples: the CSV's mnemonic (`?` dropped; CASE1 is `ptc`, CASE2 `dtc`), operand
     values (n, nm big-endian, l = op & 3F, ln = (op & 1F) * 256 + n, CASE1's count and address), byte count,
     status (`undoc`, `unknown` → `.db` without a mnemonic) and the target its operation writes to PC
     (`PC+1±n→PC`, `nm→PC`). Of a mnemonic with several opcodes (`nopw`, `nopt`, `liih`) exactly one decodes as an
-    instruction, the others as `.db` (alternates, PLAN's invariant).
+    instruction, the others as `.db` (alternates: the assembler writes each mnemonic with one opcode).
 
 Genuine disagreements are on `ALLOW` (each with its reason); an entry no longer needed fails the gate.
 
 The gate reads only recorded answers. `--lh5801 PATH --write-expected` records lh5801.py's answers again,
-`--ref PATH --write-expected` the CSV (z80dasm's answers are m3_roundtrip.py's to record).
+`--ref PATH --write-expected` the CSV.
 
-Usage: oracle/m4_oracles.py [--cuasm PATH] [--lh5801 PATH] [--ref CSV] [--write-expected] [-v]
+Usage: oracle/disasm_oracles.py [--cuasm PATH] [--lh5801 PATH] [--ref CSV] [--write-expected] [-v]
 """
 
 import argparse
@@ -37,13 +37,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-import m2_roundtrip
-import m3_roundtrip
+import lh5801_roundtrip
+import z80_roundtrip
 from common import CUASM, REPO, disasm_at
 
 EXPECTED = REPO / "oracle" / "expected"
-LH_FILE = EXPECTED / "m4_lh5801.txt"
-REF_FILE = EXPECTED / "m4_sc61860_ref.csv"
+LH_FILE = EXPECTED / "disasm_lh5801.txt"
+REF_FILE = EXPECTED / "disasm_sc61860_ref.csv"
 REF_COLUMNS = ["op", "mnemonic", "operand", "bytes", "operation", "status"]
 STEP = 8
 # lh5801 samples: (origin, n, nn, m/M address, branch distance, vector byte).
@@ -56,7 +56,7 @@ SC_SAMPLES = [(0x4000, bytes([0x12, 0x34, 0x56])), (0x0004, bytes([0xFF, 0x80, 0
 ALLOW = {
     ("ref", "69"): "CASE2 (`dtc`): the CSV counts its jump table (`4+3d` bytes); the decoder reads the opcode alone "
                    "(1 byte) and the entries one by one with `decode_case`, since a linear decode cannot tell a "
-                   "table from code (PLAN §11, M4)",
+                   "table from code",
 }
 
 
@@ -112,16 +112,16 @@ def z80dasm_target(text: str):
 
 
 def gate_z80(cuasm, d: Path, v: Verdict) -> int:
-    cs = m3_roundtrip.cases()
-    data = m3_roundtrip.assemble(cuasm, cs)
-    image = {m3_roundtrip.ORG + i: b for i, b in enumerate(data)}
-    rec = m3_roundtrip.recorded()
+    cs = z80_roundtrip.cases()
+    data = z80_roundtrip.assemble(cuasm, cs)
+    image = {z80_roundtrip.ORG + i: b for i, b in enumerate(data)}
+    rec = z80_roundtrip.recorded()
     if len(rec) != len(cs):
-        sys.exit(f"{m3_roundtrip.EXPECTED.name}: {len(rec)} answers for {len(cs)} cases")
+        sys.exit(f"{z80_roundtrip.EXPECTED.name}: {len(rec)} answers for {len(cs)} cases")
     at = [a for a, _ in rec]
     u = cuasm_decode(cuasm, d, "z80u", image, at)
     z = cuasm_decode(cuasm, d, "z80", image, at)
-    ends = at[1:] + [m3_roundtrip.ORG + len(data)]
+    ends = at[1:] + [z80_roundtrip.ORG + len(data)]
     good = 0
     for (addr, text), end, (line, _, undoc) in zip(rec, ends, cs):
         text, problems = z80dasm_absolute(addr, text), []
@@ -129,7 +129,7 @@ def gate_z80(cuasm, d: Path, v: Verdict) -> int:
         if i is None or j is None:
             problems.append("not decoded")
         else:
-            if m3_roundtrip.canon(m3_roundtrip.cuasm_spelling(text)) != m3_roundtrip.canon(i["text"]):
+            if z80_roundtrip.canon(z80_roundtrip.cuasm_spelling(text)) != z80_roundtrip.canon(i["text"]):
                 problems.append(f"z80u `{i['text']}`, z80dasm `{text}`")
             if i["len"] != end - addr:
                 problems.append(f"length {i['len']}, z80dasm {end - addr}")
@@ -151,7 +151,7 @@ def gate_z80(cuasm, d: Path, v: Verdict) -> int:
 
 def record_lh5801(path):
     """Every opcode of lh5801.py × LH_SAMPLES decoded by lh5801.py, written to LH_FILE."""
-    L = m2_roundtrip.load(path)
+    L = lh5801_roundtrip.load(path)
     rows = []
     for org, n, nn, m, b, vec in LH_SAMPLES:
         pc = org
@@ -179,11 +179,11 @@ def record_lh5801(path):
                                        "undoc" if dd.undoc else "doc"]))
                 pc += STEP
     LH_FILE.write_text(
-        "# lh5801.py's decode of every PRI/FD opcode with oracle/m4_oracles.py's three operand samples:\n"
+        "# lh5801.py's decode of every PRI/FD opcode with oracle/disasm_oracles.py's three operand samples:\n"
         "# address, bytes, mnemonic, operand kinds, values (hex; - for a register), length, target, vector, status\n"
         "# (TAB-separated; `.` an empty list, `-` none).\n"
-        "# Written by m4_oracles.py --lh5801 PATH --write-expected (PC-1600-ROM-Dev tools/romdis/lh5801.py); frozen\n"
-        "# at M4 (PLAN §8.1). A vector call's target is its vector (lh5801.py's own target is the handler).\n"
+        "# Written by disasm_oracles.py --lh5801 PATH --write-expected (PC-1600-ROM-Dev tools/romdis/lh5801.py).\n"
+        "# A vector call's target is its vector (lh5801.py's own target is the handler).\n"
         + "".join(r + "\n" for r in rows))
 
 
@@ -253,8 +253,8 @@ def record_ref(path):
     with open(path, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     with open(REF_FILE, "w", newline="", encoding="utf-8") as f:
-        f.write("# The SC61860 opcode table of PC-1403-Ref CPU/data/sc61860-opcodes.csv, the columns M4's gate 2 reads.\n"
-                "# Written by oracle/m4_oracles.py --ref PATH --write-expected; frozen at M4 (PLAN §8.1).\n")
+        f.write("# The SC61860 opcode table of PC-1403-Ref CPU/data/sc61860-opcodes.csv, the columns disasm_oracles.py\n"
+                "# reads. Written by oracle/disasm_oracles.py --ref PATH --write-expected.\n")
         w = csv.writer(f, lineterminator="\n")
         w.writerow(REF_COLUMNS)
         for r in rows:
@@ -356,7 +356,7 @@ def main() -> int:
     for key in sorted(set(ALLOW) - v.used):
         print(f"UNUSED   allow-list entry {key}: the decoder agrees now")
         bad += 1
-    print(f"gate 2: {v.bad} disagreement(s) outside the allow-list ({len(v.used)} allowed)")
+    print(f"oracles: {v.bad} disagreement(s) outside the allow-list ({len(v.used)} allowed)")
     return 1 if bad or v.bad else 0
 
 

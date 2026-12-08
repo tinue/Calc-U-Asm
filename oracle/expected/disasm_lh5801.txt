@@ -1,8 +1,8 @@
-# lh5801.py's decode of every PRI/FD opcode with oracle/m4_oracles.py's three operand samples:
+# lh5801.py's decode of every PRI/FD opcode with oracle/disasm_oracles.py's three operand samples:
 # address, bytes, mnemonic, operand kinds, values (hex; - for a register), length, target, vector, status
 # (TAB-separated; `.` an empty list, `-` none).
-# Written by m4_oracles.py --lh5801 PATH --write-expected (PC-1600-ROM-Dev tools/romdis/lh5801.py); frozen
-# at M4 (PLAN §8.1). A vector call's target is its vector (lh5801.py's own target is the handler).
+# Written by disasm_oracles.py --lh5801 PATH --write-expected (PC-1600-ROM-Dev tools/romdis/lh5801.py).
+# A vector call's target is its vector (lh5801.py's own target is the handler).
 4000	00	sbc	xl	-	1	-	-	doc
 4008	01	sbc	(x)	-	1	-	-	doc
 4010	02	adc	xl	-	1	-	-	doc

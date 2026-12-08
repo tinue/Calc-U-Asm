@@ -1,5 +1,5 @@
-# sc61 Rev 0.04's answer per oracle/m1_sweep.py case (source line, TAB, bytes in hex or `refused`),
-# frozen at the PC-1403's switch to cuasm (PLAN §8.1). Written by m1_sweep.py --sc61 PATH --write-expected.
+# sc61 Rev 0.04's answer per oracle/sc61860_sweep.py case (source line, TAB, bytes in hex or `refused`),
+# recorded from sc61 and frozen.
 IX	04
 DX	05
 IY	06

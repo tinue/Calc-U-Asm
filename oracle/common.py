@@ -118,13 +118,6 @@ def read_expected(path: Path) -> dict:
     return out
 
 
-def write_expected(path: Path, header: list[str], answers: dict):
-    """A sweep's answers (line -> bytes or None), after the `#` header lines."""
-    path.parent.mkdir(exist_ok=True)
-    rows = header + [f"{line}\t{b.hex().upper() if b is not None else 'refused'}" for line, b in answers.items()]
-    path.write_text("\n".join(rows) + "\n")
-
-
 def cuasm_case(tool, d: Path, cpu: str, org: int, line: str):
     """One instruction at `org` assembled by cuasm: (bytes, "") or (None, its first message)."""
     (d / "c.asm").write_text(f".cpu {cpu}\n.org 0x{org:04X}\n        {line}\n")
@@ -166,5 +159,5 @@ def compare(lines, theirs, ours, *, tool: str, missing: str, allow: dict, trunca
     for line in sorted(set(allow) - used):
         print(f"UNUSED   allow-list entry `{line}`: the outcomes agree now")
         bad += 1
-    print(f"gate 1: {len(lines)} cases, {bad} disagreement(s) outside the allow-list ({len(used)} allowed)")
+    print(f"sweep: {len(lines)} cases, {bad} disagreement(s) outside the allow-list ({len(used)} allowed)")
     return 1 if bad else 0

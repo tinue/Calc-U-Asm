@@ -1,4 +1,4 @@
-//! The passes (PLAN §5).
+//! The passes.
 //!
 //! - **load**: read the main source and its includes into one flat list of lines (one statement each), make
 //!   local names full, register every symbol definition, pick the CPU.
@@ -14,7 +14,7 @@ use crate::diag::{Diagnostic, Diags, Note, SourceId, Span};
 use crate::expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 use crate::lexer::Tok;
 use crate::parser::{
-    Body, COND_DIRECTIVES, Cond, DataItem, Dir, Head, Line, MacroHead, is_directive, macro_args, parse_cond,
+    Body, COND_DIRECTIVES, Cond, DataItem, Dir, Head, Line, MacroHead, UsagePart, is_directive, macro_args, parse_cond,
     parse_endm, parse_line_ext, parse_macro_head,
 };
 use crate::{
@@ -35,7 +35,7 @@ const MAX_INCLUDE_DEPTH: usize = 32;
 const MAX_MACRO_DEPTH: usize = 32;
 const MAX_EXPANDED_LINES: usize = 1_000_000;
 /// Source ids from here on name a macro expansion (`Asm::expansions`), whose lines are its expanded text.
-const VIRTUAL: SourceId = 1 << 31;
+pub(crate) const VIRTUAL: SourceId = 1 << 31;
 
 struct FlatLine {
     src: SourceId,
@@ -117,6 +117,8 @@ struct Asm<'a> {
     entry: Option<(u32, Span)>,
     /// `bank()` of the `.entry` symbol, when it has one.
     entry_bank: Option<i64>,
+    /// `.usage`: the lines with their values, and each directive, set in pass 2.
+    usage: Vec<(String, Span)>,
     // pass 1
     outs: Vec<OutState>,
     cur: usize,
@@ -157,6 +159,7 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         machine: None,
         entry: None,
         entry_bank: None,
+        usage: Vec::new(),
         outs: vec![OutState { fill: 0xFF, ..Default::default() }],
         cur: 0,
         phase: None,
@@ -199,17 +202,7 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
 }
 
 fn unknown_cpu(name: &str) -> String {
-    match cpu::planned(name) {
-        Some(m) => {
-            let known: Vec<String> = cpu::KNOWN.iter().map(|c| format!("`{c}`")).collect();
-            format!("cpu `{name}` is not available yet (milestone {m}); this build knows {}", known.join(", "))
-        }
-        None => {
-            let follows: Vec<&str> = cpu::PLANNED.iter().map(|&(c, _)| c).collect();
-            let follows = if follows.is_empty() { String::new() } else { format!(" ({} follows)", follows.join(", ")) };
-            format!("unknown cpu `{name}`; known: {}{follows}", cpu::KNOWN.join(", "))
-        }
-    }
+    format!("unknown cpu `{name}`; known: {}", cpu::KNOWN.join(", "))
 }
 
 impl<'a> Asm<'a> {

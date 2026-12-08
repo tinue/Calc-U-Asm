@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""M2 gate 2 (PLAN §8.1): every opcode of lh5801.py's `PRI` and `FD` (the undocumented V rows included) is written
+"""The LH5801 round trip: every opcode of lh5801.py's `PRI` and `FD` (the undocumented V rows included) is written
 as a cuasm instruction, assembled by cuasm, and decoded again by lh5801.py's own `decode`; mnemonic, operands,
-values, length and branch target must come back unchanged. This also catches rows sdaslh5801 lacks (gate 1
-cannot reach them). Before that, tables/lh5801.toml must equal a fresh export (tools/lh5801-table.py --check).
+values, length and branch target must come back unchanged. This also covers the rows the sweep cannot (sdas
+lacks them). Before that, tables/lh5801.toml must equal a fresh export (tools/lh5801-table.py --check).
 
-Usage: oracle/m2_roundtrip.py [--cuasm PATH] [--lh5801 PATH] [-v]
+Usage: oracle/lh5801_roundtrip.py [--cuasm PATH] [--lh5801 PATH] [-v]
 """
 
 import argparse
@@ -117,7 +117,7 @@ def main():
             print(f"{'FD ' if fd else ''}{code:02X}  {line}: {'; '.join(problems)}")
         elif a.v:
             print(f"{'FD ' if fd else ''}{code:02X}  {line}: ok")
-    print(f"gate 2: {len(cases) - bad}/{len(cases)} rows round-trip")
+    print(f"round trip: {len(cases) - bad}/{len(cases)} rows round-trip")
     return 1 if bad else 0
 
 

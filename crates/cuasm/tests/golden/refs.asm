@@ -1,4 +1,4 @@
-; References for the editor (PLAN §11 M1e): uses of labels, locals, constants and macros across files, a forward
+; References for the editor: uses of labels, locals, constants and macros across files, a forward
 ; reference, names in conditions and macro arguments, a macro body's parameters and locals, the include's file.
         .cpu    test8
         .include "refs.inc"

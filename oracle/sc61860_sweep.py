@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""M1 gate 1 (PLAN §8.1): every sc61 instruction form with boundary operands, assembled by sc61 and by cuasm
-(through `cuasm convert --from sc61`), must give the same bytes, or be refused by both.
+"""The SC61860 sweep: every sc61 instruction form with boundary operands, converted by `cuasm convert --from sc61`
+and assembled by cuasm, gives the bytes sc61 gave, or is refused as sc61 refused it.
 
 Cases, each a one-instruction source at ORG $1000 in sc61 syntax:
 - every mnemonic of sc61's own table (aliases included), with operands at 0, the maximum and maximum + 1;
@@ -8,15 +8,11 @@ Cases, each a one-instruction source at ORG $1000 in sc61 syntax:
 - `LP` 0, 63, 64; `CAL` 0000, 1FFF, 2000; `CASE1` key and address bounds; `DB`, `DW`, `DL`;
 - a negative byte operand (-1).
 
-Disagreements must be on the written allow-list below, each with its reason; any other one fails the gate, and so
-does an allow-list entry that no longer occurs.
+sc61's answer for every case, its bytes or "refused", is recorded in oracle/expected/sc61860_sweep_sc61.txt; a case
+without a line there fails. Disagreements must be on the written allow-list below, each with its reason; any other
+one fails the gate, and so does an allow-list entry that no longer occurs.
 
-Frozen (PLAN §8.1, at the PC-1403's switch, 2026-12-07): sc61's answer for every case, its bytes or "refused", is
-in oracle/expected/m1_sweep_sc61.txt, and the gate compares cuasm against that file; it needs no sc61. A case
-without a line there fails. `--sc61 PATH --write-expected` writes the file again from a running sc61 (the copy
-PC-1403-ROM-Dev builds with disasm/tools/build-sc61.sh), until sc61 goes in the cleanup after M3.
-
-Usage: oracle/m1_sweep.py [--cuasm PATH] [--sc61 PATH [--write-expected]] [-v]
+Usage: oracle/sc61860_sweep.py [--cuasm PATH] [-v]
 """
 
 import argparse
@@ -26,9 +22,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from common import CUASM, REPO, read_expected, write_expected
+from common import CUASM, REPO, read_expected
 
-EXPECTED = REPO / "oracle" / "expected" / "m1_sweep_sc61.txt"
+EXPECTED = REPO / "oracle" / "expected" / "sc61860_sweep_sc61.txt"
 ORG = 0x1000
 
 # sc61's table (SC61860.h, Rev 0.04): mnemonic -> operand kind.
@@ -81,21 +77,6 @@ def cases():
     return out
 
 
-def sc61(tool, d: Path, line: str):
-    src = d / "s.asm"
-    src.write_text(f"        ORG ${ORG:04X}\n        {line}\n")
-    binf = d / "s.bin"
-    binf.unlink(missing_ok=True)
-    r = subprocess.run([tool, "s.asm", "/b"], cwd=d, capture_output=True, text=True, errors="replace")
-    if "NO ERRORS" in r.stdout and binf.exists():
-        return binf.read_bytes()
-    return None
-
-
-HEADER = ["# sc61 Rev 0.04's answer per oracle/m1_sweep.py case (source line, TAB, bytes in hex or `refused`),",
-          "# frozen at the PC-1403's switch to cuasm (PLAN §8.1). Written by m1_sweep.py --sc61 PATH --write-expected."]
-
-
 def cuasm(tool, d: Path, line: str):
     src = d / "c.asm"
     src.write_text(f"        ORG ${ORG:04X}\n        {line}\n")
@@ -114,28 +95,19 @@ def cuasm(tool, d: Path, line: str):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cuasm", default=CUASM)
-    ap.add_argument("--sc61", help="ask this sc61 instead of the expected file")
-    ap.add_argument("--write-expected", action="store_true", help="with --sc61: write its answers to the expected file")
     ap.add_argument("-v", action="store_true", help="print every case")
     args = ap.parse_args()
-    if args.write_expected and not args.sc61:
-        ap.error("--write-expected needs --sc61")
-    if args.sc61 and not Path(args.sc61).exists():
-        print(f"{args.sc61} missing: run PC-1403-ROM-Dev/disasm/tools/build-sc61.sh", file=sys.stderr)
-        return 2
-    expected = None if args.sc61 else read_expected(EXPECTED)
-    answers = {}
+    expected = read_expected(EXPECTED)
 
     d = Path(tempfile.mkdtemp(prefix="cuasm-sweep-"))
     bad, seen_allow, n_same, n_refused = 0, set(), 0, 0
     try:
         for line in cases():
-            if expected is not None and line not in expected:
+            if line not in expected:
                 bad += 1
                 print(f"! {line:22} not in {EXPECTED.relative_to(REPO)}")
                 continue
-            old = expected[line] if expected is not None else sc61(args.sc61, d, line)
-            answers[line] = old
+            old = expected[line]
             new, why = cuasm(args.cuasm, d, line)
             fmt = lambda b: b.hex().upper() if b is not None else "refused"  # noqa: E731
             if old == new:
@@ -153,9 +125,6 @@ def main() -> int:
                 print(f"! {line:22} sc61 {fmt(old)}, cuasm {fmt(new)}  {why}")
     finally:
         shutil.rmtree(d)
-    if args.write_expected:
-        write_expected(EXPECTED, HEADER, answers)
-        print(f"wrote {EXPECTED.relative_to(REPO)} ({len(answers)} cases)")
     stale = (set(ALLOW) | set(ALLOW_DIFF)) - seen_allow
     for s in sorted(stale):
         print(f"! allow-list entry `{s}` did not occur")

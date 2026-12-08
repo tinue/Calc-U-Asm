@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""M3 gate 1 (PLAN §8.1): every Z80 instruction form with boundary operands, assembled by zasm and by cuasm, must
-give the same bytes, or be refused by both. No corpus covers the Z80 table fully, so this sweep is its main proof.
+"""The Z80 sweep: every Z80 instruction form with boundary operands, assembled by cuasm, gives the bytes zasm
+gave, or is refused as zasm refused it. No corpus covers the Z80 table fully, so this sweep is its main proof.
 
-Cases, each a one-instruction source at 0x4000; operands are plain numbers and `$`, so the line is the same in both
-syntaxes (zasm gets `org 4000h`, cuasm `.cpu z80` + `.org`):
+Cases, each a one-instruction source at 0x4000 under `.cpu z80`; operands are plain numbers and `$`:
 - every row of tables/z80.toml, with each value operand at its bounds and one beyond: a byte 0, 0xFF, 0x100, -1,
   -128, -129; a word 0, 0xFFFF, 0x10000, -1; a port (0), (0xFF), (0x100); an address (0), (0xFFFF), (0x10000);
   a displacement (ix), (ix + 0), (ix + 127), (ix + 128), (ix - 128), (ix - 129); a relative jump at distances 0,
@@ -11,26 +10,21 @@ syntaxes (zasm gets `org 4000h`, cuasm `.cpu z80` + `.org`):
   1..7; `im` 0..3;
 - spellings and undocumented forms zasm takes and cuasm does not (the allow-list below says why).
 
+zasm's answer for every case is recorded in oracle/expected/z80_sweep_zasm.txt; a case without a line there fails.
 Disagreements must be on the written allow-list, each with its reason; any other one fails the gate, and so does an
 allow-list entry that no longer occurs.
 
-zasm's answer for every case is kept in oracle/expected/m3_sweep_zasm.txt; the gate compares cuasm against that
-file and needs no zasm. A case without a line there fails. `--zasm PATH --write-expected` writes the file again
-from that zasm (the SDK's toolchain/bin/zasm), until zasm goes in the cleanup after M3.
-
-Usage: oracle/m3_sweep.py [--cuasm PATH] [--zasm PATH [--write-expected]] [-v]
+Usage: oracle/z80_sweep.py [--cuasm PATH] [-v]
 """
 
 import argparse
 import re
-import subprocess
 import sys
 import tomllib
-from pathlib import Path
 
-from common import CUASM, REPO, compare, cuasm_case, read_expected, run_all, write_expected
+from common import CUASM, REPO, compare, cuasm_case, read_expected, run_all
 
-EXPECTED = REPO / "oracle" / "expected" / "m3_sweep_zasm.txt"
+EXPECTED = REPO / "oracle" / "expected" / "z80_sweep_zasm.txt"
 TABLE = REPO / "tables" / "z80.toml"
 ORG = 0x4000
 
@@ -106,42 +100,16 @@ def cases():
     return out
 
 
-HEADER = ["# zasm's answer per oracle/m3_sweep.py case (source line, TAB, bytes in hex or `refused`).",
-          "# Written by m3_sweep.py --zasm PATH --write-expected; frozen at the PC-1600's switch to cuasm (PLAN §8.1)."]
-
-
-def zasm(tool, d: Path, line: str):
-    zline = line.replace(".db", "defb").replace(".dw", "defw")
-    (d / "z.asm").write_text(f"\torg 0x{ORG:04X}\n\t{zline}\n")
-    out = d / "z.bin"
-    out.unlink(missing_ok=True)
-    r = subprocess.run([tool, "-l0", "-v0", str(d / "z.asm"), "-o", str(out)], capture_output=True)
-    if r.returncode != 0 or not out.exists():
-        return None
-    return out.read_bytes()
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cuasm", default=CUASM)
-    ap.add_argument("--zasm", help="the zasm to ask instead of the expected file")
-    ap.add_argument("--write-expected", action="store_true")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
-    if a.write_expected and not a.zasm:
-        ap.error("--write-expected needs --zasm")
     lines = cases()
-    if a.zasm:
-        tool = str(Path(a.zasm).resolve())
-        theirs = run_all(lambda d, l: zasm(tool, d, l), lines)
-        if a.write_expected:
-            write_expected(EXPECTED, HEADER, theirs)
-    else:
-        theirs = read_expected(EXPECTED)
+    theirs = read_expected(EXPECTED)
     ours = run_all(lambda d, l: cuasm_case(a.cuasm, d, "z80", ORG, l), lines)
     truncated = lambda line, t, o, why: t is not None and o is None and "not" in why and TRUNC.search(line)
-    return compare(lines, theirs, ours, tool="zasm",
-                   missing=f"no zasm answer in {EXPECTED.name} (run with --zasm PATH --write-expected)",
+    return compare(lines, theirs, ours, tool="zasm", missing=f"no zasm answer in {EXPECTED.name}",
                    allow=ALLOW, truncated=truncated, trunc_why=TRUNC_WHY, verbose=a.v)
 
 

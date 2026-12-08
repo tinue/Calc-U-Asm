@@ -1,4 +1,4 @@
-//! The decoder (PLAN §11, M4): bytes → [`Insn`] → cuasm text.
+//! The decoder: bytes → [`Insn`] → cuasm text.
 //!
 //! [`decode`] reads one instruction from the CPU's tables (the rows the assembler encodes with, through a decode
 //! index per prefix page that build.rs makes); [`render`] writes it in the syntax of `docs/syntax.md`. The

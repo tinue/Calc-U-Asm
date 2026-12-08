@@ -1,4 +1,4 @@
-//! sc61 → cuasm (PLAN §8.2).
+//! sc61 → cuasm.
 //!
 //! A file with an `ORG` is a program and gets `.cpu sc61860`; one without is an include (sc61 assembles no byte
 //! before an `ORG`), whose program gives the CPU, since cuasm takes `.cpu` once.
