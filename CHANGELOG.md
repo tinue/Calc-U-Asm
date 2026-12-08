@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.7.0] - work in progress
+
 ## [0.6.0] - 2026-12-08
 - The library is also checked for `wasm32-unknown-emscripten` (sharpdx's C library links it for Calc-U's Web
   engines). Rust consumers fetch cuasm from its SHA-1 mirror `Calc-U-Asm-sha1` (Cargo cannot fetch this
