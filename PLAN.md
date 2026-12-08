@@ -64,3 +64,4 @@ CHANGELOGs and mentions the report justifies.
 - 2026-12-08: `dev-0.9.0` started in cuasm, the SDK and sharpdx.
 - 2026-12-08: step 1 (cuasm) done.
 - 2026-12-08: step 2 (ROM-Devs) done.
+- 2026-12-08: step 3 (SDK) done.
