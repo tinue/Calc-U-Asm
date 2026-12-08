@@ -1,24 +1,31 @@
 # Calc-U-Asm: working rules for Claude
 
-## Working through a milestone
+cuasm is in maintenance: fixes and small features go onto the current `dev-X.Y.Z` branch, one at a time. Open items
+are in TODO.md; README.md says how to build and test.
 
-PLAN.md says *what* gets built (milestones, decisions); the git-ignored HANDOVER.md says *where things stand*; this
-file says *how* the work is run. Multi-step work (a PLAN.md milestone) fills one session's context quickly, so the
-session that runs a milestone orchestrates and delegates:
+## A change
 
-1. **One subagent per step**, run one after another (steps depend on each other; parallel only for truly
-   independent work). Its brief: HANDOVER.md, the step's PLAN.md section, the repo paths it touches, the step's
-   gate (a test, a gate script or a byte comparison; a step without one gets one in the brief), and these limits:
-   - commit on the current branch; never push, tag or release;
-   - decide nothing PLAN.md leaves open: stop and report the question instead of guessing;
-   - no SDK `run_tests.sh` (it opens ~14 emulator windows) unless the user asked for it.
-2. **Review the work, not the report:** read the step's `git diff`, re-run its gate here, fix or send back. Then
-   update HANDOVER.md (and PLAN.md's progress notes) before the next step.
-3. **When the user is away, keep going:** answer what PLAN.md, the code or a sensible default settles; only a real
-   decision for the user stops the run. Then park it in HANDOVER.md, go on with whatever does not depend on it, and
-   ask at the end.
-4. **At the end of the milestone, a subagent simplifies** (`simplified..HEAD`, the global rule: commit, move the
-   local tag). Review it as in 2.
-5. **This session releases** (ReleaseIt `release`, the global rule), runs `tools/sha1-mirror.sh`, then re-pins the
-   consumers (SDK, sharpdx, Calc-U).
-6. **One milestone per session.** After its release, HANDOVER.md is rewritten and a new session starts from it.
+- **Before a commit:** `cargo test`, `cargo clippy --all-targets -- -D warnings` (also with
+  `--no-default-features -p cuasm`), `cargo fmt --check`; and the `oracle/` scripts that cover what changed
+  (`release.yaml` runs them all; README, *Tests*).
+- **The syntax** is specified in `docs/syntax.md`; a change to it updates that file and CHANGELOG.md. A new directive,
+  function or mnemonic reaches the SDK's highlighting through `Calc-U-SDK/tools/cuasm-grammar.js` (regenerated
+  there; `tools/check` fails while it is stale).
+- **The consumers** see a change only after a release and their re-pin: Calc-U-SDK (`install.sh` pins the binary
+  and cuasm-wasm), sharpdx (`~/Development/sharp/common/Sharp-Data-Exchange`, through the SHA-1 mirror) and through
+  it Calc-U (libsharpdx). Check a change they will see there before releasing: in the SDK,
+  `CUASM_WASM_DIR=../Calc-U-Asm/target/cuasm-wasm ./install.sh --tools-only && tools/check` after
+  `tools/build-wasm.sh` here.
+- Never run the SDK's `python/run_tests.sh` unasked (it opens about 14 emulator windows).
+
+## Release
+
+The global rule (ReleaseIt `release`), then `tools/sha1-mirror.sh`, then re-pin the consumers (SDK, sharpdx, Calc-U).
+
+## Where things are
+
+- Code: `files.rs` → `lexer.rs` → `parser.rs` → `asm/` (`mod.rs`, `symbols.rs`, `load.rs`, `pass1.rs`,
+  `pass2.rs`) → `listing.rs`, `json.rs`; `machine.rs`, `loadable.rs`; `cpu/`; `convert/`; `disasm`; `request`.
+- WASM: `cuasm-wasm`'s doc comment is the request/answer spec; the SDK extension's `cuasm.js` points to it.
+- Corpora the oracles read: SC61860 `~/Development/sharp/PC-1403/PC-1403-ROM-Dev/disasm/rom/**/*.asm`; LH5801 and
+  Z80 `../Calc-U-SDK/machines/pc1500|pc1600/disasm/**`.
