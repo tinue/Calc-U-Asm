@@ -832,6 +832,10 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
 
 **Cleanup (the end of M3, before M4; decided 2026-12-07)**
 
+**Version 0.9.0 (decided 2026-12-08):** after M7 nothing planned adds features to cuasm or the SDK, only this
+cleanup and fixes. So M7 releases cuasm 0.7.0 and the SDK 0.5.0, and the next cycle of both starts as 0.9.0
+(`release --next --version 0.9.0`), the first step of the cleanup. Not done by M7's end; still open.
+
 Every CPU has switched and its gates are frozen, so the old toolchains go completely; nobody keeps them working or
 checks out a repo for them:
 
