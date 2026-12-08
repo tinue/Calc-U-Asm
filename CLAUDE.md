@@ -1,14 +1,15 @@
 # Calc-U-Asm: working rules for Claude
 
 cuasm is in maintenance: fixes and small features go onto the current `dev-X.Y.Z` branch, one at a time. Open items
-are in TODO.md; README.md says how to build and test.
+are in TODO.md; docs/development.md says how to build and test.
 
 ## A change
 
 - **Before a commit:** `cargo test`, `cargo clippy --all-targets -- -D warnings` (also with
   `--no-default-features -p cuasm`), `cargo fmt --check`; and the `oracle/` scripts that cover what changed
-  (`release.yaml` runs them all; README, *Tests*).
-- **The syntax** is specified in `docs/syntax.md`; a change to it updates that file and CHANGELOG.md. A new directive,
+  (`release.yaml` runs them all; docs/development.md, *Tests*).
+- **The syntax** is specified in `docs/syntax.md`; a change to it updates that file, the manual
+  (`docs/manual.md`) and CHANGELOG.md. A change to the CLI updates the manual too. A new directive,
   function or mnemonic reaches the SDK's highlighting through `Calc-U-SDK/tools/cuasm-grammar.js` (regenerated
   there; `tools/check` fails while it is stale).
 - **The consumers** see a change only after a release and their re-pin: Calc-U-SDK (`install.sh` pins the binary
