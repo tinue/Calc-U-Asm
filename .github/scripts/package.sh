@@ -7,7 +7,7 @@
 #   TARGET       the rustc target triple already built
 #   ARCHIVE      the output file (….tar.gz or ….zip)
 #
-# Layout: cuasm-<matrix name>/{cuasm[.exe], LICENSE, README.md, CHANGELOG.md, syntax.md}
+# Layout: cuasm-<matrix name>/{cuasm[.exe], LICENSE, README.md, CHANGELOG.md, syntax.md, manual.md, img/}
 
 set -euo pipefail
 
@@ -16,7 +16,8 @@ set -euo pipefail
 stage="cuasm-${MATRIX_NAME}"
 rm -rf "$stage"
 mkdir -p "$stage"
-cp LICENSE README.md CHANGELOG.md docs/syntax.md "$stage/"
+cp LICENSE README.md CHANGELOG.md docs/syntax.md docs/manual.md "$stage/"
+cp -R docs/img "$stage/"   # the manual's pictures, at the path it links them by
 
 rel="target/${TARGET}/release"
 case "$MATRIX_NAME" in

@@ -2,3 +2,5 @@
 **/*.rs.bk
 /oracle/out
 __pycache__/
+/tools/manual-pdf/node_modules/
+/docs/.manual-pdf.md
