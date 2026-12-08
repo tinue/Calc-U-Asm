@@ -957,10 +957,17 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the c
   kind (`.bas` text or tokenized, `.bin` with or without a header, `.asm` assembled by cuasm, `.tap` on the 1403;
   content over extension), then the existing flows run without their file dialog (address dialog for a `.bin` without
   a load address, the picker for a container of several programs). A preset chosen there is refused ("use Load
-  Preset…"). One filter per product ("Programs (…)" + All Files), one remembered folder (the two folder settings
-  migrate to it). The menu actions `load-basic-program`/`load-machine-code` become `load-program`; the harness
+  Preset…"). One filter per product ("Programs (…)" + All Files). The menu actions `load-basic-program`/`load-machine-code` become `load-program`; the harness
   commands `load-basic`/`load-code` stay. Qt6 and Web (`ProgramLoading`, `useProgramLoading`), `opening.md`,
   the products' docs and CHANGELOGs; the "use Load Machine Code" refusal text goes.
+- **Calc-U, one programs folder (with Load Program…):** `[folders] basic-programs` ("BASIC folder") and
+  `[folders] machine-code` ("Assembly folder") become one `[folders] programs` ("Programs folder"), in the
+  declaration (`settings::family::programFolders`, `Declaration.hpp`), the Settings dialog (one row), the INI and its
+  help (`08-settings.md` Folders table, `settings-keys.txt`, `settings_dialog_tests.cpp`). Migration when
+  `programs` is absent: read the old keys raw (undeclared keys stay in the file and `raw()` still reads them); a
+  `fixed:<folder>` beats a last-used folder; of two of the same sort `basic-programs` wins (no timestamps to choose
+  by); write `programs` and remove the two old lines (`IniDocument` gets a remove, touching only those lines).
+  A settings test covers each case (none, one, both last-used, one fixed, both fixed).
 - `.dbg.json` beside each ROM source in `disasm/`, read by `RomSource.cpp` when present, else the comments (decided).
 
 ---
