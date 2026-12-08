@@ -28,15 +28,12 @@ Env:   CUASM_SDK (default ../Calc-U-SDK beside this repo)
 import argparse
 import json
 import re
-import subprocess
 import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "oracle"))
-from common import SDK  # noqa: E402
+from common import CUASM, SDK, disasm_at, run
 
 LINE = re.compile(r"^\s*(?:([A-Za-z_]\w*):\s*)?([a-z][a-z0-9]*)\b([^;=]*);\s*([0-9A-Fa-f]{4})\s+([0-9A-Fa-f]+)\b")
 NAME = re.compile(r"[A-Za-z_]\w*")
@@ -158,7 +155,7 @@ def check_file(cuasm, d: Path, path: Path, stats: Counter, listed: list, verbose
     text = path.read_text(encoding="latin-1")
     rel = path.relative_to(SDK / "machines")
     cpu = re.search(r"^\s*\.cpu\s+(\w+)", text, re.M).group(1)
-    r = subprocess.run([cuasm, str(path), "--raw", "--debug", "-o", str(d / "f.bin")], capture_output=True, text=True)
+    r = run([cuasm, path, "--raw", "--debug", "-o", d / "f.bin"])
     if r.returncode:
         listed.append(f"{rel}: assembly failed: {r.stderr.strip()[:300]}")
         return
@@ -168,17 +165,11 @@ def check_file(cuasm, d: Path, path: Path, stats: Counter, listed: list, verbose
         m = LINE.match(l)
         if m:
             lines.append((n, (m.group(2) + m.group(3)).strip(), int(m.group(4), 16), bytes.fromhex(m.group(5))))
-    lo = min(a for _, _, a, _ in lines)
-    image = bytearray(b"\xFF" * (max(a + len(b) for _, _, a, b in lines) - lo))
-    for _, _, a, b in lines:
-        image[a - lo:a - lo + len(b)] = b
-    (d / "img.bin").write_bytes(image)
-    r = subprocess.run([cuasm, "disasm", "--cpu", cpu, "--org", hex(lo), "--names", str(path), "--json", "--at",
-                        ",".join(hex(a) for _, _, a, _ in lines), str(d / "img.bin")], capture_output=True, text=True)
-    if r.returncode:
-        listed.append(f"{rel}: cuasm disasm failed: {r.stderr.strip()[:300]}")
+    image = {a + k: x for _, _, a, b in lines for k, x in enumerate(b)}
+    dec, err = disasm_at(cuasm, d, cpu, image, [a for _, _, a, _ in lines], ["--names", path])
+    if err is not None:
+        listed.append(f"{rel}: cuasm disasm failed: {err[:300]}")
         return
-    dec = {i["addr"]: i for i in json.loads(r.stdout)}
     mine = Counter()
     for n, src, addr, bs in lines:
         i = dec.get(addr)
@@ -219,7 +210,7 @@ def check_file(cuasm, d: Path, path: Path, stats: Counter, listed: list, verbose
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
+    ap.add_argument("--cuasm", default=CUASM)
     ap.add_argument("-v", action="store_true", help="every line compared by value, with its class")
     a = ap.parse_args()
     files = sorted(SDK.glob("machines/*/disasm/**/*.asm"))

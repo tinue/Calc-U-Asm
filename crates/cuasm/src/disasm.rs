@@ -144,7 +144,7 @@ pub fn decode(cpu: &dyn Cpu, addr: u16, bytes: &[u8]) -> Result<Insn, Need> {
 pub fn decode_case(addr: u16, bytes: &[u8]) -> Result<Insn, Need> {
     let b = take(bytes, 3)?;
     let to = u16::from_be_bytes([b[1], b[2]]);
-    Ok(Insn::new(addr, b, ".case", vec![Op::Case(b[0], to)], Flow::None, None))
+    Ok(Insn::new(addr, b, ".case", vec![Op::Case(b[0], to)], Flow::None))
 }
 
 /// The instruction as cuasm text: `ld a, (ix + 0x12)`, or `.db 0xED, 0x4C ; neg` for [`Insn::data`].
@@ -209,15 +209,10 @@ pub fn render_operand(op: Op, names: &dyn Names) -> String {
 // ---------------------------------------------------------------- helpers for the CPUs' decoders
 
 impl Insn {
-    /// An instruction of `bytes` (its whole length).
-    pub(crate) fn new(
-        addr: u16,
-        bytes: &[u8],
-        mnem: &'static str,
-        ops: Vec<Op>,
-        flow: Flow,
-        target: Option<u16>,
-    ) -> Insn {
+    /// An instruction of `bytes` (its whole length); its target is the relative target or word operand of a
+    /// transfer.
+    pub(crate) fn new(addr: u16, bytes: &[u8], mnem: &'static str, ops: Vec<Op>, flow: Flow) -> Insn {
+        let target = transfer_target(flow, &ops);
         Insn { addr, len: bytes.len(), bytes: bytes.to_vec(), mnem, ops, flow, target, undoc: false, data: false }
     }
 }
@@ -234,13 +229,13 @@ pub(crate) fn byte_at(bytes: &[u8], i: usize) -> Result<u8, Need> {
 
 /// `n` bytes the CPU does not know as an instruction: `.db`, no mnemonic.
 pub(crate) fn unknown(addr: u16, bytes: &[u8], n: usize) -> Result<Insn, Need> {
-    let mut i = Insn::new(addr, take(bytes, n)?, "", Vec::new(), Flow::None, None);
+    let mut i = Insn::new(addr, take(bytes, n)?, "", Vec::new(), Flow::None);
     i.data = true;
     Ok(i)
 }
 
 /// The static target of a transfer: its relative target or its word operand.
-pub(crate) fn transfer_target(flow: Flow, ops: &[Op]) -> Option<u16> {
+fn transfer_target(flow: Flow, ops: &[Op]) -> Option<u16> {
     if !matches!(flow, Flow::Jump | Flow::CondJump | Flow::Call | Flow::CondCall) {
         return None;
     }

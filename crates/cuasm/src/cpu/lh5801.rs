@@ -11,7 +11,7 @@
 //! `(ADDR)` and `#(ADDR)`, and a plain value. The FD page and the ME1 forms are only rows with the FD prefix.
 
 use super::{Cpu, Endian, Env, InsnError, byte, eval_all, find_name, fmt_hex, no_form, sorted, word};
-use crate::disasm::{Flow, Insn, Need, Op as DOp, byte_at, take, transfer_target, unknown};
+use crate::disasm::{Flow, Insn, Need, Op as DOp, byte_at, take, unknown};
 use crate::expr::{Expr, Operand};
 
 /// One operand of a table row (see the header of `tables/lh5801.toml`).
@@ -240,12 +240,10 @@ impl Cpu for Lh5801 {
             });
             pos += shape.size() as usize;
         }
-        let flow = flow(op);
-        let mut insn = Insn::new(addr, b, op.mnem, ops, flow, None);
-        insn.target = match vector {
-            Some(v) => Some(0xFF00 | u16::from(v)),
-            None => transfer_target(flow, &insn.ops),
-        };
+        let mut insn = Insn::new(addr, b, op.mnem, ops, flow(op));
+        if let Some(v) = vector {
+            insn.target = Some(0xFF00 | u16::from(v));
+        }
         insn.undoc = op.undoc;
         insn.data = zero_back;
         Ok(insn)

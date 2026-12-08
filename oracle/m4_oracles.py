@@ -32,19 +32,15 @@ Usage: oracle/m4_oracles.py [--cuasm PATH] [--lh5801 PATH] [--ref CSV] [--write-
 
 import argparse
 import csv
-import importlib.util
-import json
 import re
-import subprocess
 import sys
 import tempfile
-import tomllib
 from pathlib import Path
 
+import m2_roundtrip
 import m3_roundtrip
-import m3_sweep
+from common import CUASM, REPO, disasm_at
 
-REPO = Path(__file__).resolve().parent.parent
 EXPECTED = REPO / "oracle" / "expected"
 LH_FILE = EXPECTED / "m4_lh5801.txt"
 REF_FILE = EXPECTED / "m4_sc61860_ref.csv"
@@ -66,16 +62,10 @@ ALLOW = {
 
 def cuasm_decode(cuasm, d: Path, cpu: str, image: dict, at) -> dict:
     """`cuasm disasm --json --at` over the sparse image {address: byte}: address -> decoded object."""
-    lo, hi = min(image), max(image) + 1
-    data = bytearray(b"\xFF" * (hi - lo))
-    for a, b in image.items():
-        data[a - lo] = b
-    (d / "img.bin").write_bytes(data)
-    r = subprocess.run([cuasm, "disasm", "--cpu", cpu, "--org", hex(lo), "--json", "--at",
-                        ",".join(hex(a) for a in at), str(d / "img.bin")], capture_output=True, text=True)
-    if r.returncode:
-        sys.exit(f"cuasm disasm --cpu {cpu}: {r.stderr.strip()[:500]}")
-    return {i["addr"]: i for i in json.loads(r.stdout)}
+    dec, err = disasm_at(cuasm, d, cpu, image, at)
+    if err is not None:
+        sys.exit(f"cuasm disasm --cpu {cpu}: {err[:500]}")
+    return dec
 
 
 def number(text: str):
@@ -107,22 +97,6 @@ class Verdict:
 
 # ---------------------------------------------------------------------------------------------- (a) z80dasm
 
-def z80_cases():
-    """(cuasm line, size, undoc) as m3_roundtrip.cases() builds them, in its order."""
-    out = []
-    for r in tomllib.loads(m3_sweep.TABLE.read_text())["op"]:
-        if "of" in r:
-            continue
-        ops = [o.strip() for o in r.get("ops", "").split(",") if o.strip()]
-        texts = [[]]
-        for o in ops:
-            texts = [t + [v] for t in texts for v in m3_roundtrip.EVERY.get(o, [m3_roundtrip.VALUE.get(o, o)])]
-        out += [(f"{r['mnem']} {', '.join(t)}".strip(), m3_sweep.size(r["prefix"], ops), r.get("undoc", False))
-                for t in texts]
-    assert [c[:2] for c in out] == m3_roundtrip.cases(), "m3_roundtrip.cases() changed its order"
-    return out
-
-
 def z80dasm_absolute(addr: int, text: str) -> str:
     """z80dasm writes some relative jumps from `$` (`jr nz,$+20`): the target as an address instead."""
     return re.sub(r"\$([+-]\d+)$", lambda m: f"0{(addr + int(m.group(1))) & 0xFFFF:04x}h", text)
@@ -138,16 +112,10 @@ def z80dasm_target(text: str):
 
 
 def gate_z80(cuasm, d: Path, v: Verdict) -> int:
-    cs = z80_cases()
-    src, out = d / "rt.asm", d / "rt.bin"
-    src.write_text(f".cpu z80u\n.org 0x{m3_roundtrip.ORG:04X}\n" + "".join(f"        {c}\n" for c, _, _ in cs))
-    r = subprocess.run([cuasm, str(src), "-o", str(out)], capture_output=True, text=True)
-    if r.returncode:
-        sys.exit(r.stderr)
-    data = out.read_bytes()
+    cs = m3_roundtrip.cases()
+    data = m3_roundtrip.assemble(cuasm, cs)
     image = {m3_roundtrip.ORG + i: b for i, b in enumerate(data)}
-    rec = [(int(p, 16), t) for p, t in (l.split("\t") for l in m3_roundtrip.EXPECTED.read_text().splitlines()
-                                        if l and not l.startswith("#"))]
+    rec = m3_roundtrip.recorded()
     if len(rec) != len(cs):
         sys.exit(f"{m3_roundtrip.EXPECTED.name}: {len(rec)} answers for {len(cs)} cases")
     at = [a for a, _ in rec]
@@ -181,17 +149,9 @@ def gate_z80(cuasm, d: Path, v: Verdict) -> int:
 
 # ---------------------------------------------------------------------------------------------- (b) lh5801.py
 
-def load_lh5801(path):
-    spec = importlib.util.spec_from_file_location("lh5801", path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.path.insert(0, str(Path(path).parent))
-    spec.loader.exec_module(mod)
-    return mod
-
-
 def record_lh5801(path):
     """Every opcode of lh5801.py × LH_SAMPLES decoded by lh5801.py, written to LH_FILE."""
-    L = load_lh5801(path)
+    L = m2_roundtrip.load(path)
     rows = []
     for org, n, nn, m, b, vec in LH_SAMPLES:
         pc = org
@@ -378,7 +338,7 @@ def gate_ref(cuasm, d: Path, v: Verdict) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
+    ap.add_argument("--cuasm", default=CUASM)
     ap.add_argument("--lh5801", help="lh5801.py to record (with --write-expected)")
     ap.add_argument("--ref", help="the Ref CSV to record (with --write-expected)")
     ap.add_argument("--write-expected", action="store_true")

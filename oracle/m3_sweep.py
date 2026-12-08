@@ -53,14 +53,14 @@ EXTRA = {
 
 
 def rows(undoc=False):
-    """(prefix, code, mnem, ops) of the table's instruction rows (no duplicates): the documented ones, and with
-    `undoc` the undocumented ones too."""
+    """(prefix, code, mnem, ops, undoc) of the table's instruction rows (no duplicates): the documented ones, and
+    with `undoc` the undocumented ones too."""
     out = []
     for r in tomllib.loads(TABLE.read_text())["op"]:
         if "of" in r or r.get("undoc", False) and not undoc:
             continue
         ops = [o.strip() for o in r.get("ops", "").split(",") if o.strip()]
-        out.append((r["prefix"], r["code"], r["mnem"], ops))
+        out.append((r["prefix"], r["code"], r["mnem"], ops, r.get("undoc", False)))
     return out
 
 
@@ -92,7 +92,7 @@ def variants(prefix, ops):
 
 def cases():
     out = []
-    for prefix, code, mnem, ops in rows():
+    for prefix, code, mnem, ops, _ in rows():
         for v in variants(prefix, ops):
             line = f"{mnem} {v}".strip()
             if line not in out:

@@ -4,7 +4,8 @@ use std::fmt::Write as _;
 
 use crate::{Assembly, md5};
 
-pub(crate) fn str(s: &str) -> String {
+/// `s` as a JSON string, quotes included.
+pub fn str(s: &str) -> String {
     let mut o = String::with_capacity(s.len() + 2);
     o.push('"');
     for c in s.chars() {

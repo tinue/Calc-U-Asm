@@ -24,14 +24,13 @@ Env:   CUASM_SHARP (default ~/Development/sharp), CUASM_SDK (default ../Calc-U-S
 
 import argparse
 import json
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 import m0_dumps
+from common import CUASM, run
 
-REPO = Path(__file__).resolve().parent.parent
 PAD = 6
 # Operand bytes after the opcode (the DD CB / FD CB pages take the first one as the displacement).
 SAMPLES = [bytes([0x00] * 4), bytes([0xFF] * 4), bytes([0x12, 0x34, 0x56, 0x78]), bytes([0x80, 0x7F, 0x80, 0x7F]),
@@ -59,10 +58,6 @@ def image(cpu: str, sample: bytes):
             out += prefix + (sample[:1] + bytes([code]) if disp else bytes([code]) + sample[:n])
             out += bytes([nop]) * PAD
     return bytes(out), starts
-
-
-def run(cmd):
-    return subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
 
 
 def trip(cuasm, d: Path, cpu: str, data: Path, org: int, extra=()):
@@ -140,7 +135,7 @@ def corpus(cuasm, d: Path, verbose: bool):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
+    ap.add_argument("--cuasm", default=CUASM)
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as d:

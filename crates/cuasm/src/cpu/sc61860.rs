@@ -11,7 +11,7 @@
 //! there is no memory operand to tell it from.
 
 use super::{Cpu, Endian, Env, InsnError, byte, fmt_hex, sorted, word};
-use crate::disasm::{Flow, Insn, Need, Op as DOp, take, transfer_target, unknown};
+use crate::disasm::{Flow, Insn, Need, Op as DOp, take, unknown};
 use crate::expr::{Expr, Operand};
 
 /// How the bytes after the opcode are made (see the header of `tables/sc61860.toml`).
@@ -176,9 +176,7 @@ impl Cpu for Sc61860 {
             Kind::Cal => vec![DOp::Imm16(u16::from(c - op.code) << 8 | u16::from(b[1]))],
             Kind::Ptc => vec![DOp::Num(b[1]), DOp::Imm16(word(2))],
         };
-        let flow = flow(op.mnem);
-        let mut insn = Insn::new(addr, b, op.mnem, ops, flow, None);
-        insn.target = transfer_target(flow, &insn.ops);
+        let mut insn = Insn::new(addr, b, op.mnem, ops, flow(op.mnem));
         insn.undoc = op.undoc;
         insn.data = op.alt;
         Ok(insn)

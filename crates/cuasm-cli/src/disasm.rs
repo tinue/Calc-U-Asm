@@ -12,6 +12,7 @@ use std::process::ExitCode;
 
 use cuasm::cpu::Cpu;
 use cuasm::disasm::{self, Flow, Insn, Need};
+use cuasm::json_str;
 
 /// Bytes per `.db` line.
 const DB_LINE: usize = 8;
@@ -298,14 +299,11 @@ fn hex_bytes(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn db(b: &[u8]) -> String {
-    let items: Vec<String> = b.iter().map(|x| format!("0x{x:02X}")).collect();
-    format!(".db {}", items.join(", "))
-}
-
-/// The text and comment of an item: an instruction as the library renders it, a range as `.db`.
+/// The text and comment of an item: an instruction as the library renders it, a range as `.db` (without the
+/// library's `unknown opcode`).
 fn text_of(cpu: &dyn Cpu, item: &Item, names: &dyn disasm::Names) -> (String, Option<String>) {
-    if item.raw { (db(&item.insn.bytes), None) } else { disasm::render_parts(cpu, &item.insn, names) }
+    let (text, comment) = disasm::render_parts(cpu, &item.insn, names);
+    (text, if item.raw { None } else { comment })
 }
 
 fn flow_name(f: Flow) -> &'static str {
@@ -321,20 +319,6 @@ fn flow_name(f: Flow) -> &'static str {
         Flow::Halt => "halt",
         Flow::Indirect => "indirect",
     }
-}
-
-fn json_str(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
 }
 
 /// One JSON object per item, one per line, in an array.

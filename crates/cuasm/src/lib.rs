@@ -31,6 +31,7 @@ pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
 pub use disasm::{Flow, Insn, Names, Need, NoNames, decode, render};
 pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 pub use files::{FileOptions, Files, FilesError, OutFile};
+pub use json::str as json_str;
 #[cfg(feature = "loadable")]
 pub use loadable::Loadable;
 /// The MD5 of `data` as 32 lower-case hex digits (the debug info's and the ROM sources' form).

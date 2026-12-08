@@ -14,7 +14,7 @@
 use std::borrow::Cow;
 
 use super::{Cpu, Endian, Env, InsnError, byte, eval_all, find_name, fmt_hex, no_form, sorted, word};
-use crate::disasm::{Flow, Insn, Need, Op as DOp, byte_at, take, transfer_target};
+use crate::disasm::{Flow, Insn, Need, Op as DOp, byte_at, take};
 use crate::expr::{BinOp, Expr, ExprKind, Operand};
 
 /// One operand of a table row (see the header of `tables/z80.toml`).
@@ -301,7 +301,7 @@ impl Cpu for Z80Cpu {
         let Some((op, folded, dup)) = slot_row(page, code) else {
             // No row: page DD/FD (the prefix alone) or ED (a two-byte no-op); every other page is full.
             let n = if page == 3 { 2 } else { 1 };
-            let mut insn = Insn::new(addr, take(bytes, n)?, "nop", Vec::new(), Flow::None, None);
+            let mut insn = Insn::new(addr, take(bytes, n)?, "nop", Vec::new(), Flow::None);
             (insn.undoc, insn.data) = (true, true);
             return Ok(insn);
         };
@@ -341,12 +341,10 @@ impl Cpu for Z80Cpu {
                 pos += shape.size() as usize;
             }
         }
-        let flow = flow(op);
-        let mut insn = Insn::new(addr, b, op.mnem, ops, flow, None);
-        insn.target = match (op.mnem, insn.ops.as_slice()) {
-            ("rst", &[DOp::Imm8(t)]) => Some(u16::from(t)),
-            _ => transfer_target(flow, &insn.ops),
-        };
+        let mut insn = Insn::new(addr, b, op.mnem, ops, flow(op));
+        if let ("rst", &[DOp::Imm8(t)]) = (op.mnem, insn.ops.as_slice()) {
+            insn.target = Some(u16::from(t));
+        }
         insn.undoc = op.undoc || dup;
         insn.data = dup || op.undoc && !self.undoc;
         Ok(insn)
