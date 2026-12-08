@@ -951,6 +951,16 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the c
   diagnostics printed as cuasm prints them.
 - **Calc-U:** `sharpdx-ffi` adds `cuasm_assemble`/`cuasm_free` (§7); opening a `.asm` goes through the same load call
   as BASIC source; a mini-assembler in the debugger console. sharpdx releases, Calc-U re-pins.
+- **Calc-U, one Load Program… (decided 2026-12-08):** File ▸ Load BASIC Program… and Load Machine Code… become one
+  **Load Program…**, beside Load Preset… and Examples (Load Preset stays: a preset replaces the machine). Its file
+  dialog hands the file to the same `open` path a drop takes (`docs/formats/opening.md`): the content decides the
+  kind (`.bas` text or tokenized, `.bin` with or without a header, `.asm` assembled by cuasm, `.tap` on the 1403;
+  content over extension), then the existing flows run without their file dialog (address dialog for a `.bin` without
+  a load address, the picker for a container of several programs). A preset chosen there is refused ("use Load
+  Preset…"). One filter per product ("Programs (…)" + All Files), one remembered folder (the two folder settings
+  migrate to it). The menu actions `load-basic-program`/`load-machine-code` become `load-program`; the harness
+  commands `load-basic`/`load-code` stay. Qt6 and Web (`ProgramLoading`, `useProgramLoading`), `opening.md`,
+  the products' docs and CHANGELOGs; the "use Load Machine Code" refusal text goes.
 - `.dbg.json` beside each ROM source in `disasm/`, read by `RomSource.cpp` when present, else the comments (decided).
 
 ---
