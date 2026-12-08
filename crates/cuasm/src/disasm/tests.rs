@@ -502,6 +502,29 @@ fn names_print_words_and_targets() {
     assert_eq!(assemble("z80", 0x100, &["SUB = 0x1234".into(), line]), Ok(vec![0xC3, 0x34, 0x12]));
 }
 
+/// Z80 ports by name, through `Names::port` (the others leave it at its default, `None`); a port's name is not a
+/// word's: `ld hl, 0x0015` stays a number.
+#[test]
+fn names_print_ports_where_given() {
+    struct Ports;
+    impl Names for Ports {
+        fn name(&self, _: u16) -> Option<String> {
+            None
+        }
+        fn port(&self, port: u8) -> Option<String> {
+            (port == 0x15).then(|| "P_SERU".to_string())
+        }
+    }
+    let r = |b: &[u8]| render(cpu("z80"), &dec("z80", 0x100, b), &Ports);
+    assert_eq!(r(&[0xD3, 0x15]), "out (P_SERU), a");
+    assert_eq!(r(&[0xDB, 0x15]), "in a, (P_SERU)");
+    assert_eq!(r(&[0xDB, 0x16]), "in a, (0x16)");
+    assert_eq!(r(&[0x21, 0x15, 0x00]), "ld hl, 0x0015");
+    assert_eq!(r(&[0x3E, 0x15]), "ld a, 0x15");
+    let lines = vec!["P_SERU = 0x15".to_string(), r(&[0xD3, 0x15]), r(&[0xDB, 0x15])];
+    assert_eq!(assemble("z80", 0x100, &lines), Ok(vec![0xD3, 0x15, 0xDB, 0x15]));
+}
+
 #[test]
 fn no_cpu_and_short_input() {
     let none = cpu("none");

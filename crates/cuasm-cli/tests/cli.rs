@@ -303,6 +303,41 @@ fn disasm_names_label_beats_constant() {
     }
 }
 
+/// Two constants of one value: the width the source writes it with chooses, `0x0015` for a word (a call target,
+/// a 16-bit immediate), `0x15` for a Z80 port; a byte immediate stays a number. A `.dbg.json` does not say how a
+/// value is written: the first constant names the word, and no port is named.
+#[test]
+fn disasm_names_width_chooses_between_constants() {
+    let d = workdir("disasm-width");
+    let src = ".cpu z80\nP_SERU = 0x15\nEXROMCAL = 0x0015\nP_ODD = 0x7F\n.org 0x8000\n\
+               call EXROMCAL\nout (P_SERU), a\nin a, (P_SERU)\nld hl, EXROMCAL\nld a, 0x15\nout (P_ODD), a\n";
+    std::fs::write(d.join("p.asm"), src).unwrap();
+    assert_eq!(cuasm(&d, &["--debug", "p.asm"]).0, 0);
+    let image = std::fs::read(d.join("p.bin")).unwrap();
+    let text = disasm_round_trip(&d, "z80", "0x8000", &image, &["--names", "p.asm"]);
+    let body: String = text.lines().skip(2).map(|l| format!("{l}\n")).collect();
+    assert_eq!(
+        body,
+        "\t.cpu z80
+EXROMCAL         = 0x0015
+P_SERU           = 0x0015
+P_ODD            = 0x007F
+\t.org 0x8000
+\tcall EXROMCAL                   ; 8000  cd1500
+\tout (P_SERU), a                 ; 8003  d315
+\tin a, (P_SERU)                  ; 8005  db15
+\tld hl, EXROMCAL                 ; 8007  211500
+\tld a, 0x15                      ; 800A  3e15
+\tout (P_ODD), a                  ; 800C  d37f
+"
+    );
+    let text = disasm_round_trip(&d, "z80", "0x8000", &image, &["--names", "p.dbg.json"]);
+    assert!(
+        text.contains("\tcall P_SERU ") && text.contains("\tout (0x15), a ") && !text.contains("EXROMCAL"),
+        "{text}"
+    );
+}
+
 #[test]
 fn disasm_json() {
     let d = workdir("disasm-json");

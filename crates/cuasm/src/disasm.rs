@@ -56,7 +56,7 @@ pub enum Op {
     Imm8(u8),
     /// A word, printed by name when the names know it: `0x1234`, `SYSFLG`.
     Imm16(u16),
-    /// A Z80 port number: `(0x40)`.
+    /// A Z80 port number: `(0x40)`, by name when the names know it ([`Names::port`]).
     Port(u8),
     /// Memory at an address, printed by name when known: `(0x7A07)`.
     Abs(u16),
@@ -100,10 +100,16 @@ pub struct Insn {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Need(pub usize);
 
-/// Names for addresses, used where [`render`] prints a word: targets, `Imm16`, `Abs`, `.case` addresses. A closure
-/// `Fn(u16) -> Option<String>`, a map, or [`NoNames`]. The name must be a symbol the assembling source defines.
+/// Names for addresses, used where [`render`] prints a word: targets, `Imm16`, `Abs`, `.case` addresses; and, if
+/// the implementation gives them ([`Names::port`]), for Z80 port numbers. A closure `Fn(u16) -> Option<String>`, a
+/// map, or [`NoNames`] (none of them names a port). The name must be a symbol the assembling source defines.
 pub trait Names {
     fn name(&self, addr: u16) -> Option<String>;
+
+    /// The name of a Z80 port (`out (P_CGC), a`). None by default: ports are printed as numbers.
+    fn port(&self, _port: u8) -> Option<String> {
+        None
+    }
 }
 
 impl<F: Fn(u16) -> Option<String>> Names for F {
@@ -194,7 +200,7 @@ pub fn render_operand(op: Op, names: &dyn Names) -> String {
         }
         Op::Imm8(v) | Op::Vector(v) => hex8(v),
         Op::Imm16(v) => word(v, names),
-        Op::Port(v) => format!("({})", hex8(v)),
+        Op::Port(v) => format!("({})", names.port(v).unwrap_or_else(|| hex8(v))),
         Op::Abs(v) => format!("({})", word(v, names)),
         Op::Me1Abs(v) => format!("#(0x{v:04X})"),
         Op::Target(t) => match u16::try_from(t) {

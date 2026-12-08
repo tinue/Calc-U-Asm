@@ -367,10 +367,16 @@ them as instructions. A caller that knows where a table is (a tracer, the `ptc` 
 number of entries) decodes each 3-byte entry with `decode_case(addr, bytes)`: `.case 0x41, HANDLER`.
 
 **Names.** `render` prints a word by name where the names (`Names`: a closure, a map or `NoNames`) give one: jump
-and call targets, 16-bit immediates, absolute addresses, `.case` addresses. It never names a byte, a Z80 port or an
-LH5801 ME1 address (another address space). The name must be a symbol the assembling source defines.
+and call targets, 16-bit immediates, absolute addresses, `.case` addresses; and a Z80 port where `Names::port`
+gives one (`out (P_CGC), a`; the closures and maps give none). It never names a byte immediate or an LH5801 ME1
+address (another address space). The name must be a symbol the assembling source defines.
 `cuasm disasm --names FILE` reads the names from a `.sym`, a `.dbg.json` or a cuasm source (assembled; locals are
-left out, as are names that are registers of the CPU). When an address has several names, a label wins over a
-constant (a `.dbg.json` and a source tell them apart; a `.sym` does not), else the first one read, in the order of
-the files. The text defines what it uses: `NAME = 0x…` for a name outside the range or inside an instruction,
+left out, as are names that are registers of the CPU). When a value has several names, the kind and the width the
+source writes a constant's value with choose: `0x15` (up to 2 hex or 8 binary digits, or a character) is written
+as a byte, `0x0015` (3–4 hex or 9–16 binary digits) as a word, a decimal number or an expression has no width.
+A word takes a label first, then a constant written as a word, one without a width, one written as a byte; a Z80
+port takes a constant written as a byte, one without a width, one written as a word, and never a label. So
+`EXROMCAL = 0x0015` names `call 0x0015` and `P_SERU = 0x15` names `out (0x15), a`. Among equals the first one read
+wins, in the order of the files. A `.sym` does not tell labels from constants (its names count as labels) and a
+`.dbg.json` does not say how a value is written (its constants have no width): neither names a port. The text defines what it uses: `NAME = 0x…` for a name outside the range or inside an instruction,
 `NAME:` lines for the others.

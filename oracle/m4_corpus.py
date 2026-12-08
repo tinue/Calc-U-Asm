@@ -11,9 +11,10 @@ evaluated with the file's symbols (`$` is the line's address; names, numbers, `+
 the same `(…)` or `#(…)`):
 
 - **The name rule:** an operand that is a name in the source and a number in cuasm's text is equal when the name's
-  value equals the number. The decoder names only words (targets, 16-bit immediates, absolute addresses), never a
-  byte, a Z80 port or an LH5801 ME1 address (disasm.rs `Names`), while the corpus writes Z80 ports by name
-  (`out (P_CGC), a`), LH5801 ME1 registers by name (`sta #(CE150_MSK_REG)`), and now and then a byte constant.
+  value equals the number. The decoder names words (targets, 16-bit immediates, absolute addresses) and Z80 ports
+  (`out (P_CGC), a`; of several constants of one value the one written `0x15` names a port, the one written
+  `0x0015` a word), never a byte or an LH5801 ME1 address (disasm.rs `Names`), while the corpus writes LH5801 ME1
+  registers by name (`sta #(CE150_MSK_REG)`), and now and then a byte constant.
 - **The allow-list** (`ALLOW`, a class each with its reason): other differences of spelling whose values are
   equal. A class no line needs any more fails the gate.
 
@@ -49,9 +50,6 @@ ALLOW = {
     "number->name": "the source writes a word as a number where the file has a name of that value (`ld hl, "
                     "0x0014` with the port `P_DIVRST = 0x14`); the decoder names every word the names know, the "
                     "emitters only the words their .ann marks as addresses",
-    "alias": "two constants of one value (`call nz, EXROMCAL` with the port `P_SERU = 0x15`, both constants in "
-             "PC1600.inc, the entry point being in another bank): `cuasm disasm --names` puts a label before a "
-             "constant, but between two constants it takes the first the file gives, the emitters the entry point",
 }
 
 
@@ -138,14 +136,12 @@ def classify(s: str, c: str, syms: dict, here: int, mnem: str):
     if vs is None or vs != vc:
         return "differ"
     s_name, c_name = NAME.fullmatch(si) and si in syms, NAME.fullmatch(ci) and ci in syms
-    if s_name and NUM.fullmatch(ci):
-        return "rule: Z80 port" if mnem in ("in", "out") else "rule: ME1 address" if wrap == "#(" else "rule: other"
+    if s_name and NUM.fullmatch(ci) and mnem not in ("in", "out"):  # Z80 ports are named: no rule for them
+        return "rule: ME1 address" if wrap == "#(" else "rule: other"
     if re.search(r"\b(lo|hi)\s*\(", si) and NUM.fullmatch(ci):
         return "lo/hi"
     if NUM.fullmatch(si) and c_name:
         return "number->name"
-    if s_name and c_name:
-        return "alias"
     if not s_name and not NUM.fullmatch(si):
         return "expression"
     return "differ"

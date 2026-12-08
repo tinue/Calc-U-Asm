@@ -123,22 +123,76 @@ fn parse(argv: &[String]) -> Result<Args, String> {
 // ---------------------------------------------------------------- names
 
 /// What a `--names` file says a name is: a `.dbg.json` and a cuasm source tell labels from constants, a `.sym`
-/// does not.
+/// does not; a cuasm source also tells how wide a constant's value is written.
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Label,
-    Const,
+    Const(Written),
     Unknown,
 }
 
-/// Names by address, from `--names` files in order; the first name of an address is the one operands use. A label
-/// goes before the constants of its address, so `call nz, P_SERU` (a port number that happens to be a code
-/// address) becomes `call nz, THE_LABEL`; otherwise the first name read wins.
+/// How a constant's value is written in its source: `0x15` (≤ 2 hex digits, ≤ 8 binary digits, a character) is a
+/// byte, `0x0015` (3–4 hex digits, 9–16 binary digits) a word; a decimal number or an expression has no width. A
+/// `.dbg.json` does not say.
+#[derive(Clone, Copy, PartialEq)]
+enum Written {
+    Byte,
+    Word,
+    NoWidth,
+    NotKnown,
+}
+
+impl Written {
+    /// The width of the value `text` (a constant's right-hand side, without `@ bank` and comment).
+    fn of(text: &str) -> Written {
+        let t = text.trim().replace('_', "");
+        let digits = |prefix: &str, radix: u32| {
+            t.strip_prefix(prefix).filter(|d| !d.is_empty() && d.chars().all(|c| c.is_digit(radix))).map(str::len)
+        };
+        match (digits("0x", 16), digits("0b", 2)) {
+            (Some(1..=2), _) | (_, Some(1..=8)) => Written::Byte,
+            (Some(3..=4), _) | (_, Some(9..=16)) => Written::Word,
+            _ if t.len() >= 3 && t.starts_with('\'') && t.ends_with('\'') => Written::Byte,
+            _ => Written::NoWidth,
+        }
+    }
+
+    /// The width of the constant `name` defined at `at` in `sources`: the text after its `=` / `?=`.
+    fn in_source(sources: &[cuasm::SourceFile], name: &str, at: cuasm::Span) -> Written {
+        let line = sources
+            .iter()
+            .find(|f| f.id == at.source)
+            .and_then(|f| f.text.lines().nth((at.line as usize).wrapping_sub(1)))
+            .and_then(|l| l.get((at.col as usize).saturating_sub(1)..));
+        let Some(rest) = line.and_then(|l| l.strip_prefix(name)) else { return Written::NoWidth };
+        let rest = rest.trim_start();
+        let Some(rhs) = rest.strip_prefix("?=").or_else(|| rest.strip_prefix('=')) else { return Written::NoWidth };
+        let rhs = rhs.trim_start();
+        if rhs.starts_with('\'') {
+            // A character literal may hold `;` or `@`; the escapes say it is one byte anyway.
+            return Written::Byte;
+        }
+        Written::of(rhs.split([';', '@']).next().unwrap_or_default())
+    }
+}
+
+/// Names from the `--names` files, in two lookups: words (addresses, targets, 16-bit immediates) and Z80 ports. For
+/// a word a label goes first (so `call nz, P_SERU`, a port number that happens to be a code address, becomes `call
+/// nz, THE_LABEL`), then the constants written as a word, those without a width, those written as a byte; for a port
+/// the constants written as a byte, those without a width, those written as a word (labels never). Among equals the
+/// first name read wins. A `.sym` name counts as a label (a `.sym` does not tell, and names no ports), a
+/// `.dbg.json` constant as one without a width that names no ports (it does not say how the value is written).
 #[derive(Default)]
 struct NameTable {
-    by_addr: BTreeMap<u16, Vec<String>>,
-    kinds: BTreeMap<u16, Vec<Kind>>,
+    by_addr: BTreeMap<u16, Vec<(String, u8)>>,
+    ports: BTreeMap<u8, Vec<(String, u8)>>,
     seen: HashSet<String>,
+}
+
+/// Inserts `name` after the names of the same or a better rank (lower is better).
+fn rank_in(list: &mut Vec<(String, u8)>, name: &str, rank: u8) {
+    let at = list.iter().position(|&(_, r)| r > rank).unwrap_or(list.len());
+    list.insert(at, (name.to_string(), rank));
 }
 
 impl NameTable {
@@ -151,13 +205,22 @@ impl NameTable {
         if !ident || cpu.is_register(name) || !self.seen.insert(name.to_string()) {
             return;
         }
-        let (names, kinds) = (self.by_addr.entry(addr).or_default(), self.kinds.entry(addr).or_default());
-        let at = match kind {
-            Kind::Label => kinds.iter().position(|&k| k == Kind::Const).unwrap_or(kinds.len()),
-            _ => kinds.len(),
+        let word = match kind {
+            Kind::Label | Kind::Unknown => 0,
+            Kind::Const(Written::Word) => 1,
+            Kind::Const(Written::Byte) => 3,
+            _ => 2,
         };
-        names.insert(at, name.to_string());
-        kinds.insert(at, kind);
+        rank_in(self.by_addr.entry(addr).or_default(), name, word);
+        let port = match kind {
+            Kind::Const(Written::Byte) => 0,
+            Kind::Const(Written::NoWidth) => 1,
+            Kind::Const(Written::Word) => 2,
+            _ => return,
+        };
+        if let Ok(p) = u8::try_from(addr) {
+            rank_in(self.ports.entry(p).or_default(), name, port);
+        }
     }
 
     /// The next named address after `addr`.
@@ -166,8 +229,43 @@ impl NameTable {
         self.by_addr.range(next..).next().map(|(a, _)| a)
     }
 
-    fn first(&self, addr: u16) -> Option<&String> {
-        self.by_addr.get(&addr).and_then(|v| v.first())
+    /// Every name of `addr`, the one a word uses first.
+    fn all(&self, addr: u16) -> impl Iterator<Item = &str> {
+        self.by_addr.get(&addr).into_iter().flatten().map(|(n, _)| n.as_str())
+    }
+
+    fn word(&self, addr: u16) -> Option<&str> {
+        self.all(addr).next()
+    }
+
+    fn port(&self, port: u8) -> Option<&str> {
+        self.ports.get(&port).and_then(|v| v.first()).map(|(n, _)| n.as_str())
+    }
+}
+
+/// The names as the renderer asks for them; with `used`, it notes every name it gives (by value).
+struct Lookup<'a> {
+    table: &'a NameTable,
+    used: Option<&'a RefCell<BTreeMap<u16, BTreeSet<String>>>>,
+}
+
+impl Lookup<'_> {
+    fn note(&self, value: u16, name: Option<&str>) -> Option<String> {
+        let name = name?;
+        if let Some(u) = self.used {
+            u.borrow_mut().entry(value).or_default().insert(name.to_string());
+        }
+        Some(name.to_string())
+    }
+}
+
+impl disasm::Names for Lookup<'_> {
+    fn name(&self, addr: u16) -> Option<String> {
+        self.note(addr, self.table.word(addr))
+    }
+
+    fn port(&self, port: u8) -> Option<String> {
+        self.note(port.into(), self.table.port(port))
     }
 }
 
@@ -196,7 +294,7 @@ fn read_names(path: &str, cpu: &'static dyn Cpu, table: &mut NameTable) -> Resul
             let kind = match s.get("kind").and_then(json::Value::str) {
                 Some("local") => continue,
                 Some("label") => Kind::Label,
-                Some("const") => Kind::Const,
+                Some("const") => Kind::Const(Written::NotKnown),
                 _ => Kind::Unknown,
             };
             if let (Some(name), Some(v)) = (s.get("name").and_then(json::Value::str), s.get("value")) {
@@ -218,7 +316,7 @@ fn read_names(path: &str, cpu: &'static dyn Cpu, table: &mut NameTable) -> Resul
             let kind = match s.kind {
                 cuasm::SymbolKind::Local => continue,
                 cuasm::SymbolKind::Label => Kind::Label,
-                cuasm::SymbolKind::Const => Kind::Const,
+                cuasm::SymbolKind::Const => Kind::Const(Written::in_source(&a.sources, &s.name, s.defined_at)),
             };
             table.add(cpu, &s.name, s.value, kind);
         }
@@ -354,19 +452,15 @@ fn json_out(cpu: &dyn Cpu, items: &[Item], names: &dyn disasm::Names) -> String 
 
 /// The source text: header, constants, `.org`, labels and instruction lines.
 fn text_out(a: &Args, image: &[u8], from: u32, to: u32, items: &[Item], names: &NameTable) -> String {
-    let used = RefCell::new(BTreeSet::new());
-    let lookup = |addr: u16| {
-        let n = names.first(addr)?;
-        used.borrow_mut().insert(addr);
-        Some(n.clone())
-    };
+    let used = RefCell::new(BTreeMap::new());
+    let lookup = Lookup { table: names, used: Some(&used) };
     let mut body = String::new();
     // Names inside an instruction: constants, with the instruction they point into.
     let mut inside: BTreeMap<u16, u16> = BTreeMap::new();
     for it in items {
         let i = &it.insn;
         let start = u32::from(i.addr);
-        for name in names.by_addr.get(&i.addr).into_iter().flatten() {
+        for name in names.all(i.addr) {
             body.push_str(&format!("{name}:\n"));
         }
         let end = start + i.len as u32;
@@ -394,8 +488,9 @@ fn text_out(a: &Args, image: &[u8], from: u32, to: u32, items: &[Item], names: &
     ));
     out.push_str(&format!("\t.cpu {}\n", a.cpu.name()));
     // Constants: the names the text uses outside the range, and every name inside an instruction.
+    let used = used.into_inner();
     let mut consts: BTreeMap<u16, Option<u16>> = BTreeMap::new();
-    for &addr in used.borrow().iter() {
+    for &addr in used.keys() {
         if u32::from(addr) < from || u32::from(addr) > to {
             consts.insert(addr, None);
         }
@@ -404,9 +499,8 @@ fn text_out(a: &Args, image: &[u8], from: u32, to: u32, items: &[Item], names: &
         consts.insert(n, Some(at));
     }
     for (addr, at) in consts {
-        let all = &names.by_addr[&addr];
-        // Outside the range only the name the text prints; inside an instruction all of them.
-        let list = if at.is_some() { &all[..] } else { &all[..1] };
+        // Outside the range only the names the text prints (a word's, a port's); inside an instruction all of them.
+        let list = names.all(addr).filter(|n| at.is_some() || used[&addr].contains(*n));
         for name in list {
             let mut line = format!("{name:<16} = 0x{addr:04X}");
             if let Some(at) = at {
@@ -448,7 +542,7 @@ pub fn run(argv: &[String]) -> Result<ExitCode, String> {
     for f in &a.names {
         read_names(f, a.cpu, &mut names)?;
     }
-    let lookup = |addr: u16| names.first(addr).cloned();
+    let lookup = Lookup { table: &names, used: None };
     let text = if !a.at.is_empty() {
         let mut items = Vec::new();
         for &at in &a.at {
