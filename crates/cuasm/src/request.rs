@@ -20,8 +20,14 @@
 //! Answer: `{"ok", "exit" (the CLI's exit code: 0, 1 errors, 2 a bad request), "error" (a bad request's message),
 //! "diagnostics": [{"severity", "file" (absolute), "line", "col", "len", "message", "notes": [{"file", "line",
 //! "col", "len", "message"}]}], "rendered" (what the CLI prints to stderr), "sources" (every file read, absolute,
-//! the main source first), "files": [{"path" (absolute), "base64"}], "symbols", "references", "includes"}`. Lines
-//! and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
+//! the main source first), "files": [{"path" (absolute), "base64"}], "program", "symbols", "references",
+//! "includes"}`. Lines and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
+//!
+//! `program` is what a tool needs to make the file a machine loads from the plain outputs (sde adds the header;
+//! cuasm writes none), null when no file is returned: `{"machine", "cpu", "stem" (the main source's name without
+//! directory and extension), "entry" and "entry_bank" (`.entry` and `bank()` of its symbol, or null), "usage" (the
+//! `.usage` lines), "outputs": [{"path" (absolute, one of `files`), "start", "number" (the bank's `number=`, or
+//! null), "sized" (it has a `size=`: a ROM image)}]}`, the outputs in the order of `files`.
 //!
 //! `symbols`, `references` and `includes` are for the editor, also after errors, from what was read. Their places name
 //! the file by `"source"`, an index into `sources` (a large ROM source has thousands of references). `"symbols":
@@ -175,6 +181,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     };
     let nothing_written = |n: usize| crate::nothing_written(n) + "\n";
     let mut files = Vec::new();
+    let mut program = Value::Null;
     let mut exit = 0;
     if !asm.ok() {
         rendered.push_str(&nothing_written(asm.error_count()));
@@ -182,6 +189,25 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     } else if want_files {
         match asm.files(&source, &cwd, &file_opts) {
             Ok(f) => {
+                // The files start with one per output, in order (Assembly::files).
+                let outputs: Vec<Value> = asm
+                    .outputs
+                    .iter()
+                    .zip(&f.files)
+                    .map(|(o, file)| {
+                        json!({"path": normalize_path(&join_path(&cwd, &file.path)), "start": o.start,
+                               "number": o.number, "sized": o.sized})
+                    })
+                    .collect();
+                program = json!({
+                    "machine": asm.machine,
+                    "cpu": asm.cpu,
+                    "stem": asm.stem(),
+                    "entry": asm.entry.map(|(a, _)| a),
+                    "entry_bank": asm.entry_bank,
+                    "usage": asm.usage.iter().map(|(l, _)| l).collect::<Vec<_>>(),
+                    "outputs": outputs,
+                });
                 files = f
                     .files
                     .iter()
@@ -210,6 +236,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
         "sources": (0..asm.sources.len() as u32).filter_map(absolute).collect::<Vec<_>>(),
         "rendered": rendered,
         "files": files,
+        "program": program,
         "symbols": symbols,
         "references": references,
         "includes": includes,
@@ -364,6 +391,24 @@ mod tests {
     }
 
     #[test]
+    fn program_names_banks_and_entry() {
+        let src = ".cpu z80\n.machine pc1600\n.org 0x8000\nnop\n.bank B, base=0xC000, number=2\nGO: ret\n.entry GO\n\
+                   .usage \"CALL {GO}\"\n";
+        let a = call(json!({"source": "/w/p.asm"}), &[("/w/p.asm", src)]);
+        assert_eq!(a["exit"], 0, "{a}");
+        assert_eq!(
+            a["program"],
+            json!({"machine": "pc1600", "cpu": "z80", "stem": "p", "entry": 0xC000, "entry_bank": 2,
+                   "usage": ["CALL C000"], "outputs": [
+                       {"path": "/w/p.bin", "start": 0x8000, "number": null, "sized": false},
+                       {"path": "/w/p-B.bin", "start": 0xC000, "number": 2, "sized": false}]})
+        );
+        // No files, no program.
+        let a = call(json!({"source": "/w/p.asm", "files": false}), &[("/w/p.asm", src)]);
+        assert_eq!(a["program"], Value::Null);
+    }
+
+    #[test]
     fn files_and_diagnostics() {
         let src = ".cpu sc61860\n.machine pc1403\n.include \"x.inc\"\n.org 0x8030\nlia X\nrtn\n";
         let a =
@@ -372,6 +417,12 @@ mod tests {
         let paths: Vec<&str> = a["files"].as_array().unwrap().iter().map(|f| f["path"].as_str().unwrap()).collect();
         assert_eq!(paths, ["/w/main.bin", "/w/main.dbg.json"]); // `.machine` writes no loadable file
         assert_eq!(a["files"][0]["base64"], "AkE3"); // 02 41 37: lia 0x41, rtn
+        // What sde needs for the header.
+        assert_eq!(
+            a["program"],
+            json!({"machine": "pc1403", "cpu": "sc61860", "stem": "main", "entry": null, "entry_bank": null,
+                   "usage": [], "outputs": [{"path": "/w/main.bin", "start": 0x8030, "number": null, "sized": false}]})
+        );
         assert_eq!(a["sources"], json!(["/w/main.asm", "/w/x.inc"]));
 
         // An error in the include names the include by its absolute path; nothing is returned.
