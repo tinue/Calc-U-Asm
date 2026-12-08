@@ -16,7 +16,8 @@ set -eu
 
 MIRROR=${CUASM_SHA1_MIRROR:-git@github.com:tinue/Calc-U-Asm-sha1.git}
 MIRROR_READ=${CUASM_SHA1_MIRROR_READ:-https://github.com/tinue/Calc-U-Asm-sha1.git}
-cd "$(git rev-parse --show-toplevel)"
+# This repository, wherever it is run from (the consumers' pin scripts run it).
+cd "$(dirname "$0")/.."
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
