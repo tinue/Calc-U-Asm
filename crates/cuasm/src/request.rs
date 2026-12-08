@@ -93,7 +93,7 @@ pub fn run(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Stri
 fn bad_request(msg: String) -> Value {
     let rendered = format!("cuasm: error: {msg}\n");
     json!({"ok": false, "exit": 2, "error": msg, "diagnostics": [], "rendered": rendered, "sources": [], "files": [],
-        "symbols": [], "references": [], "includes": []})
+        "program": null, "symbols": [], "references": [], "includes": []})
 }
 
 struct CallbackResolver<'a> {
