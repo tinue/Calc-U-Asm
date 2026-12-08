@@ -23,7 +23,9 @@ checks:
   - cargo fmt --check
   - cargo clippy --all-targets --locked -- -D warnings
   - cargo clippy --no-default-features -p cuasm --all-targets --locked -- -D warnings
+  - cargo clippy --no-default-features -p cuasm --features request --all-targets --locked -- -D warnings
   - cargo test --locked
+  - cargo test -p cuasm --features request --locked   # the request/answer API (cuasm-wasm, sharpdx's cuasm_assemble)
   - CUASM_FUZZ_SECS=60 cargo test --release --locked fuzz_no_panic
   - cargo build --release --locked
   - python3 oracle/m0_dumps.py          # gate 0 (M0): 69 corpus dumps IDENTICAL

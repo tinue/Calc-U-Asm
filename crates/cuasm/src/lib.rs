@@ -21,6 +21,8 @@ mod loadable;
 pub mod machine;
 mod md5;
 mod parser;
+#[cfg(feature = "request")]
+pub mod request;
 
 #[cfg(test)]
 mod tests;

@@ -131,6 +131,28 @@ enum Kind {
     Unknown,
 }
 
+impl Kind {
+    /// The rank of the name among a word's names (lower goes first).
+    fn word_rank(self) -> u8 {
+        match self {
+            Kind::Label | Kind::Unknown => 0,
+            Kind::Const(Written::Word) => 1,
+            Kind::Const(Written::Byte) => 3,
+            Kind::Const(Written::NoWidth | Written::NotKnown) => 2,
+        }
+    }
+
+    /// The rank of the name among a port's names; `None`: it names no port.
+    fn port_rank(self) -> Option<u8> {
+        match self {
+            Kind::Const(Written::Byte) => Some(0),
+            Kind::Const(Written::NoWidth) => Some(1),
+            Kind::Const(Written::Word) => Some(2),
+            _ => None,
+        }
+    }
+}
+
 /// How a constant's value is written in its source: `0x15` (≤ 2 hex digits, ≤ 8 binary digits, a character) is a
 /// byte, `0x0015` (3–4 hex digits, 9–16 binary digits) a word; a decimal number or an expression has no width. A
 /// `.dbg.json` does not say.
@@ -152,7 +174,6 @@ impl Written {
         match (digits("0x", 16), digits("0b", 2)) {
             (Some(1..=2), _) | (_, Some(1..=8)) => Written::Byte,
             (Some(3..=4), _) | (_, Some(9..=16)) => Written::Word,
-            _ if t.len() >= 3 && t.starts_with('\'') && t.ends_with('\'') => Written::Byte,
             _ => Written::NoWidth,
         }
     }
@@ -184,15 +205,15 @@ impl Written {
 /// `.dbg.json` constant as one without a width that names no ports (it does not say how the value is written).
 #[derive(Default)]
 struct NameTable {
-    by_addr: BTreeMap<u16, Vec<(String, u8)>>,
-    ports: BTreeMap<u8, Vec<(String, u8)>>,
+    by_addr: BTreeMap<u16, Vec<(String, Kind)>>,
+    ports: BTreeMap<u8, Vec<(String, Kind)>>,
     seen: HashSet<String>,
 }
 
-/// Inserts `name` after the names of the same or a better rank (lower is better).
-fn rank_in(list: &mut Vec<(String, u8)>, name: &str, rank: u8) {
-    let at = list.iter().position(|&(_, r)| r > rank).unwrap_or(list.len());
-    list.insert(at, (name.to_string(), rank));
+/// Inserts `name` after the names of the same or a better `rank` (lower is better).
+fn rank_in(list: &mut Vec<(String, Kind)>, name: &str, kind: Kind, rank: impl Fn(Kind) -> u8) {
+    let at = list.iter().position(|&(_, k)| rank(k) > rank(kind)).unwrap_or(list.len());
+    list.insert(at, (name.to_string(), kind));
 }
 
 impl NameTable {
@@ -205,21 +226,10 @@ impl NameTable {
         if !ident || cpu.is_register(name) || !self.seen.insert(name.to_string()) {
             return;
         }
-        let word = match kind {
-            Kind::Label | Kind::Unknown => 0,
-            Kind::Const(Written::Word) => 1,
-            Kind::Const(Written::Byte) => 3,
-            _ => 2,
-        };
-        rank_in(self.by_addr.entry(addr).or_default(), name, word);
-        let port = match kind {
-            Kind::Const(Written::Byte) => 0,
-            Kind::Const(Written::NoWidth) => 1,
-            Kind::Const(Written::Word) => 2,
-            _ => return,
-        };
-        if let Ok(p) = u8::try_from(addr) {
-            rank_in(self.ports.entry(p).or_default(), name, port);
+        rank_in(self.by_addr.entry(addr).or_default(), name, kind, Kind::word_rank);
+        if let (Some(_), Ok(p)) = (kind.port_rank(), u8::try_from(addr)) {
+            // Only names with a port rank get here.
+            rank_in(self.ports.entry(p).or_default(), name, kind, |k| k.port_rank().unwrap_or(u8::MAX));
         }
     }
 
@@ -240,7 +250,7 @@ impl NameTable {
 
     /// `name` (of `addr`) was written as a byte in its source (`P_SERU = 0x15`).
     fn byte_written(&self, addr: u16, name: &str) -> bool {
-        self.by_addr.get(&addr).into_iter().flatten().any(|(n, r)| n == name && *r == 3)
+        self.by_addr.get(&addr).into_iter().flatten().any(|(n, k)| n == name && *k == Kind::Const(Written::Byte))
     }
 
     fn port(&self, port: u8) -> Option<&str> {
@@ -508,11 +518,8 @@ fn text_out(a: &Args, image: &[u8], from: u32, to: u32, items: &[Item], names: &
         let list = names.all(addr).filter(|n| at.is_some() || used[&addr].contains(*n));
         for name in list {
             // A constant keeps its source's width, so the output read as `--names` ranks it the same.
-            let mut line = if names.byte_written(addr, name) {
-                format!("{name:<16} = 0x{addr:02X}")
-            } else {
-                format!("{name:<16} = 0x{addr:04X}")
-            };
+            let digits = if names.byte_written(addr, name) { 2 } else { 4 };
+            let mut line = format!("{name:<16} = 0x{addr:0digits$X}");
             if let Some(at) = at {
                 line = format!("{line:<28}; inside the instruction at {at:04X}");
             }

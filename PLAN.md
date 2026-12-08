@@ -832,6 +832,10 @@ expansions stays in the library, so M2 and M3 reach these features with no chang
 
 **Cleanup (the end of M3, before M4; decided 2026-12-07)**
 
+**Version 0.9.0 (decided 2026-12-08):** after M7 nothing planned adds features to cuasm or the SDK, only this
+cleanup and fixes. So M7 releases cuasm 0.7.0 and the SDK 0.5.0, and the next cycle of both starts as 0.9.0
+(`release --next --version 0.9.0`), the first step of the cleanup. Not done by M7's end; still open.
+
 Every CPU has switched and its gates are frozen, so the old toolchains go completely; nobody keeps them working or
 checks out a repo for them:
 
@@ -853,7 +857,9 @@ checks out a repo for them:
 Release chain: cuasm (M4) → sharpdx pins it and releases (M5) → Calc-U re-pins sharpdx (M6); the SDK re-pins cuasm
 as before. **SHA-1 mirror (decided 2026-12-08):** this repository is SHA-256, which Cargo cannot fetch, so
 Rust consumers depend on `github.com/tinue/Calc-U-Asm-sha1` (`main` and the `v*` tags, rebuilt deterministically by
-`tools/sha1-mirror.sh`); run it after every `release --release`. Work starts on `dev-0.5.0` after the 0.4.0 release.
+`tools/sha1-mirror.sh`); run it after every `release --release`. Retire it when stable Cargo fetches SHA-256 repositories (checked 2026-12-08 with Cargo 1.100.1: the default
+libgit2 path, `net.git-fetch-with-cli` and nightly `-Zgitoxide` all fail; tracked in rust-lang/cargo#14942, which
+waits for libgit2 v2 through git2 0.22, now at rc.1, and the draft cargo#16939, first behind a nightly `-Zgit=sha256`). Work starts on `dev-0.5.0` after the 0.4.0 release.
 
 Today disassembly happens in three places, none of them cuasm: ROM-Dev's Python (`sc61860.py`, `lh5801.py`;
 `build.py` through z80dasm), Calc-U's C++ (`Sc61860Decoder`, `LH5801Disassembler`, `Z80Disassembler`, in sc61, sdas
@@ -917,6 +923,9 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the c
 - The cuasm crate builds for `wasm32-unknown-emscripten` inside sharpdx's Web build (so far it is built only for
   `wasm32-unknown-unknown`); cuasm adds that target to its own checks.
 - sharpdx's release builds the five platforms plus `libsharpdx-wasm.a` as today, with `SHA256SUMS`.
+- **Done 2026-12-08:** sharpdx workspace split (`44f10af`), `asm` feature with `cuasm_decode`/`cuasm_version`
+  (`e881ee9`; cuasm from the SHA-1 mirror, §11 M4 note), released v0.4.4; cuasm's `release.yaml` builds for
+  `wasm32-unknown-emscripten` (`d198c26`). sharpdx v0.4.5 follows cuasm 0.6.0 (undocumented `vej 0xF8..0xFE`).
 
 **M6: the consumers switch decoders**
 
@@ -935,6 +944,10 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the c
   `cuasm-gate-z80.py` 15/15, `cuasm-gate-lh5801.py` 8/8, the PC-1403 `cuasm-gate.py` all, the committed sources
   unchanged (a diff is reviewed with the user before committing); then nothing to export to the SDK.
 - **Docs:** the sharp skill's `references/toolchain.md` and `pc1600-disassembly.md` (no z80dasm).
+- **Done 2026-12-08:** Calc-U `main` (`7ea67775`, then `7c6880d9` with libsharpdx 0.4.5): both debuggers decode with
+  cuasm, the old decoders and the parity tests gone, `Sc61860Opcodes.inc`/`gen_opcodes.py` kept as cycle counts only;
+  ROM-Dev PC-1600 (`dc8ea56`, `61b561a`) and PC-1403 (`18f389e`) decode with `cuasm disasm`, committed sources
+  unchanged; the sharp skill updated. Calc-U's product rules beyond cuasm: Z80 DD/FD + non-index opcode as one line.
 
 **M7: `.asm` loads everywhere, and ROM debug files**
 
@@ -942,7 +955,33 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the c
   diagnostics printed as cuasm prints them.
 - **Calc-U:** `sharpdx-ffi` adds `cuasm_assemble`/`cuasm_free` (§7); opening a `.asm` goes through the same load call
   as BASIC source; a mini-assembler in the debugger console. sharpdx releases, Calc-U re-pins.
+- **Calc-U, one Load Program… (decided 2026-12-08):** File ▸ Load BASIC Program… and Load Machine Code… become one
+  **Load Program…**, beside Load Preset… and Examples (Load Preset stays: a preset replaces the machine). Its file
+  dialog hands the file to the same `open` path a drop takes (`docs/formats/opening.md`): the content decides the
+  kind (`.bas` text or tokenized, `.bin` with or without a header, `.asm` assembled by cuasm, `.tap` on the 1403;
+  content over extension), then the existing flows run without their file dialog (address dialog for a `.bin` without
+  a load address, the picker for a container of several programs). A preset chosen there is refused ("use Load
+  Preset…"). One filter per product ("Programs (…)" + All Files). The menu actions `load-basic-program`/`load-machine-code` become `load-program`; the harness
+  commands `load-basic`/`load-code` stay. Qt6 and Web (`ProgramLoading`, `useProgramLoading`), `opening.md`,
+  the products' docs and CHANGELOGs; the "use Load Machine Code" refusal text goes.
+- **Calc-U, one programs folder (with Load Program…):** `[folders] basic-programs` ("BASIC folder") and
+  `[folders] machine-code` ("Assembly folder") become one `[folders] programs` ("Programs folder"), in the
+  declaration (`settings::family::programFolders`, `Declaration.hpp`), the Settings dialog (one row), the INI and its
+  help (`08-settings.md` Folders table, `settings-keys.txt`, `settings_dialog_tests.cpp`). Migration when
+  `programs` is absent: read the old keys raw (undeclared keys stay in the file and `raw()` still reads them); a
+  `fixed:<folder>` beats a last-used folder; of two of the same sort `basic-programs` wins (no timestamps to choose
+  by); write `programs` and remove the two old lines (`IniDocument` gets a remove, touching only those lines).
+  A settings test covers each case (none, one, both last-used, one fixed, both fixed).
 - `.dbg.json` beside each ROM source in `disasm/`, read by `RomSource.cpp` when present, else the comments (decided).
+- **Mini-assembler (decided 2026-12-08):** in VS Code's Debug Console (DAP `evaluate`, context `repl`; the harness has
+  the same command): `asm ADDR insn[; insn…]` writes at once and prints `ADDR BYTES insn` per instruction; `asm ADDR`
+  alone starts a block, one source line per REPL line, each written as entered, until an empty line or `.`; a line
+  that fails is reported and the lines before it stay (`asm undo` takes them back). `ADDR` is an expression with
+  `poke`'s qualifiers. The CPU is the stopped thread's (`cpu=z80u` optional). The source is built in memory: `.cpu`,
+  the session's symbols as `NAME = 0x…`, `.org ADDR`, the lines; `cuasm_assemble` with `formats: "bin"`; a block's
+  labels become session symbols. Written through `DapTargets::poke` only when stopped and every cell is writable;
+  then a `memory` event. `asm undo` / `asm undo all`, records dropped on launch/reset; a written listing line goes
+  stale. `docs/DAP.md` gains "Debug Console commands".
 
 ---
 
