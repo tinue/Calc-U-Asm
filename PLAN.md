@@ -982,6 +982,12 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the c
   labels become session symbols. Written through `DapTargets::poke` only when stopped and every cell is writable;
   then a `memory` event. `asm undo` / `asm undo all`, records dropped on launch/reset; a written listing line goes
   stale. `docs/DAP.md` gains "Debug Console commands".
+- **Done 2026-12-08:** cuasm `cuasm::request` (feature `request`; cuasm-wasm a wrapper) → v0.7.0; sharpdx
+  `cuasm_assemble`/`cuasm_free`, `sde convert/put X.asm`, the `[patch]` (one sharpdx) → v0.4.6; Calc-U (libsharpdx
+  0.4.6): one Load Program… and `[folders] programs` with migration, `.asm` loads through cuasm, ROM sources read
+  their `.dbg.json`, the Debug Console's `asm` (ROM, I/O and unknown cells refused without a probing store); ROM-Dev
+  writes and checks `X.dbg.json` beside each ROM source, exported to the SDK (v0.5.0, pins cuasm v0.7.0). Open: a
+  GUI-loaded `.asm` gets no debug info (needs design).
 
 ---
 
