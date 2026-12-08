@@ -5,10 +5,10 @@ by cuasm, must give the same bytes, or be refused by both.
 Cases, each a one-instruction source at 0x4000; operands are plain numbers, so the line is the same in both syntaxes
 (sdas gets `.area CODE (ABS)` + `.org`, cuasm `.cpu lh5801` + `.org`), except a branch target: `$ + k` for cuasm,
 `. + k` for sdas, which refuses a number there ("Branches Must Target A Symbol In The Same Area"):
-- every row of tables/lh5801.toml (the undocumented V rows too: sdas lacks them), with each value operand at 0, its
+- every row of tables/lh5801.toml (the undocumented rows too: sdas lacks them), with each value operand at 0, its
   maximum and maximum + 1, and -1 for a byte;
 - branches with distances 0, 1, 255 and 256 from the next instruction, forward and backward;
-- `vej` with every even vector C0..F6, and C1, BE, F8.
+- `vej` with every even vector C0..FE (F8..FE undocumented: sdas refuses them), and C1, BE.
 
 Disagreements must be on the written allow-list below, each with its reason; any other one fails the gate, and so
 does an allow-list entry that no longer occurs.
@@ -36,6 +36,8 @@ ORG = 0x4000
 
 
 UNDOC_WHY = "an undocumented V-register opcode: sdaslh5801 does not know it, cuasm has it (lh5801.py's UNDOC)"
+VEJ_WHY = ("an undocumented vej vector (F8..FE, Jeff Birt's tables, Calc-U-1600's core): sdaslh5801 does not know "
+           "it, cuasm has it (lh5801.py's UNDOC)")
 # Known disagreements, line -> reason. Filled from the rows below and the cases that follow.
 ALLOW = {}
 # sdas truncates an out-of-range byte or word silently on most forms (0x100 -> 00, 0x10000 -> 0000) and refuses it
@@ -80,7 +82,10 @@ def cases():
     out = []
     for page, code, mnem, ops, dir_, undoc in rows():
         if ops == ["vej"]:
-            out += [f"vej 0x{v:02X}" for v in [*range(0xC0, 0xF8, 2), 0xC1, 0xBE, 0xF8]]
+            if undoc:                   # the second range row (F8..FE): its cases come with the first
+                continue
+            out += [f"vej 0x{v:02X}" for v in [*range(0xC0, 0x100, 2), 0xC1, 0xBE]]
+            ALLOW.update({f"vej 0x{v:02X}": VEJ_WHY for v in range(0xF8, 0x100, 2)})
             continue
         for v in variants(page, ops, dir_):
             line = f"{mnem} {v}".strip()

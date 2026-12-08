@@ -14,8 +14,9 @@
 #                                         `dir = "back"`: target = next - n (next = the following instruction).
 #                                         A mnemonic with both rows picks the direction from the target (0: fwd)
 #   vec                                   a byte: the vector FFxx that vmj and the conditional vector calls take
-#   vej                                   vej: the opcode is the (even) vector C0..F6 itself; `last` ends the range
-# `undoc = true`: an undocumented opcode (the V register), after Jeff Birt's "Sharp lh5801 Opcode Tables.xlsx".
+#   vej                                   vej: the opcode is the (even) vector C0..FE itself; `last` ends the range
+# `undoc = true`: an undocumented opcode (the V register, `vej` F8..FE), after Jeff Birt's "Sharp lh5801 Opcode
+# Tables.xlsx".
 # lh5803 is an alias of this table (PLAN decision 11).
 
 op = [
@@ -234,6 +235,7 @@ op = [
   { page = 0x00, code = 0xF1, mnem = "aex", ops = "" },
   { page = 0x00, code = 0xF5, mnem = "tin", ops = "" },
   { page = 0x00, code = 0xF7, mnem = "cin", ops = "" },
+  { page = 0x00, code = 0xF8, last = 0xFE, mnem = "vej", ops = "vej", undoc = true },
   { page = 0x00, code = 0xF9, mnem = "rec", ops = "" },
   { page = 0x00, code = 0xFB, mnem = "sec", ops = "" },
   { page = 0xFD, code = 0x01, mnem = "sbc", ops = "#(x)" },

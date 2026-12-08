@@ -56,6 +56,9 @@ checks:
   # wasm-bindgen CLI and node (tools/build-wasm.sh says how)
   - tools/build-wasm.sh
   - node oracle/m1c_wasm.js
+  # M5: the library as sharpdx-ffi's feature `asm` builds it for Calc-U's Web engines (needs the
+  # wasm32-unknown-emscripten target and emsdk's emcc on PATH)
+  - cargo build -p cuasm --no-default-features --release --locked --target wasm32-unknown-emscripten
   # PLAN §8.2: ROM-Dev's sc61860.py cuasm emitter: 47/47 assemble to the dumps and equal the converter's output
   - CUASM=target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1403/PC-1403-ROM-Dev/disasm/tools/cuasm-gate.py"
   # The same for PC-1600-ROM-Dev's emitters: lh5801.py 8/8 (PC-1500, CE-150, CE-158, LH5803), build.py 15/15 (Z80)
