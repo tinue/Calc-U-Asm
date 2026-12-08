@@ -33,6 +33,10 @@ repository describes and contains only what is there now. Version 0.9.0 for cuas
   for the user's manual tests.
 - Committed: `TODO.md` here (new), the SDK's `TODO.md` (rewritten), the SDK's `MANUAL-TESTS.md`; the SDK's
   `PLAN.md` is removed.
+- **Every assembly source and listing in every repository is cuasm syntax** (user, 2026-12-08), examples, docs'
+  code blocks and the published ROM disassemblies (PC-1403-ROM, PC-1500-ROM, PC-1600-ROM) included. Only
+  externally sourced material keeps its dialect: the `*-Material` repositories and PC-1600-ROM-Dev's `upstream/`.
+  Calc-U's ROM-source reader then reads cuasm sources only.
 - Breaking for SDK projects written for the old assemblers: a clear CHANGELOG entry that names `cuasm convert`.
 
 ## Steps
@@ -51,6 +55,9 @@ CHANGELOGs and mentions the report justifies.
 | 2 | **PC-1403-ROM-Dev, PC-1600-ROM-Dev:** old emitters, `build-sc61.sh` and the other oracle builds, `cuasm-gate*.py`, `disasm/build/sdas/`, unused tools; READMEs, STATUS, TODO files | generators' `--verify` with cuasm, `dbgjson.py --check`, regenerated sources and exports byte-identical with the SDK's `machines/*` |
 | 3 | **Calc-U-SDK:** `install.sh` (cuasm only, no `--oracles`), `toolchain/bin`, templates, `tools/check`, the extension (`cuasm` language by extension; zasm/sdas matchers and settings go), docs, CLAUDE.md/AGENTS.md, CHANGELOG, `PLAN.md` | `./install.sh --tools-only` in a fresh clone, `tools/check` 0 failures, the extension's unit tests (never `python/run_tests.sh`) |
 | 4 | **Calc-U:** the sc61 `.lst`, sdas `.rst`, zasm `.lst` readers, their fixtures and parity tests; `docs/DAP.md`, help, product docs and CHANGELOGs | build and the Frequent group (`docs/test-groups.md`) of each product, the Web build |
+| 4b | **Calc-U and SDK:** the DAP `source` key goes; `symbols X.dbg.json` fixed | Frequent, DapTests, `tools/check` |
+| 4c | **Published ROM repos and Ref repos:** `disasm/`, dumpers, `romsum`, guides' code blocks in cuasm syntax | each source assembles to its dump/binary |
+| 4d | **Calc-U ROM-source reader** cuasm only; its fixtures cuasm | Frequent |
 | 5 | **sharpdx, the `sharp` skill, Calc-U-Site** | sharpdx `cargo test`/clippy; the skill and Site read through |
 | 6 | **Memories and `.claude` material** of the affected repositories; obsolete memory folders flagged for the user | read through |
 | 7 | **Proof:** fresh clones of cuasm, the SDK, both ROM-Devs and Calc-U, without PC-1403-Material and without old tools on PATH, pass every gate | as listed |
