@@ -441,8 +441,9 @@ the machine loads, wrapped by **sharpdx**:
   loads a loadable file directly (Calc-U links sharpdx already and can strip the header; `docs/DAP.md` first).
 - **Where it lives.** The library gets `Assembly::loadable(output, name: Option<&str>) -> Result<Loadable { bytes,
   extension }, Diagnostic>` (the Diagnostic at `Output::origin`, the output's `.org` or the macro call holding it)
-  behind a Cargo feature `loadable` (default on), so the CLI, the WASM build and the C ABI all have
-  it; an embedder that already has sharpdx (the emulators) can switch it off. The dependency is
+  behind a Cargo feature `loadable` (default on), so the CLI, the WASM build and sharpdx's C ABI (M5) all have
+  it. sde links it too (M7): `sde convert/put x.asm` call `Assembly::loadable`, so they write the same bytes as
+  `cuasm -f load`, with no second assembler or header writer. The dependency is
   `sharpdx = { git = "…/Sharp-Data-Exchange", tag = <its first GPL-3.0 release>, default-features = false }`,
   pinned like every other upstream. It adds `anyhow` and nothing else.
 - **One machine registry** (`machine.rs`, since 0.2.0): each `.machine` is one row with its CPU, the milestone that
@@ -523,7 +524,7 @@ impl Assembly {
 
 **Bindings.** Each binding is one JSON-in, JSON-out function, so the FFI surface stays small.
 
-- **C ABI** (`cuasm-ffi`, a cbindgen header, as with sharpdx): `cuasm_assemble(const char *request_json, cuasm_resolve_fn cb, void *ctx) → char *result_json`, plus `cuasm_free`. The result is `Assembly` serialized, with the bytes in base64. It never panics across the boundary (`catch_unwind`).
+- **C ABI: no `cuasm-ffi` of its own** (decided 2026-12-08, §9). cuasm's C functions live in **sharpdx's C ABI** (`sharpdx-ffi`, feature `asm`, M5) and ship in `libsharpdx.a`: `cuasm_decode` first (M5), then `cuasm_assemble(const char *request_json, cuasm_resolve_fn cb, void *ctx) → char *result_json` plus `cuasm_free` (M7). The result is `Assembly` serialized, with the bytes in base64. It never panics across the boundary (`catch_unwind`).
 - **WASM** (`cuasm-wasm`, `wasm32-unknown-unknown` with wasm-bindgen): the extension's binding (decided, §6.2). `assemble(requestJson, resolve)`, where `resolve` is a synchronous JS callback that returns an open editor's text, else the file's (`fs.readFileSync`); the result is returned as data, nothing is written. The `.wasm` and its JS glue are build output that goes into the `.vsix` (`package_vscode_extension.py` needs the `.wasm` content type). The extension keeps "no build step" for its own JS.
 - **CLI** (`cuasm`) is a file-system resolver plus argument parsing:
 
@@ -531,6 +532,7 @@ impl Assembly {
   cuasm [--cpu C] [-I dir]… [-D N=v]… [-o FILE | -o BANK=FILE]… [--raw | -f bin|load|bin,load] [--name N]
         [--list] [--sym] [--debug] [-W…] src.asm
   cuasm convert --from sc61|sdas|zasm in.asm [-o out.asm]
+  cuasm disasm --cpu C in.bin [--org A] [--names FILE]… [--data A-B]… [--json] [--at A,…] [-o out.asm]   (M4)
   ```
 
 ---
@@ -597,7 +599,7 @@ So the first step in each generator is to pull its dialect into one emitter obje
 
 After that, `--verify` uses cuasm, the export scripts (`export-asm*.py`, `export-inc*.py`) write the new syntax, and the SDK gets the new `disasm/` and `include/` **by export, never by editing here** (CLAUDE.md).
 
-**Debugger ROM sources.** `RomSource.cpp` reads the `; AAAA bytes` comments and the MD5 header. The generators keep that comment convention, so ROM stepping keeps working without change. Shipping a `.dbg.json` beside each ROM source would be more robust, but it is postponed to M4 (decided); RomSource.cpp then reads it when present and falls back to the comments.
+**Debugger ROM sources.** `RomSource.cpp` reads the `; AAAA bytes` comments and the MD5 header. The generators keep that comment convention, so ROM stepping keeps working without change. Shipping a `.dbg.json` beside each ROM source would be more robust, but it is postponed to M7 (decided); RomSource.cpp then reads it when present and falls back to the comments.
 
 **The 16-character label limit** goes away with sc61. It shaped names: the full label written where `FAR_` + a name exceeded 16 characters. **The plan keeps every name unchanged until the switch is proven.** Lifting the limit (`resolve_far`, `LABEL_MAX`) changes include names, so it is a step of its own: **decided, right after M1** (M1b in §11).
 
@@ -632,8 +634,7 @@ zasm stays the Z80 assembler until M3 (the fourth milestone, Z80) is done, as yo
 ```
 crates/cuasm        the library: core + cpu/{sc61860,lh5801,z80} + tables/ (TOML → build.rs);
                     feature `loadable` (default) links sharpdx for §6.1
-crates/cuasm-cli    the binary `cuasm` (assemble, convert)
-crates/cuasm-ffi    staticlib + cbindgen header           (M4)
+crates/cuasm-cli    the binary `cuasm` (assemble, convert, disasm from M4)
 crates/cuasm-wasm   wasm-bindgen package for VS Code       (M1c)
 oracle/             sweep generators, corpus runner (finds the ROM-Dev and SDK checkouts beside it)
 ```
@@ -648,10 +649,11 @@ oracle/             sweep generators, corpus runner (finds the ROM-Dev and SDK c
 
 | Consumer | How |
 |---|---|
-| **sharpdx** | not a consumer but a dependency: cuasm pins a sharpdx tag for the loadable files (§6.1). |
+| **sharpdx** | a dependency **and**, from M5, a consumer, without a cycle (decided 2026-12-08). The repo becomes a workspace of three crates: `sharpdx` (lib: formats, headers, tokenizer; depends on nothing of ours), `sharpdx-ffi` (staticlib `libsharpdx.a`, the C ABI) and `sde` (bin). cuasm depends on the `sharpdx` lib (§6.1); `sharpdx-ffi` (feature `asm`) and `sde` depend on cuasm. A `[patch]` for sharpdx's git URL in that workspace makes cuasm use the workspace's own `sharpdx`, so one copy is compiled. Today it is one package (lib, `ffi` module and the `sde` bin together), which would make the cycle `sharpdx → cuasm → sharpdx`; hence the split. |
 | **SDK** | `install.sh` pins a commit and runs `cargo build --release --locked` into `toolchain/bin/cuasm`. **Decided:** with cargo present it builds from the pinned commit (`cargo build --release --locked`); otherwise it downloads that version's release binary and checks its SHA-256 (as Calc-U does for sharpdx). So cuasm's release workflow builds macOS arm64 (signed, notarized, also as a `.pkg`), Linux x86_64/arm64 and Windows x86_64/arm64 from M1 on, with `SHA256SUMS`. `tools/check` and the templates use it. |
 | **Extension** | **The WASM build** (decided, §6.2): assembly in memory from the editor's text, diagnostics while typing, programs loaded over DAP, edit and continue. Only until M1c it runs `cuasm … --debug` as a process task (no shell, so Windows works) and passes `listing: X.dbg.json`; the program stays for builds from the command line, `tools/check` and scripts. |
-| **Emulators** | Read `.dbg.json` through a new entry in the `ListingFormats` table (C++, `DapJson` is there). From M4 (decided) they also **link the library** through its C ABI, vendored like sharpdx (static libraries per platform plus `wasm32-unknown-emscripten`), for in-app assembly: Open a `.asm`, a mini-assembler in the debugger console. |
+| **Emulators** | Read `.dbg.json` through a new entry in the `ListingFormats` table (C++, `DapJson` is there). They reach the library **only through `libsharpdx.a`**, the one Rust static library they link (decided 2026-12-08): two Rust staticlibs in one program each carry their own Rust std and runtime symbols, which breaks or makes fragile the link on Linux, Windows and Emscripten. So `vendor/sharpdx/` gets a new tag and `SharpDx.{hpp,cpp}` grows; there is no `vendor/cuasm/`. Uses: the disassembler (M6, replacing the three C++ decoders), then opening a `.asm` through the same load call as BASIC source and a mini-assembler in the debugger console (M7). |
+| **sde** | From M7: `sde convert x.asm` and `sde put x.asm` assemble through the cuasm library (`Assembly::loadable`), the same bytes as `cuasm -f load`. Only `-I` and `--name` are passed through; listings, `--debug` and the other options stay with the `cuasm` program. |
 | **Test kit** | Calls the CLI, or loads `.bin` + `.dbg.json` that the user built. |
 | **ROM-Dev** | Its generators' `--verify` calls `cuasm` (from the SDK's `toolchain/bin` or `$CUASM`). |
 
@@ -847,10 +849,92 @@ checks out a repo for them:
 - **Proof:** a fresh checkout of cuasm, the SDK, ROM-Dev and Calc-U without PC-1403-Material and without any old
   assembler on PATH passes every gate, `tools/check` and Calc-U's tests.
 
-**M4: embedding and ROM debug files**
+**The milestones after M3 (re-planned 2026-12-08).** One decoder, in cuasm, and one Rust library in Calc-U.
+Release chain: cuasm (M4) → sharpdx pins it and releases (M5) → Calc-U re-pins sharpdx (M6); the SDK re-pins cuasm
+as before. Work starts on `dev-0.5.0` after the 0.4.0 release.
 
-- The C ABI library (`cuasm-ffi`) vendored into Calc-U like sharpdx, with in-app assembly (decided).
-- `.dbg.json` beside each ROM source in `disasm/`, read by `RomSource.cpp` (decided).
+Today disassembly happens in three places, none of them cuasm: ROM-Dev's Python (`sc61860.py`, `lh5801.py`;
+`build.py` through z80dasm), Calc-U's C++ (`Sc61860Decoder`, `LH5801Disassembler`, `Z80Disassembler`, in sc61, sdas
+and zasm syntax) and nothing in cuasm. **Goal:** cuasm owns the only decoder, its output is cuasm syntax that
+reassembles byte-identically, and Calc-U and ROM-Dev use it. ROM-Dev's `.ann` tracing stays in Python.
+
+**The invariant.** For every byte sequence, under the same `.cpu`: `assemble(render(decode(bytes))) ==
+bytes[..len]`. Whatever cannot round-trip is written `.db 0x.., 0x.. ; <mnemonic>` and flagged: SC61860 unknown
+opcodes and alternative duplicates (`nopw` 4D and the like, as `sc61860.py`'s `CUASM_ALT`), LH5801 branches whose
+direction does not reassemble (a zero-distance backward branch), LH5801 undocumented rows `.cpu lh5801` cannot
+assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0)`. Every gate below checks it.
+
+**M4: disassembler (cuasm only; release 0.5.0)**
+
+- **z80u.** `tables/z80.toml` gains the undocumented rows with `undoc = true` (`ixh`/`ixl`/`iyh`/`iyl` forms, `sll`,
+  `out (c), 0`, `in (c)`, the DDCB/FDCB register copies such as `rlc (ix + d), b`, ED duplicates of
+  `neg`/`retn`/`im`; one assemblable row per mnemonic, the other duplicates decode to `.db`). `build.rs` carries
+  `undoc`; `cpu/z80.rs` accepts those rows only under `.cpu z80u`; `z80u` leaves `cpu::PLANNED`; `.machine pc1600`
+  accepts it. Gate: `oracle/m3_roundtrip.py` extended to the undoc rows against z80dasm and frozen; names
+  cross-checked against Calc-U's `Z80Disassembler.cpp` (what the emulator executes).
+- **The decoder in the library.** `crates/cuasm/src/disasm.rs`, re-exported from `lib.rs`: `Insn { len, mnem, ops:
+  Vec<Op>, flow: Flow, target, undoc, data }`, `Op` (registers, immediates, absolute and relative targets, memory
+  forms, vectors, `.case` entries), `Flow` mirroring Calc-U's `disasm::Flow` (`None, Jump, CondJump, Call,
+  CondCall, Vector, Return, CondReturn, Halt, Indirect`, so step over/out keep working; LH5801 `vej`/`vmj` give
+  `Vector` and the vector address, the caller resolves the handler). `decode(cpu, addr, bytes) -> Result<Insn,
+  Need>` and `render(cpu, &Insn, names)`; a `decode` method on the `Cpu` trait for each CPU, from the existing OPS
+  rows. `build.rs` also emits a 256-entry decode index per prefix page (Z80 0/CB/DD/ED/FD/DDCB/FDCB, LH5801 00/FD,
+  SC61860 with the `lp`/`cal` ranges expanded and `vej` C0..F6), undoes folded fields (Z80 `bit`/`rst`/`im`,
+  SC61860 `cal`/`lp`) and fails the build on a collision. Rendering: one printer per `Shape`, spellings as in
+  `docs/syntax.md`. Unit tests: every row decodes to itself, every page is covered (decoded or `.db`).
+- **`cuasm disasm`** beside `convert`: `cuasm disasm --cpu C IN.bin [--org A] [--from A] [--to B] [--names
+  FILE]… [--data A-B]… [--json] [--at A,B,…] [-o OUT.asm]`. Names from a `.sym`, a cuasm `.inc` or a `.dbg.json`.
+  Linear sweep, no tracing. Text: a `.cpu`/`.org` header, `label: insn ; AAAA BYTES` lines (the trailing-comment
+  form `RomSource.cpp` and the ROM sources use), reassembling byte-identically. `--json`: one object per
+  instruction `{addr, len, bytes, text, mnem, ops, flow, target, undoc, data}`; `--at` decodes only there (ROM-Dev's
+  interface). CLI tests and a golden case.
+- **Gates** (frozen like M1–M3, in `release.yaml`): (1) exhaustive round trip, every opcode × sampled operands,
+  all prefixes, `lh5801`, `lh5803`, `sc61860`, `z80`, `z80u`; (2) against the frozen oracles (`m3_roundtrip`'s
+  z80dasm answers, `m2_roundtrip`'s `lh5801.py` answers, the Ref CSV): same mnemonic, operands, length, target;
+  (3) corpus: every instruction line of the SDK's `machines/*/disasm/**/*.asm`, decoded from its trailing comment
+  and rendered with that file's names, equals the line up to white space; disagreements listed, the allow-list
+  reviewed.
+- **Docs:** README, `docs/syntax.md` (a "Disassembler" section, `.cpu z80u`), CHANGELOG. Release 0.5.0; the SDK
+  re-pins.
+
+**M5: one Rust library (sharpdx repo)**
+
+- sharpdx becomes a workspace: `sharpdx` (lib), `sharpdx-ffi` (staticlib, `libsharpdx.a`), `sde` (bin), with the
+  `[patch]` that keeps one sharpdx (§9). The C ABI's current functions, header name and `libsharpdx.a` stay as they
+  are, so Calc-U changes nothing until it re-pins.
+- `sharpdx-ffi` gains a feature `asm` (on in Calc-U's builds) that depends on the cuasm crate pinned at 0.5.0 and
+  adds to `sharpdx.h`: `int cuasm_decode(const char *cpu, uint16_t addr, const uint8_t *bytes, size_t n, const
+  char *(*name)(void *ctx, uint16_t), void *ctx, cuasm_insn *out)` (`len`, `flow`, `target`, `has_target`,
+  `undoc`, `data`, `text[64]`) and a version call.
+- The cuasm crate builds for `wasm32-unknown-emscripten` inside sharpdx's Web build (so far it is built only for
+  `wasm32-unknown-unknown`); cuasm adds that target to its own checks.
+- sharpdx's release builds the five platforms plus `libsharpdx-wasm.a` as today, with `SHA256SUMS`.
+
+**M6: the consumers switch decoders**
+
+- **Calc-U** (after M5): re-pin `vendor/sharpdx/`; the `SharpDx` wrapper fills `disasm::Decoded` from `cuasm_insn`,
+  reading up to 4 bytes through the existing `FetchFn` (or a history entry's cells for `decodeWith`) and passing
+  `SymbolFn` as the name callback; LH5801 vectors resolved through FFxx as today. `SharpDebugging.cpp` (1600) and
+  `Sc61860Debugging.cpp` (1403) call it; Calc-U-1403 links `libsharpdx.a` if it does not yet. Before deleting: a
+  one-off parity test of old against new over all opcodes on length, flow and target (text differs by dialect).
+  Then `Sc61860Decoder.*`, `Sc61860Opcodes.inc`, `tools/gen_opcodes.py`, `LH5801Disassembler.*` and
+  `Z80Disassembler.*` go; `disasm_tests.cpp`/`decoder_tests.cpp` are ported. `docs/DAP.md`: documents made on the
+  fly are cuasm syntax. Both products' CHANGELOGs.
+- **ROM-Dev** (after M4 already; it needs only the `cuasm` program): `build.py` replaces `run_z80dasm()` and its own
+  `decode()` with `cuasm disasm --json --at …`, one call per image; the `.blocks` files and z80dasm go
+  (`regenerate-disasm-pc1600.sh`, README). `lh5801.py` and `sc61860.py` take instruction text from cuasm; their own
+  decode stays for tracing unless the JSON's flow and target replace it with no change in output. Acceptance:
+  `cuasm-gate-z80.py` 15/15, `cuasm-gate-lh5801.py` 8/8, the PC-1403 `cuasm-gate.py` all, the committed sources
+  unchanged (a diff is reviewed with the user before committing); then nothing to export to the SDK.
+- **Docs:** the sharp skill's `references/toolchain.md` and `pc1600-disassembly.md` (no z80dasm).
+
+**M7: `.asm` loads everywhere, and ROM debug files**
+
+- **sde:** `sde convert x.asm` and `sde put x.asm` through `Assembly::loadable` (§9), with `-I` and `--name`;
+  diagnostics printed as cuasm prints them.
+- **Calc-U:** `sharpdx-ffi` adds `cuasm_assemble`/`cuasm_free` (§7); opening a `.asm` goes through the same load call
+  as BASIC source; a mini-assembler in the debugger console. sharpdx releases, Calc-U re-pins.
+- `.dbg.json` beside each ROM source in `disasm/`, read by `RomSource.cpp` when present, else the comments (decided).
 
 ---
 
@@ -865,6 +949,7 @@ checks out a repo for them:
 | Scope creep (linker, a macro language) | Conditions and plain text macros are in (2026-12-07), nothing beyond: no macro loops, string functions or relocation; anything else is a new decision. |
 | Generator emitters are tangled (`lh5801.py` `main()`) | Refactor first, behind the old dialect's own verify, before the second emitter. |
 | sharpdx changes a header format or its API | Pinned tag; the round-trip tests fail on drift; one owner for both. |
+| A release chain over three repos (cuasm → sharpdx → Calc-U, M4–M7) | Each step pins a tag; sharpdx's `[patch]` keeps one sharpdx in the build; Calc-U's parity test runs before the old decoders go. |
 | Release binaries for five platforms must be kept working | the release workflow tests, builds and smoke-tests them on every `-pre` tag; `install.sh` falls back to cargo. |
 
 ---
@@ -881,8 +966,8 @@ checks out a repo for them:
 | 5 | How the SDK gets it | `install.sh`: cargo when present, otherwise the SHA-256-checked release binary |
 | 6 | Conditional assembly | ~~none: `?=`, `-D` and `.assert` only~~ changed 2026-12-07: conditions (`.if`/`.ifdef` …, evaluated by the loader) and text macros, in M1b, spec first (§3.2, §3.4); `?=`, `-D`, `.assert` stay |
 | 7 | 16-character labels | lifted right after M1 (M1b) |
-| 8a | ROM source debug info | the comment convention through M3; `.dbg.json` beside each ROM source in M4 |
-| 8b | Emulators link cuasm | yes, in M4: C ABI vendored like sharpdx, for in-app assembly |
+| 8a | ROM source debug info | the comment convention through M3; `.dbg.json` beside each ROM source in ~~M4~~ M7 (2026-12-08) |
+| 8b | Emulators link cuasm | ~~yes, in M4: C ABI vendored like sharpdx, for in-app assembly~~ changed 2026-12-08: through `libsharpdx.a` only (decision 21); the decoder in M6, in-app assembly in M7 |
 | 9a | Case | lower-case mnemonics, registers and directives everywhere |
 | 9b | `$` | always the current address; no `$` hex |
 | 9c | Literals | `0x`, `0b`, decimal and chars only; no `%` binary |
@@ -902,6 +987,7 @@ checks out a repo for them:
 | 18 | Language features | M1e: go to definition, references, hover, include links, jumps into the ROM sources and a `cuasm` language, answered from the library's references through WASM; `.asm` shared with zasm/sdas only until M3 (2026-12-07) |
 | 19 | Releases in M1 | cuasm 0.2.0 only when M1 is finished, M1c to M1e included (2026-12-07) |
 | 20 | A project's files | only what the user writes is visible (2026-12-07). *Create Debug Project…* asks for the project's name, makes that subfolder with `main.asm` in it; one command (*Create Debug Project Here…* goes). No copy of the machine's include: the extension searches the SDK's `machines/<m>/include/` (a copy beside the source still wins). A `c1403.includeDirs` setting adds folders before the SDK's. No `launch.json`: F5 is "Debug current file". No preset for a program (the bundled one); a ROM extension's preset (the bus ROM plugged in) goes to `.calcu/`, its own `debug:` block deciding what is loaded. PC-1500/1600 keep copying their includes until M2/M3. Build outputs (`.bin`, `.dbg.json`, `.tap`) stay beside the source until M1d, then F5 writes none. Done in SDK `b504d13` |
+| 21 | One Rust library, one decoder (2026-12-08) | cuasm owns the only disassembler (M4), with the round-trip invariant; undocumented Z80 under `.cpu z80u`. No `cuasm-ffi`: sharpdx becomes a workspace (`sharpdx`, `sharpdx-ffi`, `sde`), `sharpdx-ffi` feature `asm` exposes cuasm, and Calc-U links only `libsharpdx.a` (M5, M6). sde assembles `.asm` through the cuasm library, never a second assembler (M7). The CLIs may overlap; the logic exists once (assembler in cuasm, headers in sharpdx) |
 
 **Still open:** nothing.
 
