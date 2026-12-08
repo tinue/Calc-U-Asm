@@ -58,6 +58,10 @@ checks:
   # The library as sharpdx-ffi's feature `asm` builds it for Calc-U's Web engines (needs the
   # wasm32-unknown-emscripten target and emsdk's emcc on PATH)
   - cargo build -p cuasm --no-default-features --release --locked --target wasm32-unknown-emscripten
+  # The ROM-Dev corpora regenerated with this cuasm: every source assembles to its dump, the includes and
+  # .dbg.json files are current, and nothing in the checkout changes
+  - export CUASM=$PWD/target/release/cuasm && cd "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1403/PC-1403-ROM-Dev" && python3 disasm/tools/sc61860.py all --verify && python3 disasm/tools/export-inc.py --check && git diff --exit-code
+  - export CUASM=$PWD/target/release/cuasm && cd "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1600/PC-1600-ROM-Dev" && tools/regenerate-disasm.sh && tools/export-inc-lh5801.py --check && tools/check-inc-lh5801.py --sources disasm/rom disasm/rom/*/*LH5803*.inc disasm/rom/pc1500/*.inc disasm/rom/ce15*/*.inc && git diff --exit-code
 
 release:
   # The signed + notarized `cuasm` from the macOS tarball goes into
