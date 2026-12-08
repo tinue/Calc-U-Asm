@@ -1,6 +1,9 @@
 # Changelog
 
 ## [0.6.0] - work in progress
+- The library is also checked for `wasm32-unknown-emscripten` (sharpdx's C library links it for Calc-U's Web
+  engines). Rust consumers fetch cuasm from its SHA-1 mirror `Calc-U-Asm-sha1` (Cargo cannot fetch this
+  SHA-256 repository); `tools/sha1-mirror.sh` updates it after a release.
 
 ## [0.5.0] - 2026-12-08
 - **Disassembler:** `cuasm disasm --cpu C IN.bin` turns a binary image back into cuasm source that reassembles to
