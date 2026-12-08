@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""M2, the tasm converter's proof (PLAN §8.2, decision 17): Jeff Birt's TASM sources, converted and assembled by
+"""The tasm converter's proof: Jeff Birt's TASM sources, converted and assembled by
 cuasm with each variant's flags, give the binaries committed in his repositories.
 
 The sources come from local clones of github.com/Jeff-Birt/Sharp_CE-158 and Sharp_PC-1500_ROM_Disassembly (no
 licence: they are read where they are, and nothing of them goes into this repository; the converted text and the
-outputs go to oracle/out/m2tasm and are removed unless --keep).
+outputs go to oracle/out/tasm and are removed unless --keep).
 
 - CE-158 ORIG (no flag): both banks (low then high, each 8000-9FFF) give `CE-158_ROM_ORIG.bin`. Each bank includes
   the other's `.exp` (TASM's `.EXPORT`): it is written from the other bank's `.sym`, and both banks are assembled
@@ -19,7 +19,7 @@ outputs go to oracle/out/m2tasm and are removed unless --keep).
 - PC-1500: `PC-1500_ROM-A0x.lh5801.asm` with `-D A01`, `-D A03`, `-D A04` gives `PC-1500_ROM-A0x.bin` (which equal
   the dumps in `Original_ROMs/`).
 
-Usage: oracle/m2_tasm.py [--cuasm PATH] [--src DIR] [--keep]
+Usage: oracle/convert_tasm.py [--cuasm PATH] [--src DIR] [--keep]
 Env:   CUASM_BIRT, the folder holding both clones (default ~/Development/3rdparty/jeff-birt)
 """
 
@@ -217,7 +217,7 @@ def main() -> int:
     if missing:
         print(f"no clone at {', '.join(missing)} (set CUASM_BIRT or --src)", file=sys.stderr)
         return 2
-    out = REPO / "oracle" / "out" / "m2tasm"
+    out = REPO / "oracle" / "out" / "tasm"
     shutil.rmtree(out, ignore_errors=True)
     g1, n1 = ce158(args.cuasm, repos["ce158"], out / "ce158")
     g2, n2 = pc1500(args.cuasm, repos["pc1500"], out / "pc1500")

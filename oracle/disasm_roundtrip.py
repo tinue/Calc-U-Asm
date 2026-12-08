@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M4 gate 1 (PLAN §11): the decoder's invariant, assemble(render(decode(bytes))) == bytes, over every opcode.
+"""The decoder's round trip: its invariant, assemble(render(decode(bytes))) == bytes, over every opcode.
 
 For each CPU (sc61860, lh5801, lh5803, z80, z80u) and each of its prefix pages (sc61860: one; lh5801/lh5803: 00 and
 FD; z80/z80u: 00, CB, DD, ED, FD, DD CB, FD CB) every opcode byte becomes a case: the prefix, the opcode and as
@@ -13,12 +13,12 @@ jumps that wrap around), the others at 0x4000. Each image is:
   decoded each opcode at its own address);
 - written by `cuasm disasm` as text and assembled again by `cuasm --raw`: the bytes must equal the image.
 
-Then the 69 corpus images of M0 (oracle/m0_dumps.py's list) take the same round trip: plain, with their own ROM
+Then the 69 corpus images (oracle/dumps.py's list) take the same round trip: plain, with their own ROM
 source as `--names` (where there is one), and the Z80 images under z80u as well.
 
-No oracle tool: the gate needs the release cuasm, and for the corpus part the dumps and sources M0 reads.
+No oracle tool: the gate needs the release cuasm, and for the corpus part the dumps and sources dumps.py reads.
 
-Usage: oracle/m4_roundtrip.py [--cuasm PATH] [-v]
+Usage: oracle/disasm_roundtrip.py [--cuasm PATH] [-v]
 Env:   CUASM_SHARP (default ~/Development/sharp), CUASM_SDK (default ../Calc-U-SDK beside this repo)
 """
 
@@ -28,7 +28,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-import m0_dumps
+import dumps
 from common import CUASM, run
 
 PAD = 6
@@ -107,16 +107,16 @@ def opcodes(cuasm, d: Path, verbose: bool):
 
 
 def corpus(cuasm, d: Path, verbose: bool):
-    """The M0 images: (runs, failures)."""
+    """The corpus images: (runs, failures)."""
     srcs = {}
-    for src in sorted((m0_dumps.ROM_DEV_1403 / "disasm" / "rom").rglob("*.asm")):
+    for src in sorted((dumps.ROM_DEV_1403 / "disasm" / "rom").rglob("*.asm")):
         srcs[src.stem] = src
     for machine in ("pc1500", "pc1600"):
-        root = m0_dumps.SDK / "machines" / machine / "disasm"
+        root = dumps.SDK / "machines" / machine / "disasm"
         for src in sorted(root.rglob("*.asm")):
             srcs[f"{machine}-" + str(src.relative_to(root).with_suffix("")).replace("/", "-")] = src
     runs = bad = 0
-    for name, cpu, dump, base, _md5 in m0_dumps.corpus():
+    for name, cpu, dump, base, _md5 in dumps.corpus():
         variants = [(cpu, [], "plain")]
         if cpu == "z80":
             variants.append(("z80u", [], "plain"))
@@ -142,7 +142,7 @@ def main() -> int:
         cases, bad_images = opcodes(a.cuasm, Path(d), a.v)
         runs, bad_runs = corpus(a.cuasm, Path(d), a.v)
     images = len(CPUS) * len(SAMPLES)
-    print(f"gate 1: {cases} opcode cases in {images - bad_images}/{images} images, "
+    print(f"round trip: {cases} opcode cases in {images - bad_images}/{images} images, "
           f"{runs - bad_runs}/{runs} corpus round trips")
     return 1 if bad_images or bad_runs else 0
 

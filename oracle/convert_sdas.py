@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""M2 gate 3 (PLAN §8.1): every LH5801/LH5803 corpus source, converted from sdas and assembled by cuasm, gives its dump.
+"""The sdas converter on the LH5801/LH5803 corpus: every source, converted from sdas and assembled by cuasm, gives
+its dump.
 
 The 8 sources are the SDK's `machines/pc1500/disasm/*/*.asm` (PC-1500 A01, A03, A04, CE-150, CE-158 low and high)
 and `machines/pc1600/disasm/{new,old}/PC1600-LH5803-C000-FFFF.asm`, in sdas's dialect, as the SDK's tag v0.2.0 has
-them (read with `git show`, nothing checked out: since the SDK's switch its sources are cuasm); their header names the dump
-and its MD5: `; ROM file: PC-1500-ROM/dumps/a03/PC-1500-A03.BIN  (MD5 …)`. Each is run through
+them (read with `git show`, nothing checked out: the SDK's current sources are cuasm); their header names the
+dump and its MD5: `; ROM file: PC-1500-ROM/dumps/a03/PC-1500-A03.BIN  (MD5 …)`. Each is run through
 `cuasm convert --from sdas` and assembled; the binary's MD5 must equal the header's, and so must the debug info's
 `outputs[].md5`. Outputs are not kept, unless --keep.
 
-Usage: oracle/m2_sdas.py [--cuasm PATH] [--keep] [NAME ...]
-Env:   CUASM_SDK (default ../Calc-U-SDK), CUASM_SDK_REF (default v0.2.0, the SDK's last sdas sources), CUASM_SHARP (default ~/Development/sharp; only to name the first
-       differing address)
+Usage: oracle/convert_sdas.py [--cuasm PATH] [--keep] [NAME ...]
+Env:   CUASM_SDK (default ../Calc-U-SDK), CUASM_SDK_REF (default v0.2.0, the SDK's last sdas sources), CUASM_SHARP
+       (default ~/Development/sharp; only to name the first differing address)
 """
 
 import argparse
@@ -35,7 +36,7 @@ def sources() -> list[tuple[str, str]]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cuasm", default=CUASM)
-    ap.add_argument("--keep", action="store_true", help="keep the converted sources and outputs in oracle/out/m2")
+    ap.add_argument("--keep", action="store_true", help="keep the converted sources and outputs in oracle/out/sdas")
     ap.add_argument("names", nargs="*", help="only these sources (`dir/stem`, e.g. new/PC1600-LH5803-C000-FFFF)")
     args = ap.parse_args()
 
@@ -45,7 +46,7 @@ def main() -> int:
     if not srcs:
         print(f"no sources under {SDK}/machines at {SDK_REF}", file=sys.stderr)
         return 2
-    return corpus_gate(args.cuasm, "sdas", srcs, REPO / "oracle" / "out" / "m2", 36, args.keep)
+    return corpus_gate(args.cuasm, "sdas", srcs, REPO / "oracle" / "out" / "sdas", 36, args.keep)
 
 
 if __name__ == "__main__":

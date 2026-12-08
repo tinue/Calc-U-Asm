@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M4 gate 3 (PLAN §11): the corpus. Every instruction line of the SDK's `machines/*/disasm/**/*.asm` (sc61860,
+"""The decoder on the corpus: every instruction line of the SDK's `machines/*/disasm/**/*.asm` (sc61860,
 lh5801, lh5803, z80: the ROM disassemblies, written by ROM-Dev's emitters) carries its address and bytes in a
 trailing comment, `insn ; AAAA  BYTES …`. Each file is assembled by cuasm (its symbols, from the debug info), its
 instruction lines' bytes (from the comments) are put at their addresses, and `cuasm disasm --cpu (the file's .cpu)
@@ -22,7 +22,7 @@ Anything else is a disagreement: listed, and the gate fails. Lines that are not 
 constants, labels, comments, and the SC61860 `.case` entries after `dtc`, which carry no address comment and which
 a linear decode does not reach: `decode_case` is the library's) are not compared.
 
-Usage: oracle/m4_corpus.py [--cuasm PATH] [-v]
+Usage: oracle/disasm_corpus.py [--cuasm PATH] [-v]
 Env:   CUASM_SDK (default ../Calc-U-SDK beside this repo)
 """
 
@@ -223,7 +223,7 @@ def main() -> int:
         print(f"UNUSED   allow-list class `{k}`: no line needs it any more")
     rule = sum(v for k, v in stats.items() if k.startswith("rule"))
     allowed = ", ".join(f"{k} {stats[k]}" for k in ALLOW)
-    print(f"gate 3: {stats['lines']} instruction lines in {stats['files']}/{len(files)} files: {stats['identical']} "
+    print(f"corpus: {stats['lines']} instruction lines in {stats['files']}/{len(files)} files: {stats['identical']} "
           f"identical, {stats['by value']} equal by value (name rule {rule}; allowed: {allowed}), "
           f"{len(listed)} disagreement(s)")
     return 1 if listed or unused or stats["files"] != len(files) else 0

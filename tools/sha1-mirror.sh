@@ -3,7 +3,7 @@
 # github.com/tinue/Calc-U-Asm-sha1. Cargo cannot fetch a SHA-256 repository, so Rust consumers
 # (sharpdx-ffi's feature `asm`) depend on the mirror: `cuasm = { git = MIRROR, tag = "vX.Y.Z" }`.
 #
-# Run after every `release --release` (PLAN §11, the release chain). The mirror is rebuilt from
+# Run after every `release --release`. The mirror is rebuilt from
 # scratch each time with `git fast-export | git fast-import`; that is deterministic, so the same
 # history gives the same SHA-1 commits and the push only adds the new release.
 #

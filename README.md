@@ -2,11 +2,11 @@
 
 One assembler for the [Calc-U-SDK](../Calc-U-SDK): SC61860, LH5801/LH5803 and Z80 in one syntax, with a listing,
 a `.SYMBOLS:` file and `calcu-asm-debug` JSON for the Calc-U debugger, and the disassembler that turns their machine
-code back into that syntax. The plan is in [PLAN.md](PLAN.md), the syntax in [docs/syntax.md](docs/syntax.md).
+code back into that syntax. The syntax is in [docs/syntax.md](docs/syntax.md).
 
-**Status: milestone M4 (0.5.0) done.** SC61860 (PC-1403), LH5801/LH5803 (PC-1500, the PC-1600's second
-CPU) and the Z80 (PC-1600) are done and released (M1–M3, 0.4.0). M4 adds the undocumented Z80 instructions
-(`.cpu z80u`), the decoder in the library (`cuasm::disasm`) and `cuasm disasm`; its three gates pass.
+CPUs: SC61860 (PC-1403), LH5801/LH5803 (PC-1500, the PC-1600's second CPU), Z80 (PC-1600; `.cpu z80u` adds the
+undocumented instructions). `cuasm convert --from sc61|sdas|tasm|zasm` rewrites a source written for another
+assembler into cuasm syntax.
 
 ## Build and use
 
@@ -74,7 +74,7 @@ instructions. What the decoder guarantees and how it spells things is in [docs/s
 | `crates/cuasm-wasm` | the library in WebAssembly for the SDK's VS Code extension: a thin wrapper: `assemble` calls `cuasm::request` |
 | `tools/build-wasm.sh` | builds it into `target/cuasm-wasm/` and `target/cuasm-wasm.tar.gz`, the release asset |
 | `crates/cuasm/tests/golden` | golden sources and their listing, debug info, symbols, diagnostics and bytes |
-| `oracle/` | checks against the corpora in the sibling repositories |
+| `oracle/` | checks against the corpora in the sibling repositories and the recorded answers of other assemblers and disassemblers (`oracle/expected/`) |
 
 ## Tests
 
@@ -82,18 +82,21 @@ instructions. What the decoder guarantees and how it spells things is in [docs/s
 cargo test                                   # unit and golden tests, a 2-second fuzz run
 CUASM_BLESS=1 cargo test golden              # rewrite the golden files (review the diff!)
 CUASM_FUZZ_SECS=3600 cargo test --release fuzz -- --nocapture   # the one-hour fuzz run
-cargo build --release && oracle/m0_dumps.py  # M0 proof: 69 corpus dumps as data-only sources, all IDENTICAL
-tools/build-wasm.sh && oracle/m1c_wasm.js     # M1c proof: the WASM build writes what the CLI writes
-python3 oracle/m4_roundtrip.py && python3 oracle/m4_oracles.py && python3 oracle/m4_corpus.py  # M4's three gates
+cargo build --release && python3 oracle/dumps.py   # 69 corpus dumps as data-only sources, all IDENTICAL
+tools/build-wasm.sh && node oracle/wasm.js           # the WASM build writes what the CLI writes
 ```
 
+The other scripts in `oracle/` (each says what it checks in its header), all of them listed in `release.yaml`'s
+`checks`: per CPU a sweep against an old assembler's recorded answers and a round trip through a decoder
+(`sc61860_*`, `lh5801_*`, `z80_*`), the converters on old corpora (`convert_*`), and the disassembler
+(`disasm_*`).
+
 `tools/build-wasm.sh` needs `rustup target add wasm32-unknown-unknown` and the wasm-bindgen CLI of the version
-`crates/cuasm-wasm/Cargo.toml` pins (`cargo install wasm-bindgen-cli --version … --locked`); `oracle/m1c_wasm.js`
+`crates/cuasm-wasm/Cargo.toml` pins (`cargo install wasm-bindgen-cli --version … --locked`); `oracle/wasm.js`
 needs node.
 
-`oracle/m0_dumps.py` and the M4 scripts run the release build. `m0_dumps.py` and `m4_roundtrip.py` need the
-ROM-Dev and SDK checkouts, `m4_corpus.py` the SDK's (`CUASM_SHARP`, default `~/Development/sharp`; `CUASM_SDK`,
-default `../Calc-U-SDK`).
+The oracle scripts run the release build. They read the ROM-Dev and SDK checkouts (`CUASM_SHARP`, default
+`~/Development/sharp`; `CUASM_SDK`, default `../Calc-U-SDK`).
 
 ## Licence
 

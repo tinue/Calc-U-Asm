@@ -15,7 +15,7 @@ Open items of cuasm. Items of the apps are in Calc-U's TODO files, the SDK's in 
   73/76/77, `nopw` CD/D3/D9). One name each, the duplicates decoded as `.db`, would make the tables simpler.
 - **Not publishable as a crate:** `crates/cuasm/build.rs` reads `../../tables/`; a crates.io package would need the
   tables inside the crate.
-- **SC61860 `.case` lines** are not covered by the disassembler's corpus gate (`oracle/m4_corpus.py`): they carry no
+- **SC61860 `.case` lines** are not covered by the disassembler's corpus gate (`oracle/disasm_corpus.py`): they carry no
   byte comment.
 
 ## With the apps

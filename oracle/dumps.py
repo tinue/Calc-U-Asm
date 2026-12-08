@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M0 proof (PLAN §11): every corpus dump, written as a data-only source, reassembles to its MD5.
+"""The dumps: every corpus dump, written as a data-only source, reassembles to its MD5.
 
 The corpus is found through the generated sources that stand for it, whose headers name each dump and its MD5:
 
@@ -7,12 +7,12 @@ The corpus is found through the generated sources that stand for it, whose heade
 - LH5801 and Z80: the SDK's `machines/pc1500|pc1600/disasm/**/*.asm` (8 + 14):
   `; ROM file: PC-1600-ROM/dumps/X.BIN  (MD5 …)`, load address from the first `org`.
 
-Each dump becomes a source in the new syntax that uses `.cpu none`, a constant and labels, `.bank` with `size=` and
+Each dump becomes a cuasm source that uses `.cpu none`, a constant and labels, `.bank` with `size=` and
 `base=`, `.org`, `.db` (hex, decimal, char and string items), and `.ds` for runs of zeros; runs of FF are left as
 gaps that the output's fill byte closes. The generated binary must have the header's MD5, and so must the
 `outputs[].md5` of the debug info.
 
-Usage: oracle/m0_dumps.py [--cuasm PATH] [--keep]
+Usage: oracle/dumps.py [--cuasm PATH] [--keep]
 Env:   CUASM_SHARP (default ~/Development/sharp), CUASM_SDK (default ../Calc-U-SDK beside this repo)
 """
 
@@ -90,7 +90,7 @@ def runs(data, value, minimum):
 def source(name, data, base):
     """The data-only source for one image."""
     lines = [
-        f"; {name}: data-only source written by oracle/m0_dumps.py",
+        f"; {name}: data-only source written by oracle/dumps.py",
         "        .cpu    none",
         f"BASE = 0x{base:04X}",
         f"SIZE = 0x{len(data):X}",
@@ -146,7 +146,7 @@ def main():
     ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
     ap.add_argument("--keep", action="store_true", help="keep oracle/out/")
     args = ap.parse_args()
-    out = REPO / "oracle" / "out" / "m0"
+    out = REPO / "oracle" / "out" / "dumps"
     out.mkdir(parents=True, exist_ok=True)
 
     images = corpus()

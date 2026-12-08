@@ -2,12 +2,13 @@
 # (https://github.com/tinue/ReleaseIt).
 #
 # There is no CI on push: the checks below run on this Mac before every
-# pre-release, gates 0-4 included (they need the sharp repositories, Calc-U
-# and Calc-U-SDK beside this one; no sc61: gates 1 and 4 are frozen, PLAN §8.1). The platform binaries and
-# cuasm-wasm.tar.gz are built only by .github/workflows/release.yml, triggered by the "vX.Y.Z-pre" tag push,
-# which also publishes the GitHub pre-release. Its macOS job Developer-ID-signs
-# and notarizes `cuasm` and builds a notarized .pkg; it needs the APPLE_*
-# repository secrets of .github/macos-signing.md.
+# pre-release (the oracle checks need the sharp repositories and Calc-U-SDK
+# beside this one; no old assembler: they read recorded answers). The platform
+# binaries and cuasm-wasm.tar.gz are built only by .github/workflows/release.yml,
+# triggered by the "vX.Y.Z-pre" tag push, which also publishes the GitHub
+# pre-release. Its macOS job Developer-ID-signs and notarizes `cuasm` and builds
+# a notarized .pkg; it needs the APPLE_* repository secrets of
+# .github/macos-signing.md.
 
 name: cuasm
 
@@ -28,44 +29,35 @@ checks:
   - cargo test -p cuasm --features request --locked   # the request/answer API (cuasm-wasm, sharpdx's cuasm_assemble)
   - CUASM_FUZZ_SECS=60 cargo test --release --locked fuzz_no_panic
   - cargo build --release --locked
-  - python3 oracle/m0_dumps.py          # gate 0 (M0): 69 corpus dumps IDENTICAL
-  - python3 oracle/m1_sweep.py          # gate 1: the SC61860 sweep against sc61's frozen answers
-  - python3 oracle/m1_sc61860.py        # gate 3: 47/47 images IDENTICAL
-  - python3 oracle/m1_gate4.py --check  # gate 4's inputs; the parity itself is Calc-U's cuasm_listing tests
-  # M2 (LH5801/LH5803): gate 1, the sweep against sdaslh5801's recorded answers; gate 2, every row of lh5801.py
-  # assembled and decoded again (it needs PC-1600-ROM-Dev beside, or $LH5801_PY)
-  - python3 oracle/m2_sweep.py
-  - python3 oracle/m2_roundtrip.py
-  - python3 oracle/m2_sdas.py           # gate 3: the 8 sdas sources (Calc-U-SDK beside), converted, IDENTICAL
-  - python3 oracle/m2_gate4.py --check  # gate 4's inputs (Calc-U beside); the parity is Calc-U-1600's cuasm_listing test
-  # M3 (Z80): gate 1, the sweep against zasm's recorded answers; gate 2, every row decoded again by z80dasm
-  # (recorded answers too)
-  - python3 oracle/m3_sweep.py
-  - python3 oracle/m3_roundtrip.py
-  - python3 oracle/m3_zasm.py           # gate 3: the 14 zasm sources (Calc-U-SDK beside, its tag v0.3.0), converted, IDENTICAL
-  - python3 oracle/m3_gate4.py --check  # gate 4's inputs (Calc-U beside); the parity is Calc-U-1600's cuasm_listing test
-  # M4 (the disassembler): gate 1, every opcode x sampled operands of each CPU and prefix page, and the 69 corpus
-  # images, through `cuasm disasm` and back; gate 2, the decoder against z80dasm's, lh5801.py's and the Ref CSV's
-  # recorded answers; gate 3, every instruction line of the SDK's ROM sources (Calc-U-SDK beside) decoded from
-  # its `; AAAA  bytes` comment equals the line (names, spellings: the script's rule and allow-list)
-  - python3 oracle/m4_roundtrip.py
-  - python3 oracle/m4_oracles.py
-  - python3 oracle/m4_corpus.py
-  # The tasm converter: Jeff Birt's CE-158 and PC-1500 TASM sources (read-only clones in
-  # ~/Development/3rdparty/jeff-birt, or $CUASM_BIRT), converted and assembled per variant: 8/8 IDENTICAL
-  - python3 oracle/m2_tasm.py
-  # M1c: the WASM build (the SDK extension's) writes what the CLI writes; needs the wasm32 target, the pinned
+  - python3 oracle/dumps.py             # the 69 corpus dumps as data-only sources: IDENTICAL
+  # The assembler: per CPU, a sweep of every instruction form with boundary operands against the old assembler's
+  # recorded answers, and a round trip of every table row through a recorded or independent decoder (lh5801.py
+  # needs PC-1600-ROM-Dev beside, or $LH5801_PY)
+  - python3 oracle/sc61860_sweep.py     # sc61's answers, through `cuasm convert --from sc61`
+  - python3 oracle/sc61860_corpus.py    # PC-1403-ROM-Dev's 47 SC61860 sources: IDENTICAL
+  - python3 oracle/lh5801_sweep.py      # sdaslh5801's answers
+  - python3 oracle/lh5801_roundtrip.py  # lh5801.py's decode (and tools/lh5801-table.py --check)
+  - python3 oracle/z80_sweep.py         # zasm's answers
+  - python3 oracle/z80_roundtrip.py     # z80dasm's recorded decoding
+  # The converters on the old corpora: the SDK's sdas (tag v0.2.0) and zasm (tag v0.3.0) sources, Jeff Birt's TASM
+  # sources (read-only clones in ~/Development/3rdparty/jeff-birt, or $CUASM_BIRT)
+  - python3 oracle/convert_sdas.py      # 8/8 IDENTICAL
+  - python3 oracle/convert_zasm.py      # 14/14 IDENTICAL
+  - python3 oracle/convert_tasm.py      # 8/8 IDENTICAL
+  # The disassembler: every opcode of each CPU and prefix page, and the 69 corpus images, through `cuasm disasm`
+  # and back; the decoder against z80dasm's, lh5801.py's and the Ref CSV's recorded answers; every instruction
+  # line of the SDK's ROM sources decoded from its `; AAAA  bytes` comment equals the line (names, spellings: the
+  # script's rule and allow-list)
+  - python3 oracle/disasm_roundtrip.py
+  - python3 oracle/disasm_oracles.py
+  - python3 oracle/disasm_corpus.py
+  # The WASM build (the SDK extension's) writes what the CLI writes; needs the wasm32 target, the pinned
   # wasm-bindgen CLI and node (tools/build-wasm.sh says how)
   - tools/build-wasm.sh
-  - node oracle/m1c_wasm.js
-  # M5: the library as sharpdx-ffi's feature `asm` builds it for Calc-U's Web engines (needs the
+  - node oracle/wasm.js
+  # The library as sharpdx-ffi's feature `asm` builds it for Calc-U's Web engines (needs the
   # wasm32-unknown-emscripten target and emsdk's emcc on PATH)
   - cargo build -p cuasm --no-default-features --release --locked --target wasm32-unknown-emscripten
-  # PLAN §8.2: ROM-Dev's sc61860.py cuasm emitter: 47/47 assemble to the dumps and equal the converter's output
-  - CUASM=target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1403/PC-1403-ROM-Dev/disasm/tools/cuasm-gate.py"
-  # The same for PC-1600-ROM-Dev's emitters: lh5801.py 8/8 (PC-1500, CE-150, CE-158, LH5803), build.py 15/15 (Z80)
-  - CUASM=$PWD/target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1600/PC-1600-ROM-Dev/tools/cuasm-gate-lh5801.py"
-  - CUASM=$PWD/target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1600/PC-1600-ROM-Dev/tools/cuasm-gate-z80.py"
 
 release:
   # The signed + notarized `cuasm` from the macOS tarball goes into

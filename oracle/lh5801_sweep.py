@@ -1,36 +1,29 @@
 #!/usr/bin/env python3
-"""M2 gate 1 (PLAN §8.1): every LH5801 instruction form with boundary operands, assembled by sdaslh5801 (+ sdld) and
-by cuasm, must give the same bytes, or be refused by both.
+"""The LH5801 sweep: every LH5801 instruction form with boundary operands, assembled by cuasm, gives the bytes
+sdaslh5801 (+ sdld) gave, or is refused as sdas refused it.
 
-Cases, each a one-instruction source at 0x4000; operands are plain numbers, so the line is the same in both syntaxes
-(sdas gets `.area CODE (ABS)` + `.org`, cuasm `.cpu lh5801` + `.org`), except a branch target: `$ + k` for cuasm,
-`. + k` for sdas, which refuses a number there ("Branches Must Target A Symbol In The Same Area"):
+Cases, each a one-instruction source at 0x4000 under `.cpu lh5801`; operands are plain numbers, and a branch target
+is `$ + k` (sdas was given `. + k`, as it refuses a number there):
 - every row of tables/lh5801.toml (the undocumented rows too: sdas lacks them), with each value operand at 0, its
   maximum and maximum + 1, and -1 for a byte;
 - branches with distances 0, 1, 255 and 256 from the next instruction, forward and backward;
 - `vej` with every even vector C0..FE (F8..FE undocumented: sdas refuses them), and C1, BE.
 
-Disagreements must be on the written allow-list below, each with its reason; any other one fails the gate, and so
-does an allow-list entry that no longer occurs.
+sdas's answer for every case is recorded in oracle/expected/lh5801_sweep_sdas.txt; a case without a line there
+fails. Disagreements must be on the written allow-list below, each with its reason; any other one fails the gate,
+and so does an allow-list entry that no longer occurs.
 
-sdas's answer for every case is kept in oracle/expected/m2_sweep_sdas.txt; the gate compares cuasm against that
-file and needs no sdas. A case without a line there fails. `--sdas DIR --write-expected` writes the file again from
-the sdaslh5801 and sdld in DIR (the SDK's toolchain/bin), until sdas goes in the cleanup after M3.
-
-Usage: oracle/m2_sweep.py [--cuasm PATH] [--sdas DIR [--write-expected]] [-v]
+Usage: oracle/lh5801_sweep.py [--cuasm PATH] [-v]
 """
 
 import argparse
 import re
-import subprocess
 import sys
 import tomllib
-from pathlib import Path
 
-from common import CUASM, REPO, compare, cuasm_case, read_expected, run_all, write_expected
-from m2_gate4 import ihx_image
+from common import CUASM, REPO, compare, cuasm_case, read_expected, run_all
 
-EXPECTED = REPO / "oracle" / "expected" / "m2_sweep_sdas.txt"
+EXPECTED = REPO / "oracle" / "expected" / "lh5801_sweep_sdas.txt"
 TABLE = REPO / "tables" / "lh5801.toml"
 ORG = 0x4000
 
@@ -68,7 +61,7 @@ def variants(page, ops, dir_):
               "imm16": ["0x0000", "0xFFFF", "0x10000"], "(abs)": ["(0x0000)", "(0xFFFF)", "(0x10000)"],
               "#(abs)": ["#(0x0000)", "#(0xFFFF)", "#(0x10000)"]}
     sign = -1 if dir_ == "back" else 1
-    rel = lambda k: f"$ {'-' if k < 0 else '+'} {abs(k)}"  # sdas: `.` (it refuses a number as a branch target)
+    rel = lambda k: f"$ {'-' if k < 0 else '+'} {abs(k)}"
     bounds["rel"] = [rel(n + sign * d) for d in (0, 1, 255, 256)] + [rel(n - sign)]
     mid["rel"] = rel(n + sign * 0x12)
     out = []
@@ -97,46 +90,16 @@ def cases():
     return out
 
 
-HEADER = ["# sdaslh5801 + sdld's answer per oracle/m2_sweep.py case (source line, TAB, bytes in hex or `refused`).",
-          "# Written by m2_sweep.py --sdas DIR --write-expected; frozen at the PC-1500's switch to cuasm (PLAN §8.1)."]
-
-
-def sdas(bindir: Path, d: Path, line: str):
-    (d / "s.asm").write_text(f"\t.area CODE (ABS)\n\t.org 0x{ORG:04X}\n\t{line.replace('$', '.')}\n")
-    for f in ("s.rel", "s.ihx"):
-        (d / f).unlink(missing_ok=True)
-    r = subprocess.run([str(bindir / "sdaslh5801"), "-plosgff", "s.asm"], cwd=d, capture_output=True, text=True,
-                       encoding="latin-1")
-    if r.returncode != 0 or not (d / "s.rel").exists():
-        return None
-    (d / "s.lnk").write_text("-muwx\n-i s\ns.rel\n\n-e\n")
-    r = subprocess.run([str(bindir / "sdld"), "-nf", "s"], cwd=d, capture_output=True, text=True, encoding="latin-1")
-    if r.returncode != 0 or not (d / "s.ihx").exists():
-        return None
-    return ihx_image(d / "s.ihx")
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cuasm", default=CUASM)
-    ap.add_argument("--sdas", help="the directory of sdaslh5801 and sdld, asked instead of the expected file")
-    ap.add_argument("--write-expected", action="store_true")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
-    if a.write_expected and not a.sdas:
-        ap.error("--write-expected needs --sdas")
     lines = cases()
-    if a.sdas:
-        bindir = Path(a.sdas).resolve()
-        theirs = run_all(lambda d, l: sdas(bindir, d, l), lines)
-        if a.write_expected:
-            write_expected(EXPECTED, HEADER, theirs)
-    else:
-        theirs = read_expected(EXPECTED)
+    theirs = read_expected(EXPECTED)
     ours = run_all(lambda d, l: cuasm_case(a.cuasm, d, "lh5801", ORG, l), lines)
     truncated = lambda line, t, o, why: t is not None and o is None and "does not fit" in why and TRUNC.search(line)
-    return compare(lines, theirs, ours, tool="sdas",
-                   missing=f"no sdas answer in {EXPECTED.name} (run with --sdas DIR --write-expected)",
+    return compare(lines, theirs, ours, tool="sdas", missing=f"no sdas answer in {EXPECTED.name}",
                    allow=ALLOW, truncated=truncated, trunc_why=TRUNC_WHY, verbose=a.v)
 
 

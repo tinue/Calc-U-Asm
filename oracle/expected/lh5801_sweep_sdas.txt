@@ -1,5 +1,5 @@
-# sdaslh5801 + sdld's answer per oracle/m2_sweep.py case (source line, TAB, bytes in hex or `refused`).
-# Written by m2_sweep.py --sdas DIR --write-expected; frozen at the PC-1500's switch to cuasm (PLAN §8.1).
+# sdaslh5801 + sdld's answer per oracle/lh5801_sweep.py case (source line, TAB, bytes in hex or `refused`),
+# recorded from sdas and frozen.
 sbc xl	00
 sta xh	08
 sbc yl	10

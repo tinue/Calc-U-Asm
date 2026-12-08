@@ -401,7 +401,7 @@ fn disasm_usage_errors() {
     assert!(out.ends_with("\t.db 0x3E                        ; 0001  3e\n"), "{out}");
 }
 
-/// One real ROM image per CPU (the M0 corpus, `oracle/m0_dumps.py`), disassembled and reassembled byte-identically.
+/// One real ROM image per CPU (the corpus of `oracle/dumps.py`), disassembled and reassembled byte-identically.
 /// Skipped when the dumps are not there (CUASM_SHARP, default ~/Development/sharp).
 #[test]
 fn disasm_round_trips_real_images() {

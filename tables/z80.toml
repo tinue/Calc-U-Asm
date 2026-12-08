@@ -1,13 +1,13 @@
-# Z80 instruction table for cuasm (PLAN §1). build.rs turns it into static Rust tables.
+# Z80 instruction table for cuasm. build.rs turns it into static Rust tables.
 #
 # Written new for cuasm (no data table exists): the documented instruction set of Zilog's Z80 CPU User Manual
-# (UM0080), one row per opcode, then the undocumented ones. Proven by M3 gate 1 (oracle/m3_sweep.py: every
-# documented row with boundary operands against zasm) and gate 2 (oracle/m3_roundtrip.py: every row decoded again by
-# z80dasm).
+# (UM0080), one row per opcode, then the undocumented ones. Checked by oracle/z80_sweep.py (every documented row
+# with boundary operands against zasm's recorded answers) and oracle/z80_roundtrip.py (every row against z80dasm's
+# recorded decoding).
 #
 # `undoc = true`: an undocumented instruction (ixh/ixl/iyh/iyl, sll, `in (c)`, `out (c), 0`, the DD CB / FD CB
 # register copies such as `rlc (ix + d), b`); only `.cpu z80u` assembles it, `.cpu z80` refuses it by name.
-# Spellings as Calc-U's Z80 disassembler (what the emulator runs) and PLAN.md write them.
+# Spellings as Calc-U's Z80 disassembler (what the emulator runs) writes them.
 #
 # `of`: a duplicate, an opcode the CPU runs exactly as another row's opcode (ED 4C as `neg`, ED 63 as `ld (nn), hl`,
 # DD CB d 41 as `bit 0, (ix + d)`). Such a row has only `prefix`, `code` and `of`, written as the prefix and the

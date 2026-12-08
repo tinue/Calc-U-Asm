@@ -1,5 +1,5 @@
-# The SC61860 opcode table of PC-1403-Ref CPU/data/sc61860-opcodes.csv, the columns M4's gate 2 reads.
-# Written by oracle/m4_oracles.py --ref PATH --write-expected; frozen at M4 (PLAN §8.1).
+# The SC61860 opcode table of PC-1403-Ref CPU/data/sc61860-opcodes.csv, the columns disasm_oracles.py
+# reads. Written by oracle/disasm_oracles.py --ref PATH --write-expected.
 op,mnemonic,operand,bytes,operation,status
 00,LII,n,2,n→I,doc
 01,LIJ,n,2,n→J,doc
