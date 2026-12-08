@@ -853,7 +853,9 @@ checks out a repo for them:
 Release chain: cuasm (M4) → sharpdx pins it and releases (M5) → Calc-U re-pins sharpdx (M6); the SDK re-pins cuasm
 as before. **SHA-1 mirror (decided 2026-12-08):** this repository is SHA-256, which Cargo cannot fetch, so
 Rust consumers depend on `github.com/tinue/Calc-U-Asm-sha1` (`main` and the `v*` tags, rebuilt deterministically by
-`tools/sha1-mirror.sh`); run it after every `release --release`. Work starts on `dev-0.5.0` after the 0.4.0 release.
+`tools/sha1-mirror.sh`); run it after every `release --release`. Retire it when stable Cargo fetches SHA-256 repositories (checked 2026-12-08 with Cargo 1.100.1: the default
+libgit2 path, `net.git-fetch-with-cli` and nightly `-Zgitoxide` all fail; tracked in rust-lang/cargo#14942, which
+waits for libgit2 v2 through git2 0.22, now at rc.1, and the draft cargo#16939, first behind a nightly `-Zgit=sha256`). Work starts on `dev-0.5.0` after the 0.4.0 release.
 
 Today disassembly happens in three places, none of them cuasm: ROM-Dev's Python (`sc61860.py`, `lh5801.py`;
 `build.py` through z80dasm), Calc-U's C++ (`Sc61860Decoder`, `LH5801Disassembler`, `Z80Disassembler`, in sc61, sdas
