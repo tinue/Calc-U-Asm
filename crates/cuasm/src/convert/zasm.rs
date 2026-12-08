@@ -1,4 +1,4 @@
-//! zasm 4 → cuasm (PLAN §8.2).
+//! zasm 4 → cuasm.
 //!
 //! The subset converted is what the PC-1600 Z80 corpus (the ROM sources `tools/romdis/build.py` writes), the SDK's
 //! PC-1600 templates and plain user programs use, read the way zasm (`Z80Assembler.cpp`) reads it:
@@ -27,7 +27,7 @@
 //!   `a` in the body; a call is kept.
 //! - **Far calls.** A far-call macro, as the zasm `PC1600*.inc` write a banked ROM routine (`NAME macro` /
 //!   `rst 20H` / `defb bank` / `defw address` / `endm`), becomes the banked constant `NAME = address @ bank` (its
-//!   body lines go), with the generic `.macro farcall` of cuasm's PC-1600 includes (PLAN §3.3) before the first,
+//!   body lines go), with the generic `.macro farcall` of cuasm's PC-1600 includes before the first,
 //!   unless an include brings it. A statement that is only such a name, defined here or in an included file (read
 //!   through `convert_with`'s reader: zasm's macro or the cuasm include's `NAME = A @ B`), becomes `farcall NAME`:
 //!   the same bytes.
@@ -799,7 +799,7 @@ fn zilog(mnem: &str, ops: &mut Vec<(String, String)>) {
     }
 }
 
-/// The generic far call of cuasm's PC-1600 includes (PLAN §3.3), written once into a file whose own far-call
+/// The generic far call of cuasm's PC-1600 includes, written once into a file whose own far-call
 /// macros become banked constants.
 const FARCALL: [&str; 7] = [
     "\t.macro  farcall target",

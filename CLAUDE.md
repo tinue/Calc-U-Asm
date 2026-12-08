@@ -7,9 +7,8 @@ file says *how* the work is run. Multi-step work (a PLAN.md milestone) fills one
 session that runs a milestone orchestrates and delegates:
 
 1. **One subagent per step**, run one after another (steps depend on each other; parallel only for truly
-   independent work, e.g. ROM-Dev's switch beside M5). Its brief: HANDOVER.md, the step's PLAN.md section, the repo
-   paths it touches, the step's gate (a test, a gate script or a byte comparison; a step without one gets one in the
-   brief), and these limits:
+   independent work). Its brief: HANDOVER.md, the step's PLAN.md section, the repo paths it touches, the step's
+   gate (a test, a gate script or a byte comparison; a step without one gets one in the brief), and these limits:
    - commit on the current branch; never push, tag or release;
    - decide nothing PLAN.md leaves open: stop and report the question instead of guessing;
    - no SDK `run_tests.sh` (it opens ~14 emulator windows) unless the user asked for it.
@@ -20,6 +19,6 @@ session that runs a milestone orchestrates and delegates:
    ask at the end.
 4. **At the end of the milestone, a subagent simplifies** (`simplified..HEAD`, the global rule: commit, move the
    local tag). Review it as in 2.
-5. **This session releases** (ReleaseIt `release`, the global rule), then re-pins the consumers (SDK, sharpdx,
-   Calc-U) as PLAN.md's release chain says.
+5. **This session releases** (ReleaseIt `release`, the global rule), runs `tools/sha1-mirror.sh`, then re-pins the
+   consumers (SDK, sharpdx, Calc-U).
 6. **One milestone per session.** After its release, HANDOVER.md is rewritten and a new session starts from it.

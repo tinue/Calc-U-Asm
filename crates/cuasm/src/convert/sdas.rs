@@ -1,4 +1,4 @@
-//! sdas (sdaslh5801) → cuasm (PLAN §8.2).
+//! sdas (sdaslh5801) → cuasm.
 //!
 //! The subset converted is what the LH5801 corpus (the PC-1500, CE-150, CE-158 and PC-1600 LH5803 sources), the
 //! SDK's templates and plain user programs use, read the way sdas (`asxxsrc`) reads it:

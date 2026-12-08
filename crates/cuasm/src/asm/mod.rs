@@ -1,4 +1,4 @@
-//! The passes (PLAN §5).
+//! The passes.
 //!
 //! - **load**: read the main source and its includes into one flat list of lines (one statement each), make
 //!   local names full, register every symbol definition, pick the CPU.
@@ -199,17 +199,7 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
 }
 
 fn unknown_cpu(name: &str) -> String {
-    match cpu::planned(name) {
-        Some(m) => {
-            let known: Vec<String> = cpu::KNOWN.iter().map(|c| format!("`{c}`")).collect();
-            format!("cpu `{name}` is not available yet (milestone {m}); this build knows {}", known.join(", "))
-        }
-        None => {
-            let follows: Vec<&str> = cpu::PLANNED.iter().map(|&(c, _)| c).collect();
-            let follows = if follows.is_empty() { String::new() } else { format!(" ({} follows)", follows.join(", ")) };
-            format!("unknown cpu `{name}`; known: {}{follows}", cpu::KNOWN.join(", "))
-        }
-    }
+    format!("unknown cpu `{name}`; known: {}", cpu::KNOWN.join(", "))
 }
 
 impl<'a> Asm<'a> {

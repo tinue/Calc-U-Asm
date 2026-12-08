@@ -1,4 +1,4 @@
-//! Reading the sources (PLAN §5 load): includes, conditions (syntax §10), macros (syntax §11), and the
+//! Reading the sources: includes, conditions (syntax §10), macros (syntax §11), and the
 //! registration of every definition.
 
 use super::*;

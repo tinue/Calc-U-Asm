@@ -1,4 +1,4 @@
-//! Loadable files (PLAN §6.1): an output wrapped in the header the machine loads, built by sharpdx.
+//! Loadable files: an output wrapped in the header the machine loads, built by sharpdx.
 //!
 //! - `.machine pc1403`: a `CSAVE M` tape image (`X.tap`), which carries a name (7 characters) and the start
 //!   address, and no run address.
@@ -183,7 +183,7 @@ mod tests {
         a
     }
 
-    /// The proof of PLAN §6.1: sharpdx's tape reader gives back the name, the start and the payload.
+    /// The proof: sharpdx's tape reader gives back the name, the start and the payload.
     #[test]
     fn pc1403_tape_round_trip() {
         let a = asm(".cpu sc61860\n.machine pc1403\n.org 0x8030\nSTART: lia 0x41\njrnz START\nrtn", "count.asm");
@@ -242,7 +242,7 @@ mod tests {
         assert!(rom.loadable(0, None).is_ok());
     }
 
-    /// The proof of PLAN §6.1 for the CE-158 file: sharpdx's header reader gives back name, start, run and payload.
+    /// The proof for the CE-158 file: sharpdx's header reader gives back name, start, run and payload.
     #[test]
     fn ce158_round_trip() {
         let src = ".cpu lh5801\n.machine pc1500\n.entry GO\n.org 0x40C5\n.db 1, 2\nGO: lda (x)\nrtn";
@@ -285,7 +285,7 @@ mod tests {
         assert_eq!((run(0), run(1)), (0xFFFF, 0x7000));
     }
 
-    /// The proof of PLAN §6.1 for the PC-1600 file: sharpdx's header reader gives back start, run (24 bits, the bank
+    /// The proof for the PC-1600 file: sharpdx's header reader gives back start, run (24 bits, the bank
     /// in the top byte) and the payload.
     #[test]
     fn pc1600_round_trip() {

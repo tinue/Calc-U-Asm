@@ -1,4 +1,4 @@
-//! `calcu-asm-debug` JSON, version 1 (PLAN §6). One record per line of output, so diffs stay readable.
+//! `calcu-asm-debug` JSON, version 1. One record per line of output, so diffs stay readable.
 
 use std::fmt::Write as _;
 

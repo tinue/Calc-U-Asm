@@ -1,6 +1,6 @@
 //! CPU back-ends. Each one knows its mnemonics, operand shapes and encodings; the core does the rest.
 //!
-//! The contract (PLAN §1, §5): `size` sees only the operand *shapes* (registers, parentheses, `#`), never a
+//! The contract: `size` sees only the operand *shapes* (registers, parentheses, `#`), never a
 //! value, so pass 1 fixes every address; `encode` runs in pass 2 with every value known and must write
 //! exactly `size` bytes.
 
@@ -198,12 +198,4 @@ pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
         "test8" => Some(&test8::TEST8),
         _ => None,
     }
-}
-
-/// CPU names the plan promises for later milestones, with the milestone, for a clearer error until they exist.
-pub const PLANNED: &[(&str, &str)] = &[];
-
-/// The milestone that brings the planned CPU `name`.
-pub fn planned(name: &str) -> Option<&'static str> {
-    PLANNED.iter().find(|(c, _)| c.eq_ignore_ascii_case(name)).map(|&(_, m)| m)
 }

@@ -209,7 +209,7 @@ pub struct Output {
     pub start: u32,
     pub bytes: Vec<u8>,
     pub fill: u8,
-    /// The output has a `size=`: a ROM image, which stays a raw `.bin` by default (PLAN §6.1).
+    /// The output has a `size=`: a ROM image, which stays a raw `.bin` by default.
     pub sized: bool,
     /// The statement that places the output: its first `.org`, else its `.bank`. Errors about the output as a
     /// whole (its loadable file) point there.

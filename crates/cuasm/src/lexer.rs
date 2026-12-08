@@ -1,7 +1,7 @@
 //! Splits one source line into tokens. Columns are 1-based byte offsets.
 //!
-//! One literal form per base (syntax §2.3): decimal, `0x…`, `0b…`, `'c'` and `"…"`. The old forms (`$7C01`,
-//! `7C01H`, `%1010`, `&7C`, sdas `.`) are errors that name the new form.
+//! One literal form per base (syntax §2.3): decimal, `0x…`, `0b…`, `'c'` and `"…"`. Other assemblers'
+//! forms (`$7C01`, `7C01H`, `%1010`, `&7C`, sdas `.`) are errors that name cuasm's.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum P {

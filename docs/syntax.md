@@ -1,10 +1,5 @@
 # cuasm syntax
 
-*Frozen 2026-12-07 after review. A change to what is written here is a decision of its own, recorded in PLAN.md
-§13. Features PLAN.md has already decided (the later CPUs, `.machine` and `.entry`, loadable files) are added here
-when they are built. Changed after the freeze (PLAN §13, 15b): conditional assembly (§10) and macros (§11),
-2026-12-07; clarifications after a review and `_` only between digits (§3), 2026-12-07.*
-
 One syntax for every CPU; only mnemonics and operand forms differ. Mnemonics, register names, directives, `.bank`
 options (`size=` …) and CPU and machine names are case-insensitive (`.CPU SC61860` is accepted); lower case is the
 convention. Symbols and macro names are case-sensitive.
@@ -48,7 +43,7 @@ and strings are written in printable ASCII (0x20..0x7E); every other byte, `'\xF
 
 A string is a `.db` item of its own: `.db "AB", 0` is fine; `"A" + 1`, `.dw "AB"` and `X = "A"` are errors.
 
-`$` is the current address and nothing else. The old forms are errors that name the new one: `$7C01`, `7C01H`,
+`$` is the current address and nothing else. Other assemblers' forms are errors that name cuasm's: `$7C01`, `7C01H`,
 `%1010`, `&7C`, sdas `.` for the current address, `<x` and `>x`, `EQU`, `ORG`, `DB`, `defb`, `.ascii` and the like.
 
 ## 4. Expressions

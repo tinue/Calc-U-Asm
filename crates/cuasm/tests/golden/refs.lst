@@ -1,7 +1,7 @@
 cuasm {VERSION}   refs.asm   cpu test8
 
   Line  Addr  Bytes        Source
-     1                     ; References for the editor (PLAN §11 M1e): uses of labels, locals, constants and macros across files, a forward
+     1                     ; References for the editor: uses of labels, locals, constants and macros across files, a forward
      2                     ; reference, names in conditions and macro arguments, a macro body's parameters and locals, the include's file.
      3                             .cpu    test8
      4                             .include "refs.inc"

@@ -1,5 +1,5 @@
 //! SC61860 (PC-1245 … PC-1475, PC-1403). The table is `tables/sc61860.toml`, made from PC-1403-Ref's
-//! `CPU/data/sc61860-opcodes.csv`; this file adds the hooks a table cannot express (PLAN §1):
+//! `CPU/data/sc61860-opcodes.csv`; this file adds the hooks a table cannot express:
 //!
 //! - direction-free relative jumps `jr`, `jrnz`, `jrnc`, `jrz`, `jrc` pick the `p` (forward) or `m` (backward)
 //!   opcode from the target; both are two bytes, so the size never depends on it;
@@ -403,7 +403,7 @@ mod tests {
         out
     }
 
-    /// Gate 2 and the drift test (PLAN §1, §8.1): every CSV row is a table row with the same opcodes, name and
+    /// The drift test: every CSV row is a table row with the same opcodes, name and
     /// size, every unknown row is unknown here, and encoding each row's mnemonic gives its opcode (the canonical
     /// one for mnemonics with alternates). Skipped when PC-1403-Ref is not checked out.
     #[test]

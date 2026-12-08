@@ -604,7 +604,7 @@ fn farcall_as_a_macro() {
     assert_eq!(errs, ["assertion failed: farcall needs a constant with a bank: use call"]);
 }
 
-// ---------------------------------------------------------------- references (M1e; more in golden/refs.asm)
+// ---------------------------------------------------------------- references (more in golden/refs.asm)
 
 #[test]
 fn references_of_incbin_nested_macros_and_skipped_lines() {
@@ -755,7 +755,7 @@ fn golden() {
 // ---------------------------------------------------------------- fuzz
 
 /// Random lines from fragments and mutations of real ones must never panic. Runs for CUASM_FUZZ_SECS seconds
-/// (default 2); `CUASM_FUZZ_SECS=3600 cargo test --release fuzz -- --nocapture` is the M0 one-hour run.
+/// (default 2); `CUASM_FUZZ_SECS=3600 cargo test --release fuzz -- --nocapture` is the one-hour run.
 #[test]
 fn fuzz_no_panic() {
     const FRAGS: &[&str] = &[

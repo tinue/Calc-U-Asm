@@ -1,6 +1,6 @@
 //! The files an assembly writes, as the CLI writes them: the plain binary or the loadable file per output, and the
 //! listing, symbols and debug info beside them. The CLI writes them to disk; the WASM build returns them to the
-//! extension. Both take them from here, so they cannot differ (PLAN §11, M1c).
+//! extension. Both take them from here, so they cannot differ.
 //!
 //! Paths are strings with `/` separators. A relative path is relative to `cwd`; the debug info names every file
 //! relative to its own directory, so the emulator finds them from it alone.
@@ -105,7 +105,7 @@ impl Assembly {
                 let load = self.wants_loadable(i);
                 (!load, load)
             });
-            // The debug info names the plain file, which the emulator loads (PLAN §6.1).
+            // The debug info names the plain file, which the emulator loads.
             bin |= opts.debug;
             let mut lf = None;
             let mut bin_path = path.clone();

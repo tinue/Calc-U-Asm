@@ -1,4 +1,4 @@
-//! cuasm in WebAssembly (PLAN §7, §11 M1c): the VS Code extension assembles in memory with it.
+//! cuasm in WebAssembly: the VS Code extension assembles in memory with it.
 //!
 //! A thin wasm-bindgen wrapper around the library's [`cuasm::request`], whose documentation is the spec of the
 //! request and the answer (JSON in and JSON out). Here the callback `read(path)` is a JS function: it returns the

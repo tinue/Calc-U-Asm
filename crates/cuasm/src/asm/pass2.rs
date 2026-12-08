@@ -202,7 +202,7 @@ impl Asm<'_> {
         }
     }
 
-    /// `.entry EXPR`: once, a 16-bit address, and only where the loadable file has a run address (PLAN §6.1).
+    /// `.entry EXPR`: once, a 16-bit address, and only where the loadable file has a run address.
     pub(super) fn pass2_entry(&mut self, e: &Expr, span: Span, cx: Ctx) {
         if let Some((_, prev)) = self.entry {
             self.diags.push(
@@ -228,7 +228,7 @@ impl Asm<'_> {
             _ => {}
         }
         self.entry = Some((v as u32, self.place(span)));
-        // A bare symbol with a bank gives the run address its bank (the PC-1600 file, PLAN §6.1); a label in a bank
+        // A bare symbol with a bank gives the run address its bank (the PC-1600 file); a label in a bank
         // without a number has none here.
         self.entry_bank = e.as_sym().and_then(|n| self.syms.bank_of(n, e.span, cx).ok().flatten());
     }

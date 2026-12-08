@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.9.0] - work in progress
+- **Library:** the unused placeholders for CPUs and machines still to come are gone: `cuasm::cpu::PLANNED`,
+  `cuasm::cpu::planned` and the field `cuasm::machine::Machine::milestone`. Messages and output are unchanged.
 
 ## [0.7.0] - 2026-12-08
 - **The request/answer API in the library:** `cuasm::request` (feature `request`, off by default, brings serde) assembles

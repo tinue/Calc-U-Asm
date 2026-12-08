@@ -1,4 +1,4 @@
-//! Assembling by request (PLAN §7, "Bindings"): one function, JSON in and JSON out, for the bindings that cannot
+//! Assembling by request: one function, JSON in and JSON out, for the bindings that cannot
 //! hold the library's types: the WASM build (`cuasm-wasm`, the VS Code extension's) and sharpdx's C ABI
 //! (`cuasm_assemble`). Feature `request`.
 //!
@@ -22,14 +22,14 @@
 //! the main source first), "files": [{"path" (absolute), "base64"}], "symbols", "references", "includes"}`. Lines
 //! and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
 //!
-//! For the editor (PLAN §11 M1e), also after errors, from what was read. Their places name the file by `"source"`, an
-//! index into `sources` (a large ROM source has thousands of references). `"symbols": [{"name", "kind" (label,
-//! local, const, macro, param, macro-local), "value" and "bank" (null for the last three), "macro" (a param's or
-//! macro-local's macro), "params" (a macro's), "source", "line", "col", "len" (where it is defined)}]`; an
-//! expansion's own labels are defined at the call. `"references": [{"source", "line", "col", "len", "symbol" (index
-//! into symbols)}]`, every use of a name where it is written, in a statement, a macro call's arguments or a macro
-//! body. `"includes": [{"source", "line", "col", "len" (the file name in the source, quotes included), "path"
-//! (absolute, the file read), "binary" (an `.incbin`)}]`.
+//! `symbols`, `references` and `includes` are for the editor, also after errors, from what was read. Their places name
+//! the file by `"source"`, an index into `sources` (a large ROM source has thousands of references). `"symbols":
+//! [{"name", "kind" (label, local, const, macro, param, macro-local), "value" and "bank" (null for the last three),
+//! "macro" (a param's or macro-local's macro), "params" (a macro's), "source", "line", "col", "len" (where it is
+//! defined)}]`; an expansion's own labels are defined at the call. `"references": [{"source", "line", "col", "len",
+//! "symbol" (index into symbols)}]`, every use of a name where it is written, in a statement, a macro call's arguments
+//! or a macro body. `"includes": [{"source", "line", "col", "len" (the file name in the source, quotes included),
+//! "path" (absolute, the file read), "binary" (an `.incbin`)}]`.
 
 use crate::{
     Assembly, Diagnostic, FileOptions, FilesError, Options, Resolver, SourceText, Span, Target, join_path,
