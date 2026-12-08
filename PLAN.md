@@ -77,3 +77,5 @@ CHANGELOGs and mentions the report justifies.
 - 2026-12-08: 4c (ROM and Ref repos), step 5 (skill; Site unchanged) and sharpdx done.
 - 2026-12-08: 4d and step 6 done; Calc-U merged.
 - 2026-12-08: step 7b done (cuasm and sde; the `.asm` hint test waits for the re-pin).
+- 2026-12-08: step 9 (simplify) done in every repo; program sources declare `.machine`.
+- 2026-12-08: step 10: cuasm, sharpdx and SDK v0.9.0-pre; Calc-U re-pins libsharpdx v0.9.0-pre.
