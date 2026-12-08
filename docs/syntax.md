@@ -94,8 +94,8 @@ defined: `LEN = $ - TEXT`.
 | Directive | Meaning |
 |---|---|
 | `.cpu NAME` | Once, before the first written byte (§6: `.org`, `.bank` and `.phase` may come before it). `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian), `lh5801` and its alias `lh5803` (big-endian), `z80` (little-endian; the documented instructions in Zilog's spelling: `ld a, (ix + 0x12)`, `ex af, af'`, `jr nz, .loop`, `in a, (0x40)`; `(ix)` is `(ix + 0)`), `z80u` (the same and the undocumented instructions: `ld a, ixh`, `sll b`, `in (c)`, `out (c), 0`, `rlc (ix + 2), b`, `res 3, (iy - 1), a`; `.cpu z80` refuses them by name, and `ixh`, `ixl`, `iyh`, `iyl` are registers under both. Of an instruction the CPU runs from several opcodes (ED 44 and ED 4C are both `neg`) only one assembles; §12). |
-| `.machine NAME` | The target machine, once; it needs its CPU. It chooses the loadable file (§9). This build: `pc1403` (with `.cpu sc61860`), `pc1500` (with `.cpu lh5801`), `pc1600` with `.cpu z80` or `z80u`, and with `.cpu lh5803` (the PC-1600's PC-1500 side, which loads through the CE-158). |
-| `.entry ADDR` | Once: the run address the loadable file's header carries, so the machine starts the program after loading it (CE-158 and PC-1600 file). 0..0xFFFF. Without it the header says no auto-start (`0xFFFF`; in the PC-1600 file the load bank's `FFFF`). With `.machine pc1403` it is metadata only, the program's start address for tools such as `sde`'s "CALL &XXXX" hint: the tape has no run address, so its bytes do not change. A warning without `.machine`. With several outputs it goes into the one that holds the address (and, when ADDR is a symbol with a bank, whose `number=` is that bank). |
+| `.machine NAME` | The target machine, once; it needs its CPU. Metadata for tools such as `sde`, which choose the form the machine loads by it; cuasm checks that machine and CPU go together and writes the plain bytes (choosing the loadable file, §9, is not supported at present). This build: `pc1403` (with `.cpu sc61860`), `pc1500` (with `.cpu lh5801`), `pc1600` with `.cpu z80` or `z80u`, and with `.cpu lh5803` (the PC-1600's PC-1500 side, which loads through the CE-158). |
+| `.entry ADDR` | Once: metadata, the program's start address for tools such as `sde`, which put it into the header they make (cuasm writes no header at present; what follows describes the loadable files of §9). The run address the loadable file's header carries, so the machine starts the program after loading it (CE-158 and PC-1600 file). 0..0xFFFF. Without it the header says no auto-start (`0xFFFF`; in the PC-1600 file the load bank's `FFFF`). With `.machine pc1403` it is metadata only, the program's start address for tools such as `sde`'s "CALL &XXXX" hint: the tape has no run address, so its bytes do not change. A warning without `.machine`. With several outputs it goes into the one that holds the address (and, when ADDR is a symbol with a bank, whose `number=` is that bank). |
 | `.usage "TEXT"` | One line of how to start the program once it is loaded, for tools such as `sde`, which show it after a `put`: `.usage "X=[number of passes]: CALL &{ENTRY},X"`. Metadata only: no output holds it, under any `.machine`. It may repeat: each is one line, in source order. `{expr}` is a value, any expression, evaluated in pass 2 (forward references allowed) and written in upper-case hex with at least 4 digits and no prefix (the text writes the `&`); `{expr:d}` writes it in decimal; `{{` and `}}` are braces. A negative value in hex is an error. A warning without `.machine`. |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
 | `.bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]` | Starts or continues an output with its own address space (§6). |
@@ -168,23 +168,29 @@ call. Notes it has anyway ("first defined here") are placed the same way. It sor
 
 ## 9. Output files
 
+> **Loadable files are not supported at present.** cuasm writes each output as its plain bytes, `X.bin` and
+> `X-BANK.bin`, whatever the `.machine`; `sde` makes the form the machine loads (`sde put X.asm`, or
+> `sde convert -d MACHINE --start-address A X.bin`). `-f load` and `--name` are errors that say so; `-f bin` and
+> `--raw` are accepted and change nothing. The rows and paragraphs marked *Not supported at present* describe the
+> loadable files as cuasm wrote them, kept for when the support returns.
+
 | File | Option | Content |
 |---|---|---|
-| `X.bin`, `X-BANK.bin` | without `.machine`, `-f bin`, `--raw` | the bytes of each output, gaps filled |
-| `X.tap`, `X-BANK.tap` | with `.machine pc1403`, `-f load` | the loadable file: a `CSAVE M` tape image (name, start address, the bytes with their checksums), built by sharpdx |
-| `X.ce158.bin`, `X-BANK.ce158.bin` | with `.machine pc1500` (or `pc1600` and `.cpu lh5803`), `-f load` | the loadable file: the CE-158's 27-byte header (name, start address, length, run address from `.entry`) and the bytes, built by sharpdx; what `sde put` sends |
-| `X.pc1600.bin`, `X-BANK.pc1600.bin` | with `.machine pc1600` and `.cpu z80` or `z80u`, `-f load` | the loadable file: the PC-1600's 16-byte header (length, start and run address of 24 bits with the bank in the top byte; no name) and the bytes, built by sharpdx; what `sde put` sends. The load bank is the output's `number=` (0 without one, at most 255); the run bank is `bank()` of the `.entry` symbol, else the load bank |
+| `X.bin`, `X-BANK.bin` | always | the bytes of each output, gaps filled |
+| `X.tap`, `X-BANK.tap` | with `.machine pc1403`, `-f load` | *Not supported at present.* the loadable file: a `CSAVE M` tape image (name, start address, the bytes with their checksums), built by sharpdx |
+| `X.ce158.bin`, `X-BANK.ce158.bin` | with `.machine pc1500` (or `pc1600` and `.cpu lh5803`), `-f load` | *Not supported at present.* the loadable file: the CE-158's 27-byte header (name, start address, length, run address from `.entry`) and the bytes, built by sharpdx; what `sde put` sends |
+| `X.pc1600.bin`, `X-BANK.pc1600.bin` | with `.machine pc1600` and `.cpu z80` or `z80u`, `-f load` | *Not supported at present.* the loadable file: the PC-1600's 16-byte header (length, start and run address of 24 bits with the bank in the top byte; no name) and the bytes, built by sharpdx; what `sde put` sends. The load bank is the output's `number=` (0 without one, at most 255); the run bank is `bank()` of the `.entry` symbol, else the load bank |
 | `X.lst` | `--list` | every source line with address and bytes (4 per row), includes and banks marked, skipped lines and macro expansions shown (§10, §11), symbols by name and by value |
 | `X.sym` | `--sym` | `.SYMBOLS:` then `HHHH name` per symbol in 0..FFFF, by address (the format Calc-U reads); see below |
 | `X.dbg.json` | `--debug` | `calcu-asm-debug` version 1, below |
 
-**Which files.** With a `.machine`, each output is written as its loadable file; an output with `size=` is a ROM
+**Which files.** *Not supported at present.* With a `.machine`, each output is written as its loadable file; an output with `size=` is a ROM
 image and stays a plain `.bin`. `-f bin`, `-f load` or `-f bin,load` choose for every output, and `--raw` is
 `-f bin`. `-f load` without `.machine` is an error. `--debug` always writes the plain file too, because the debug
 info names it. A loadable file keeps its extension: `-o FILE` chooses the name in front of it (`-o w.bin` gives
 `w.tap`), and an `-o` that already ends in it names the loadable file, the plain file then getting `.bin`.
 
-**The name** in a loadable file's header is `--name NAME`, else the source's stem, in upper case. A PC-1403 tape
+**The name.** *Not supported at present.* The name in a loadable file's header is `--name NAME`, else the source's stem, in upper case. A PC-1403 tape
 name holds at most 7 characters of the PC-1403 character set: a longer name is cut with a warning, any other
 character is an error. A CE-158 file name holds at most 16 characters of printable ASCII: a longer name is cut
 with a warning, any other character is an error. The PC-1600 file's header has no name.
@@ -210,9 +216,9 @@ with a warning, any other character is an error. The PC-1600 file's header has n
 - Symbols defined in a macro expansion carry the call line's `source` and `line`.
 - `symbols[].kind` is `label`, `local` or `const`; `output` is set for labels; `bank` is the number of §7,
   `null` for a symbol without one (a label in an output without `number=`, a constant without `@`).
-- `outputs[].loadable` is present when a loadable file was written beside the output: `{"file", "format",
-  "header_len"}`. `format` is `pc1403-tap`, `ce158` or `pc1600`; `header_len` is the length of a header in front of the unchanged bytes,
-  `null` for the tape, whose checksums are interleaved.
+- *Not supported at present.* `outputs[].loadable` is present when a loadable file was written beside the
+  output: `{"file", "format", "header_len"}`. `format` is `pc1403-tap`, `ce158` or `pc1600`; `header_len` is the
+  length of a header in front of the unchanged bytes, `null` for the tape, whose checksums are interleaved.
 - `phases` has one record per `.phase` … `.dephase`: the output, the load and run address of its first byte, and
   its `size` in bytes. Two phases give two records.
 

@@ -1,19 +1,18 @@
 # cuasm
 
 **cuasm** is the assembler for Sharp's pocket computers of the 1980s: one syntax for their three CPUs, from a
-source file to the bytes, a listing, symbols, debug info for the [Calc-U](https://calc-u.org) debugger and the file
-the real machine loads. It also disassembles machine code back into that syntax and converts sources written for
-other assemblers.
+source file to the bytes, a listing, symbols and debug info for the [Calc-U](https://calc-u.org) debugger. It also
+disassembles machine code back into that syntax and converts sources written for other assemblers.
 
-| CPU (`.cpu`) | Machines (`.machine`) | Loadable file |
-|---|---|---|
-| `sc61860` | PC-1403, PC-1403H (`pc1403`) | `X.tap`, a `CSAVE M` tape |
-| `lh5801` (`lh5803`) | PC-1500, PC-1500A (`pc1500`); the PC-1600's second CPU (`pc1600`) | `X.ce158.bin`, a CE-158 file |
-| `z80`, `z80u` (with the undocumented instructions) | PC-1600 (`pc1600`) | `X.pc1600.bin`, a PC-1600 file |
+| CPU (`.cpu`) | Machines (`.machine`) |
+|---|---|
+| `sc61860` | PC-1403, PC-1403H (`pc1403`) |
+| `lh5801` (`lh5803`) | PC-1500, PC-1500A (`pc1500`); the PC-1600's second CPU (`pc1600`) |
+| `z80`, `z80u` (with the undocumented instructions) | PC-1600 (`pc1600`) |
 
 cuasm is part of the [Calc-U-SDK](https://github.com/tinue/Calc-U-SDK), which brings it with the machines' include
-files, ROM disassemblies and a VS Code debugger; [sde](https://github.com/tinue/Sharp-Data-Exchange) sends its
-files to a real machine.
+files, ROM disassemblies and a VS Code debugger. cuasm writes plain binaries; [sde](https://github.com/tinue/Sharp-Data-Exchange)
+sends a program to a real machine, as a tape or with the header the machine loads.
 
 ## An example
 
@@ -26,7 +25,7 @@ A PC-1600 program, `hello.asm`. The names of the ROM routines come from the SDK'
         .include "PC1600.inc"   ; the ROM's names: CLS, CRSRSET, PRTASTR, KEYGET, …
 
         .org     0xC0C5
-        .entry   start          ; the run address in the file's header
+        .entry   start          ; the run address, for sde
         .usage   "CALL &{start}"
 
 start:  call CLS                ; clear the display
@@ -49,17 +48,18 @@ cuasm --list -I <SDK>/machines/pc1600/include hello.asm
 flowchart LR
     src[hello.asm] --> cuasm
     inc[PC1600.inc] --> cuasm
-    cuasm --> load["hello.pc1600.bin<br/>for the PC-1600"]
+    cuasm --> bin["hello.bin<br/>the program's bytes"]
     cuasm --> lst["hello.lst<br/>the listing"]
 ```
 
-`.machine pc1600` makes the output a PC-1600 file, `hello.pc1600.bin`: a 16-byte header, then the program's 34
-bytes. `sde put hello.pc1600.bin` sends it; the machine loads it at C0C5 and, because of `.entry`, starts it.
+`hello.bin` holds the program's 34 bytes and nothing else. To run it on a PC-1600, sde sends the source:
 
+```sh
+sde put -I <SDK>/machines/pc1600/include hello.asm
 ```
-FF 10 00 00  10  22 00 00  C5 C0 00  C5 C0 00  00 0F     header: machine code, 34 bytes, load C0C5, run C0C5 (bank 0)
-CD 12 01 11 00 00 CD 15 01 11 D9 C0 AF CD EB 00 …       the program
-```
+
+sde assembles it with the cuasm library and sends it as a PC-1600 file, load address C0C5 from `.org`, run address
+from `.entry`, so the machine starts it once loaded; then sde shows the `.usage` line, `CALL &C0C5`.
 
 The listing `hello.lst` shows each line with its address and bytes:
 
@@ -80,8 +80,7 @@ The listing `hello.lst` shows each line with its address and bytes:
         C0E5  21 00
 ```
 
-`--debug` adds `hello.bin` (the bare bytes) and `hello.dbg.json`, with which Calc-U's debugger steps through the
-source.
+`--debug` adds `hello.dbg.json`, with which Calc-U's debugger steps through the source.
 
 ## Install
 

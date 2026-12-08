@@ -70,7 +70,7 @@ A PC-1403 program that counts down from 10. Save it as `count.asm`:
 
 ```asm
         .cpu     sc61860        ; the CPU: chooses the mnemonics
-        .machine pc1403         ; the machine: chooses the file it loads
+        .machine pc1403         ; the machine: for sde, which sends it
         .org     0x8030         ; where the program goes
 COUNT   ?= 10                   ; a constant; -D COUNT=… replaces it
 START:  lia     COUNT           ; A = COUNT
@@ -88,9 +88,9 @@ cuasm writes, beside the source:
 ```mermaid
 flowchart LR
     src[count.asm] --> cuasm
-    cuasm --> tap["count.tap<br/>the tape image the PC-1403 loads"]
+    cuasm --> bin["count.bin<br/>the program's bytes"]
     cuasm --> lst["count.lst<br/>the listing (--list)"]
-    tap -. "sde put / CLOAD M" .-> pc[PC-1403]
+    src -. "sde put: a tape, CLOAD M" .-> pc[PC-1403]
 ```
 
 `count.lst` shows what each line became:
@@ -98,7 +98,7 @@ flowchart LR
 ```text
   Line  Addr  Bytes        Source
      1                             .cpu     sc61860        ; the CPU: chooses the mnemonics
-     2                             .machine pc1403         ; the machine: chooses the file it loads
+     2                             .machine pc1403         ; the machine: for sde, which sends it
      3  8030                       .org     0x8030         ; where the program goes
      4        =000A        COUNT   ?= 10                   ; a constant; -D COUNT=… replaces it
      5  8030  02 0A        START:  lia     COUNT           ; A = COUNT
@@ -107,12 +107,12 @@ flowchart LR
      8  8035  37                   rtn
 ```
 
-`count.tap` is a `CSAVE M` tape image: [sde](https://github.com/tinue/Sharp-Data-Exchange) sends it to the
-machine, which loads it with `CLOAD M`; `CALL &8030` runs it. Without `.machine`, cuasm writes the
-bare bytes instead, `count.bin`.
+`count.bin` holds the program's 6 bytes and nothing else: no header, no tape. To run the program on a PC-1403,
+let [sde](https://github.com/tinue/Sharp-Data-Exchange) send the source: `sde put count.asm` assembles it and
+plays it as a tape, which the machine loads with `CLOAD M`; `CALL &8030` runs it (§5.3).
 
-To debug the program in [Calc-U](https://calc-u.org), add `--debug`: it writes `count.bin` and `count.dbg.json`,
-which the debugger reads to step through the source. The SDK's VS Code extension does this for you.
+To debug the program in [Calc-U](https://calc-u.org), add `--debug`: it writes `count.dbg.json`, which the
+debugger reads, with `count.bin`, to step through the source. The SDK's VS Code extension does this for you.
 
 ## 3 Everyday tasks
 
@@ -144,12 +144,12 @@ cuasm count.asm                 # COUNT = 10
 cuasm -D COUNT=200 count.asm    # COUNT = 200
 ```
 
-**Write a plain binary, not the machine's file.** `--raw` (the same as `-f bin`) writes `X.bin`; `-f bin,load`
-writes both.
+**Put the program on the machine.** sde sends the source, assembled, in the form the machine loads, or adds
+the header to cuasm's `.bin` (§5.3):
 
 ```sh
-cuasm --raw count.asm           # count.bin
-cuasm -f bin,load count.asm     # count.bin and count.tap
+sde put count.asm                                   # assembled and sent
+sde put -d pc1500 --start-address 40C5 prog.bin     # a header added, then sent
 ```
 
 **Make a ROM image of a fixed size.** A `.bank` with `size=` is an image of exactly that size, its gaps filled:
@@ -201,7 +201,7 @@ cuasm --help | --version
 ```mermaid
 flowchart LR
     other["a source for<br/>sc61, sdas, TASM, zasm"] -- "cuasm convert" --> asm[cuasm source]
-    asm -- cuasm --> files["bytes, loadable file,<br/>listing, symbols, debug info"]
+    asm -- cuasm --> files["bytes,<br/>listing, symbols, debug info"]
     bin[binary image] -- "cuasm disasm" --> asm
 ```
 
@@ -227,14 +227,12 @@ says otherwise.
 | `--cpu NAME` | The CPU, when the source has no `.cpu`: `sc61860`, `lh5801`, `lh5803`, `z80`, `z80u`, `none`. When both are given they must agree. |
 | `-I DIR` | Look for `.include` and `.incbin` files in DIR as well, after the including file's own directory. Repeatable; searched in order. |
 | `-D NAME=VALUE` | Give `NAME ?= default` the value VALUE, and NAME to `.if`/`.ifdef`. `-D NAME` is `NAME=1`. Repeatable. |
-| `-o FILE` | The main output's file (default: beside the source, `SOURCE.bin` or the machine's loadable file). |
+| `-o FILE` | The main output's file (default: `SOURCE.bin`, beside the source). |
 | `-o BANK=FILE` | The file of the output of `.bank BANK` (default: `SOURCE-BANK.bin`). |
-| `-f bin`, `-f load`, `-f bin,load` | What to write for each output: the plain bytes, the machine's loadable file, or both. Default: `load` with a `.machine` (an output with `size=` stays `bin`), else `bin`. |
-| `--raw` | The same as `-f bin`. |
-| `--name NAME` | The name in a loadable file's header (default: the source's stem, in upper case). |
 | `--list` | Also write the listing `SOURCE.lst`. |
 | `--sym` | Also write the symbol table `SOURCE.sym`. |
-| `--debug` | Also write the debug info `SOURCE.dbg.json` (and the plain `.bin` it names). |
+| `--debug` | Also write the debug info `SOURCE.dbg.json`. |
+| `--raw`, `-f bin` | Accepted, for older scripts; they change nothing. `-f load` and `--name` are errors: the machine's file is sde's (§5.3). |
 | `-Wno-cross-bank` | No warning when code names a label of another bank that shares its addresses (§12.5). `-Wcross-bank` turns it back on. |
 | `-W size` | Reserved for notes where a shorter instruction would do; this version gives none. |
 | `--max-errors N` | Stop reporting after N errors (default 100). |
@@ -243,56 +241,64 @@ says otherwise.
 
 ### 5.2 Which files are written
 
-Every source has one **main output** and one output per `.bank` (§12). For each output cuasm writes the plain
-bytes, the machine's loadable file, or both:
+Every source has one **main output**, written to `X.bin`, and one output per `.bank`, written to `X-BANK.bin`
+(§12). Each file holds the output's bytes from its start to its end, gaps filled, and nothing else: no header, no
+tape format, whatever the `.machine`. An output with no bytes (and no `size=`) is not written. Besides, `--list`
+writes `X.lst`, `--sym` `X.sym` and `--debug` `X.dbg.json`.
 
-```mermaid
-flowchart TD
-    A{".machine<br/>in the source?"} -- no --> BIN["X.bin<br/>(-f load is an error)"]
-    A -- yes --> B{"-f / --raw<br/>given?"}
-    B -- "-f bin, --raw" --> BIN2[X.bin]
-    B -- "-f load" --> LOAD["the loadable file<br/>X.tap · X.ce158.bin · X.pc1600.bin"]
-    B -- "-f bin,load" --> BOTH[both]
-    B -- no --> C{"the output has<br/>size= ?"}
-    C -- "yes: a ROM image" --> BIN3[X.bin]
-    C -- no --> LOAD
-```
-
-Besides: `--list` writes `X.lst`, `--sym` `X.sym`, `--debug` `X.dbg.json` and always the plain `X.bin` (the debug
-info names it). An output with no bytes (and no `size=`) is not written. A bank's files are named `X-BANK.bin`,
-`X-BANK.tap` and so on.
-
-**The loadable files** (the formats are described in §17.5):
-
-| `.machine` | `.cpu` | File | The machine loads it with |
-|---|---|---|---|
-| `pc1403` | `sc61860` | `X.tap`, a `CSAVE M` tape image | `CLOAD M` |
-| `pc1500` | `lh5801` | `X.ce158.bin`, the CE-158's file | the CE-158 interface (`sde put`) |
-| `pc1600` | `lh5803` | `X.ce158.bin`, the CE-158's file | the PC-1600's PC-1500 side, through the CE-158 |
-| `pc1600` | `z80`, `z80u` | `X.pc1600.bin`, the PC-1600's file | its serial port (`sde put`) |
-
-**Names of files.** `-o` names the main output. A loadable file keeps its extension: `-o out/w.bin` writes
-`out/w.tap`; an `-o` that already ends in the loadable extension names the loadable file, and the plain file, if
-any, gets `.bin`:
+`-o` names the files:
 
 ```sh
-cuasm -f bin,load -o out/w.bin  count.asm   # out/w.bin, out/w.tap
-cuasm -f bin,load -o out/w.tap  count.asm   # the same
+cuasm -o out/w.bin count.asm                # out/w.bin
 cuasm -o ROM=rom.img banks.asm              # bank ROM's output into rom.img
 ```
 
 The folder of an `-o` must exist.
 
-**The name in the header.** A tape and a CE-158 file carry a name: `--name NAME`, else the source's stem, in upper
-case. A PC-1403 tape name has at most 7 characters, a CE-158 name at most 16; a longer name is cut, with a warning:
+### 5.3 Onto the machine: sde
 
-```text
-instrquirks.asm:3:9: warning: the tape name is `INSTRQU`: a PC-1403 tape name has at most 7 characters
+cuasm writes the program's bytes; a pocket computer loads a file with a header (the PC-1500's CE-158 file, the
+PC-1600's file) or a tape. [sde](https://github.com/tinue/Sharp-Data-Exchange) makes that form and sends it,
+in one of two ways:
+
+```mermaid
+flowchart LR
+    asm[X.asm] -- cuasm --> bin["X.bin<br/>the bytes"]
+    asm -- "sde put X.asm" --> load["a tape · a CE-158 file ·<br/>a PC-1600 file"]
+    bin -- "sde put --start-address …" --> load
+    load --> pc[the pocket computer]
 ```
 
-The PC-1600's file has no name. Details: *syntax §9*.
+**Send the source.** `sde put` assembles a `.asm` itself, with the cuasm library, and sends it in the form its
+`.machine` loads: the load address comes from `.org`, the run address from `.entry`, and after sending, sde shows
+the `.usage` lines, how to start the program. `-I` reaches the assembler as with cuasm. `sde convert` does the
+same into a file, to send later or keep:
 
-### 5.3 Messages
+```sh
+sde put -I ~/Calc-U-SDK/machines/pc1600/include hello.asm        # assembled, then sent
+sde convert -I ~/Calc-U-SDK/machines/pc1403/include game.asm     # game.tap
+```
+
+**Send the binary.** For a `.bin`, give sde the machine (`-d`), the load address and, for a program that should
+start once loaded, the run address; sde adds the header:
+
+```sh
+sde put -d pc1500 --start-address 40C5 --run-address 40C5 prog.bin     # header added, then sent
+sde convert -d pc1600 --start-address C0C5 prog.bin                    # prog.pc1600.bin
+sde convert -d pc1403 --start-address 8030 prog.bin                    # prog.tap
+```
+
+| `.machine` | sde makes | The machine loads it |
+|---|---|---|
+| `pc1403` | a `CSAVE M` tape, played through the audio output (`.tap` as a file) | `CLOAD M` |
+| `pc1500` | a CE-158 file (`.ce158.bin`): name, load and run address | through the CE-158 |
+| `pc1600`, `.cpu lh5803` | a CE-158 file | on the PC-1600's PC-1500 side |
+| `pc1600`, `.cpu z80` | a PC-1600 file (`.pc1600.bin`): load and run address of 24 bits, the bank in the top byte | over the serial port |
+
+A PC-1600 address names its bank in the top byte: `--start-address 1C000` is bank 1, C000. Ports, emulators and
+the other options: sde's [README](https://github.com/tinue/Sharp-Data-Exchange#readme).
+
+### 5.4 Messages
 
 Errors, warnings and notes go to stderr, one per place, as `file:line:col: kind: message`, then the line and a
 caret under the place (§18). Errors do not stop the run: cuasm reports up to `--max-errors` of them, sorted by
@@ -691,8 +697,8 @@ errors too. *Syntax §4.*
 | Directive | | § |
 |---|---|---|
 | `.cpu NAME` | the CPU | 11.1 |
-| `.machine NAME` | the target machine: the loadable file | 11.2 |
-| `.entry ADDR` | the run address in the loadable file | 11.3 |
+| `.machine NAME` | the target machine, for sde | 11.2 |
+| `.entry ADDR` | the run address, for sde | 11.3 |
 | `.usage "TEXT"` | how to start the program, for tools | 11.4 |
 | `.org ADDR` | the location counter | 11.5 |
 | `.db`, `.byte` | bytes and strings | 11.6 |
@@ -726,16 +732,18 @@ given they must agree.
 
 ### 11.2 `.machine`
 
-`.machine NAME` names the target machine; it needs its `.cpu` and comes once. It decides the loadable file
-cuasm writes (§5.2): `pc1403` (with `sc61860`), `pc1500` (with `lh5801`), `pc1600` (with `z80`, `z80u`, or
-`lh5803` for the PC-1600's PC-1500 side).
+`.machine NAME` names the target machine; it needs its `.cpu` and comes once: `pc1403` (with `sc61860`), `pc1500`
+(with `lh5801`), `pc1600` (with `z80`, `z80u`, or `lh5803` for the PC-1600's PC-1500 side). cuasm checks that
+machine and CPU go together and writes the plain bytes as always; sde reads `.machine` when it sends the source,
+to choose the form the machine loads (§5.3).
 
 ### 11.3 `.entry`
 
-`.entry ADDR` is the address where the program starts. The CE-158 and PC-1600 files carry it in their header, so
-the machine starts the program after loading it; without `.entry` the header says *no auto-start*. A PC-1403 tape
-has no run address: there `.entry` is information for tools (`sde` shows `CALL &8030`), and the tape does not
-change. With several outputs, it goes into the one that holds the address. A warning without `.machine`.
+`.entry ADDR` is the address where the program starts, 0..0xFFFF, once. cuasm writes nothing for it: it is for
+sde, which puts it into the header of a CE-158 or PC-1600 file as the run address, so the machine starts the
+program after loading it; without `.entry` the header says *no auto-start*. A PC-1403 tape has no run address:
+there sde shows `CALL &8030` instead. With several outputs, it belongs to the one that holds the address. A
+warning without `.machine`.
 
 ### 11.4 `.usage`
 
@@ -813,8 +821,7 @@ CODE:   ret
 
 ### 12.1 The main output and `.org`
 
-Everything goes to the **main output** unless a `.bank` says otherwise: `cuasm X.asm` writes `X.bin` (or the
-loadable file). An output starts at its lowest written byte and ends after its highest; gaps between take the
+Everything goes to the **main output** unless a `.bank` says otherwise: `cuasm X.asm` writes `X.bin`. An output starts at its lowest written byte and ends after its highest; gaps between take the
 fill byte, 0xFF. *Written* bytes are those of instructions, `.db`, `.dw`, `.ds`, `.incbin` and `.case`.
 
 ### 12.2 `.bank`: more outputs
@@ -831,7 +838,7 @@ fill byte, 0xFF. *Written* bytes are those of instructions, `.db`, `.dw`, `.ds`,
 | `base=A` | the output starts at A; the location counter of a new bank starts there (else at 0) |
 | `size=N` | the output is exactly N bytes from its start: a ROM image. A byte below `base` or at `base + size` or beyond is an error |
 | `fill=B` | the byte that fills gaps (default 0xFF) |
-| `number=K` | the bank's number: `bank(label)` of its labels (§13), the load bank of a PC-1600 file |
+| `number=K` | the bank's number: `bank(label)` of its labels (§13), the bank sde loads a PC-1600 program into |
 
 Two banks for the same address range, as on a machine that switches banks:
 
@@ -1064,7 +1071,7 @@ flowchart LR
     F["files<br/>.include, -I"] --> L["read and lex<br/>decide .if<br/>expand macros"]
     L --> P1["pass 1<br/>sizes and addresses:<br/>every label gets its value"]
     P1 --> P2["pass 2<br/>operands, .db/.dw,<br/>.assert, range checks"]
-    P2 --> O["outputs<br/>.bin · loadable · .lst<br/>.sym · .dbg.json"]
+    P2 --> O["outputs<br/>.bin · .lst<br/>.sym · .dbg.json"]
 ```
 
 1. **Reading.** The source and its includes are read line by line; conditions are decided and macros expanded
@@ -1133,18 +1140,8 @@ path in it is relative to the `.dbg.json` file. Calc-U's debugger reads it; its 
 
 ### 17.4 The plain file, `X.bin`
 
-The output's bytes from its start to its end, gaps filled. No header.
-
-### 17.5 The loadable files
-
-| File | Header | |
-|---|---|---|
-| `X.tap` | a `CSAVE M` tape: name (7 characters), start address, the bytes with their checksums | the tape has no run address |
-| `X.ce158.bin` | 27 bytes: name (16 characters), start, length, run address (`.entry`, else FFFF: no auto-start) | then the bytes unchanged |
-| `X.pc1600.bin` | 16 bytes: length, start and run address of 24 bits, the bank in the top byte; no name | then the bytes unchanged |
-
-The PC-1600 file's load bank is the output's `number=` (0 without), its run bank `bank()` of the `.entry` symbol,
-else the load bank. The headers are built by sharpdx, the library behind `sde`.
+The output's bytes from its start to its end, gaps filled. No header: sde adds one when it sends the program
+(§5.3).
 
 ## 18 Diagnostics
 
@@ -1170,7 +1167,6 @@ Some messages and their fix:
 | ``the value of `Y` is needed in pass 1 but is defined later`` | an `.org`, `.ds` count, `.bank` option … uses a name defined further down: move the definition up |
 | ``… is not defined above this line`` | a condition uses a name defined further down, or a label (§14) |
 | ``bytes at 0x8020 lie beyond the size of bank ROM`` | the code grew past `size=` |
-| ``the tape name is `INSTRQU` …`` | the name is cut: `--name` gives a shorter one |
 | ``hex is written 0x7C here (not `7CH`)`` (and the like) | another assembler's form: see Appendix A |
 
 *Syntax §8.*
@@ -1245,7 +1241,7 @@ DO_B:   rtn
 
 - **One opcode per mnemonic.** Where the CPU runs a mnemonic from several opcodes (`nopw`, `nopt`, `liih`), cuasm
   writes the documented one; the others can only be written as `.db`.
-- Machine: `.machine pc1403` writes a `CSAVE M` tape, `X.tap` (§17.5).
+- Machine: `.machine pc1403`: sde sends the program as a `CSAVE M` tape (§5.3).
 
 ## 20 LH5801 and LH5803
 
@@ -1283,8 +1279,8 @@ START:  ldi     a, 0x41         ; a byte
   target. The distance is one byte.
 - **Vector calls:** `vej 0xC0` … `vej 0xFE` (even; the opcode is the vector itself, through FFC0 … FFFE;
   `0xF8` … `0xFE` are undocumented), `vmj N` and the conditional `vcr`, … through FFxx.
-- Machines: `.machine pc1500` (`.cpu lh5801`) and `.machine pc1600` (`.cpu lh5803`) write a CE-158 file,
-  `X.ce158.bin`, whose header carries `.entry` (§17.5).
+- Machines: `.machine pc1500` (`.cpu lh5801`) and `.machine pc1600` (`.cpu lh5803`): sde sends the program as a
+  CE-158 file, whose header carries `.entry` (§5.3).
 
 ## 21 Z80
 
@@ -1320,8 +1316,8 @@ Little-endian words.
 - **One opcode per instruction.** Of an instruction the CPU runs from several opcodes (`neg` is ED 44 and ED 4C),
   only the documented one assembles.
 - **Far calls:** the PC-1600's banked ROM routines are constants with a bank, called with `farcall` (§13).
-- Machine: `.machine pc1600` writes the PC-1600 file, `X.pc1600.bin`, with a 24-bit load and run address
-  (§17.5).
+- Machine: `.machine pc1600`: sde sends the program as a PC-1600 file, with a 24-bit load and run address; the
+  load bank is the output's `number=` (§5.3).
 
 ---
 
@@ -1364,7 +1360,7 @@ Not in cuasm: `.rept`/`.irp` (write the lines, or a macro per case), `.align` (`
 | **fill byte** | what fills the gaps of an output, 0xFF unless `fill=` |
 | **label** | a name for the address where it stands: `NAME:` |
 | **load address** | where the bytes are stored; in a `.phase` it differs from the run address |
-| **loadable file** | an output in the form its machine loads: tape, CE-158 file, PC-1600 file |
+| **loadable file** | a program in the form its machine loads (a tape, a CE-158 file, a PC-1600 file), made by sde (§5.3) |
 | **local label** | `.name`, belonging to the global label before it |
 | **ME0, ME1** | the LH5801's two address spaces: memory, and the I/O space written `#(…)` |
 | **output** | a range of bytes written to one file: the main output and each bank |
