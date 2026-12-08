@@ -3,7 +3,7 @@
 //! (`cuasm_assemble`). Feature `request`.
 //!
 //! The request mirrors the command line; the answer holds the diagnostics and the files the CLI would write, taken
-//! from the same library code ([`crate::Assembly::files`]), so both give the same bytes and debug info. Nothing is
+//! from the same library code ([`Assembly::files`]), so both give the same bytes and debug info. Nothing is
 //! written: the caller writes the files it wants.
 //!
 //! Sources come through a callback `read(path)` with an absolute path. It returns the file's bytes, or nothing when
@@ -31,7 +31,10 @@
 //! body. `"includes": [{"source", "line", "col", "len" (the file name in the source, quotes included), "path"
 //! (absolute, the file read), "binary" (an `.incbin`)}]`.
 
-use crate::{Diagnostic, FileOptions, FilesError, Options, Resolver, SourceText, join_path, normalize_path};
+use crate::{
+    Assembly, Diagnostic, FileOptions, FilesError, Options, Resolver, SourceText, Span, Target, join_path,
+    normalize_path,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -81,7 +84,8 @@ pub fn run(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Stri
 }
 
 fn bad_request(msg: String) -> Value {
-    json!({"ok": false, "exit": 2, "error": msg, "diagnostics": [], "rendered": format!("cuasm: error: {msg}\n"), "sources": [], "files": [],
+    let rendered = format!("cuasm: error: {msg}\n");
+    json!({"ok": false, "exit": 2, "error": msg, "diagnostics": [], "rendered": rendered, "sources": [], "files": [],
         "symbols": [], "references": [], "includes": []})
 }
 
@@ -150,7 +154,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     let mut diags: Vec<Diagnostic> = asm.diagnostics.clone();
     let mut rendered = asm.render_diagnostics();
     let absolute = |id: u32| asm.sources.get(id as usize).map(|s| normalize_path(&join_path(&cwd, &s.path)));
-    let place = |s: Option<crate::Span>| match s {
+    let place = |s: Option<Span>| match s {
         Some(s) => json!({"file": absolute(s.source), "line": s.line, "col": s.col, "len": s.len}),
         None => json!({"file": null, "line": null, "col": null, "len": null}),
     };
@@ -223,14 +227,14 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
 }
 
 /// A place in the editor fields: the file as an index into `sources`.
-fn editor_place(s: crate::Span) -> Value {
+fn editor_place(s: Span) -> Value {
     json!({"source": s.source, "line": s.line, "col": s.col, "len": s.len})
 }
 
 /// The answer's `symbols` (the assembly's, then the macros, their parameters and their bodies' locals) and
 /// `references` pointing into them.
-fn editor_symbols(asm: &crate::Assembly) -> (Vec<Value>, Vec<Value>) {
-    let entry = |name: &str, kind: &str, at: crate::Span| {
+fn editor_symbols(asm: &Assembly) -> (Vec<Value>, Vec<Value>) {
+    let entry = |name: &str, kind: &str, at: Span| {
         let mut v = editor_place(at);
         v["name"] = json!(name);
         v["kind"] = json!(kind);
@@ -271,10 +275,10 @@ fn editor_symbols(asm: &crate::Assembly) -> (Vec<Value>, Vec<Value>) {
         .iter()
         .map(|r| {
             let index = match r.target {
-                crate::Target::Symbol(i) => i,
-                crate::Target::Macro(m) => macro_base + m,
-                crate::Target::Param(m, k) => inner[m] + k,
-                crate::Target::MacroLocal(m, k) => inner[m] + asm.macros[m].params.len() + k,
+                Target::Symbol(i) => i,
+                Target::Macro(m) => macro_base + m,
+                Target::Param(m, k) => inner[m] + k,
+                Target::MacroLocal(m, k) => inner[m] + asm.macros[m].params.len() + k,
             };
             let mut v = editor_place(r.span);
             v["symbol"] = json!(index);
