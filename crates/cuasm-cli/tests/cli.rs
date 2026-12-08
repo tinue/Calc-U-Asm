@@ -98,8 +98,29 @@ fn convert_from_sc61_then_assemble() {
     // The refused line is shown with a caret under the column, as for assembly errors.
     assert!(err.contains("    2 |         DS 3\n      |         ^\n"), "{err}");
     assert!(!d.join("bad2.asm").exists());
-    let (code, err) = cuasm(&d, &["convert", "--from", "zasm", "old.asm"]);
-    assert_eq!((code, err.trim()), (1, "cuasm: error: converting from zasm arrives with milestone M3"));
+    let (code, err) = cuasm(&d, &["convert", "--from", "masm", "old.asm"]);
+    assert_eq!((code, err.trim()), (1, "cuasm: error: unknown dialect `masm`; known: sc61, sdas, tasm, zasm"));
+
+    // zasm: `.cpu z80` comes with the first `org`; `defb 1234H` is two bytes, as zasm writes it.
+    std::fs::write(d.join("z.asm"), "K:  equ 0FEH\n    org 0C0C5H\nTOP: ld a,K\n    jr TOP\n    defb 1234H\n").unwrap();
+    let (code, err) = cuasm(&d, &["convert", "--from", "zasm", "z.asm", "-o", "z2.asm"]);
+    assert_eq!(code, 0, "{err}");
+    let (code, err) = cuasm(&d, &["z2.asm"]);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(std::fs::read(d.join("z2.bin")).unwrap(), vec![0x3E, 0xFE, 0x18, 0xFC, 0x12, 0x34]);
+
+    // A far-call macro of the include beside the source: its call becomes `farcall`, the macro a banked constant.
+    std::fs::create_dir_all(d.join("far")).unwrap();
+    std::fs::write(d.join("far/R.inc"), "B3RDSK macro\n\trst 20H\n\tdefb 03H\n\tdefw 4008H\n\tendm\n").unwrap();
+    std::fs::write(d.join("far/p.asm"), "#target bin\n#include \"R.inc\"\n#code C, 0C0C5H\n\tB3RDSK\n").unwrap();
+    for f in ["R.inc", "p.asm"] {
+        let (code, err) = cuasm(&d, &["convert", "--from", "zasm", &format!("far/{f}"), "-o", f]);
+        assert_eq!(code, 0, "{err}");
+    }
+    assert!(std::fs::read_to_string(d.join("p.asm")).unwrap().contains("\tfarcall B3RDSK\n"));
+    let (code, err) = cuasm(&d, &["p.asm"]);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(std::fs::read(d.join("p.bin")).unwrap(), vec![0xE7, 0x03, 0x08, 0x40]);
 }
 
 #[test]

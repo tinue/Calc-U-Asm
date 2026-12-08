@@ -11,6 +11,7 @@ pub(crate) mod lh5801;
 pub(crate) mod sc61860;
 #[cfg(test)]
 pub(crate) mod test8;
+pub(crate) mod z80;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Endian {
@@ -43,6 +44,56 @@ pub(crate) fn fit_word(v: i64, what: &str) -> Result<u16, String> {
     } else {
         Err(format!("{v} ({}) does not fit in {what} (-32768..65535); write x & 0xFFFF to truncate", fmt_hex(v)))
     }
+}
+
+/// [`fit_byte`], with the error placed at `e`.
+pub(crate) fn byte(v: i64, e: &Expr, what: &str) -> Result<u8, InsnError> {
+    fit_byte(v, what).map_err(|m| InsnError::At(Some(e.span), m))
+}
+
+/// [`fit_word`] as bytes in `endian` order, with the error placed at `e`.
+pub(crate) fn word(v: i64, e: &Expr, what: &str, endian: Endian) -> Result<[u8; 2], InsnError> {
+    fit_word(v, what).map(|w| endian.bytes(w)).map_err(|m| InsnError::At(Some(e.span), m))
+}
+
+/// The name in `names` that `name` (any case) is.
+pub(crate) fn find_name(names: &[&'static str], name: &str) -> Option<&'static str> {
+    names.iter().copied().find(|r| r.eq_ignore_ascii_case(name))
+}
+
+/// Mnemonics once each, sorted (for [`Cpu::mnemonics`]).
+pub(crate) fn sorted(mnems: impl IntoIterator<Item = &'static str>) -> Vec<&'static str> {
+    let mut m: Vec<&'static str> = mnems.into_iter().collect();
+    m.sort_unstable();
+    m.dedup();
+    m
+}
+
+/// Every value, so that each bad operand is reported: the values in order, or [`InsnError::Reported`].
+pub(crate) fn eval_all<'e>(env: &mut dyn Env, exprs: impl Iterator<Item = &'e Expr>) -> Result<Vec<i64>, InsnError> {
+    let mut got = Vec::new();
+    let mut failed = false;
+    for e in exprs {
+        match env.eval(e) {
+            Ok(v) => got.push(v),
+            Err(_) => failed = true,
+        }
+    }
+    if failed { Err(InsnError::Reported) } else { Ok(got) }
+}
+
+/// The error for operands that no row of `mnem` takes, at the first operand: each row's operand forms (`forms`,
+/// in table order, `, `-joined) listed once.
+pub(crate) fn no_form(mnem: &str, ops: &[Operand], forms: impl Iterator<Item = String>) -> InsnError {
+    let mut listed = Vec::new();
+    for form in forms {
+        let form = if form.is_empty() { format!("`{mnem}`") } else { format!("`{mnem} {form}`") };
+        if !listed.contains(&form) {
+            listed.push(form);
+        }
+    }
+    let span = ops.first().map(Operand::span);
+    InsnError::At(span, format!("no form of `{mnem}` takes these operands; its forms: {}", listed.join(", ")))
 }
 
 /// `0x12C`, `-0x81`.
@@ -126,7 +177,7 @@ impl Cpu for NoCpu {
 static NONE: NoCpu = NoCpu;
 
 /// The `.cpu` names this build knows (besides the test CPU).
-pub const KNOWN: &[&str] = &["none", "sc61860", "lh5801", "lh5803"];
+pub const KNOWN: &[&str] = &["none", "sc61860", "lh5801", "lh5803", "z80"];
 
 /// The CPUs this build knows, by `.cpu` name.
 pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
@@ -135,16 +186,17 @@ pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
         "sc61860" => Some(&sc61860::SC61860),
         "lh5801" => Some(&lh5801::LH5801),
         "lh5803" => Some(&lh5801::LH5803),
+        "z80" => Some(&z80::Z80),
         #[cfg(test)]
         "test8" => Some(&test8::TEST8),
         _ => None,
     }
 }
 
-/// CPU names the plan promises for later milestones, for a clearer error until they exist.
+/// CPU names the plan promises for later milestones, with the milestone, for a clearer error until they exist.
+pub const PLANNED: &[(&str, &str)] = &[("z80u", "M3")];
+
+/// The milestone that brings the planned CPU `name`.
 pub fn planned(name: &str) -> Option<&'static str> {
-    match name.to_ascii_lowercase().as_str() {
-        "z80" | "z80u" => Some("M3"),
-        _ => None,
-    }
+    PLANNED.iter().find(|(c, _)| c.eq_ignore_ascii_case(name)).map(|&(_, m)| m)
 }

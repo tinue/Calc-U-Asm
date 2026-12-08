@@ -228,6 +228,9 @@ impl Asm<'_> {
             _ => {}
         }
         self.entry = Some((v as u32, self.place(span)));
+        // A bare symbol with a bank gives the run address its bank (the PC-1600 file, PLAN §6.1); a label in a bank
+        // without a number has none here.
+        self.entry_bank = e.as_sym().and_then(|n| self.syms.bank_of(n, e.span, cx).ok().flatten());
     }
 
     /// A data field: its value, or 0 with the error recorded and `ok` cleared.
@@ -402,6 +405,7 @@ impl Asm<'_> {
             cpu: self.cpu.map(|c| c.name().to_string()),
             machine: self.machine.as_ref().map(|(m, _)| m.clone()),
             entry: self.entry,
+            entry_bank: self.entry_bank,
             outputs,
             symbols,
             lines: records,

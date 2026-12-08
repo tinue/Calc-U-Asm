@@ -22,7 +22,7 @@
 
 use std::collections::HashSet;
 
-use super::{Conversion, Line};
+use super::{Conversion, Line, finish, is_ident, is_name, layout};
 use crate::cpu::{Cpu, lh5801::LH5801};
 
 /// A refusal: the column (0-based, in characters) and the message.
@@ -119,6 +119,12 @@ impl<'a> Ex<'a> {
         self.b.get(self.i).copied()
     }
 
+    /// One character of a constant ([`getmap`]), the error placed in the line.
+    fn char(&mut self) -> Res<u32> {
+        let v = getmap(self.b, &mut self.i, None).map_err(|(i, m)| (self.at + i, m))?;
+        Ok(v.expect("no delimiter, so a character"))
+    }
+
     fn ws(&mut self) {
         while let Some(c @ (' ' | '\t')) = self.peek() {
             self.out.push(c);
@@ -211,7 +217,7 @@ impl<'a> Ex<'a> {
             }
             '\'' => {
                 self.i += 1;
-                let v = getmap(self.b, &mut self.i, None).map_err(|(i, m)| (self.at + i, m))?.unwrap();
+                let v = self.char()?;
                 if self.peek() == Some('\'') {
                     self.i += 1;
                 }
@@ -219,8 +225,8 @@ impl<'a> Ex<'a> {
             }
             '"' => {
                 self.i += 1;
-                let hi = getmap(self.b, &mut self.i, None).map_err(|(i, m)| (self.at + i, m))?.unwrap();
-                let lo = getmap(self.b, &mut self.i, None).map_err(|(i, m)| (self.at + i, m))?.unwrap();
+                let hi = self.char()?;
+                let lo = self.char()?;
                 if self.peek() == Some('"') {
                     self.i += 1;
                 }
@@ -396,7 +402,6 @@ struct State {
     /// Inside a `.macro`: its `?x` names.
     locals: Option<Vec<String>>,
     macros: HashSet<String>,
-    mnemonics: Vec<&'static str>,
 }
 
 const DROPPED: [&str; 9] = [".module", ".title", ".sbttl", ".page", ".list", ".nlist", ".globl", ".local", ".optsdcc"];
@@ -407,6 +412,11 @@ const EQU: [&str; 3] = [".equ", ".gblequ", ".lclequ"];
 const IFS: [(&str, &str); 6] =
     [(".ifeq", "=="), (".ifne", "!="), (".ifgt", ">"), (".iflt", "<"), (".ifge", ">="), (".ifle", "<=")];
 
+/// `e` in parentheses, unless it is one name or number.
+fn grouped(e: String) -> String {
+    if e.chars().all(|c| is_ident(c) || c == '.') { e } else { format!("({e})") }
+}
+
 /// A label's cuasm name.
 fn label_name(name: &str, locals: &[String]) -> Option<String> {
     if let Some(n) = name.strip_suffix('$') {
@@ -415,9 +425,7 @@ fn label_name(name: &str, locals: &[String]) -> Option<String> {
         }
         return None;
     }
-    let ok = name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    if !ok {
+    if !is_name(name) {
         return None;
     }
     Some(if locals.iter().any(|l| l == name) { format!(".{name}") } else { name.to_string() })
@@ -530,8 +538,7 @@ impl State {
             Out::Stmt(if word { ".dw" } else { ".db" }.into(), out.join(","))
         } else if matches!(l, ".ds" | ".blkb" | ".rmb" | ".rs" | ".blkw") {
             let n = self.one(b, &items, ops, op)?;
-            let simple = n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
-            let n = if simple { n } else { format!("({n})") };
+            let n = grouped(n);
             Out::Stmt(".org".into(), if l == ".blkw" { format!("$ + 2 * {n}") } else { format!("$ + {n}") })
         } else if l == ".org" {
             no_label(op)?;
@@ -567,8 +574,7 @@ impl State {
         } else if let Some((_, rel)) = IFS.iter().find(|(d, _)| *d == l) {
             no_label(op)?;
             let e = self.one(b, &items, ops, op)?;
-            let simple = e.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
-            Out::Stmt(".if".into(), if simple { format!("{e} {rel} 0") } else { format!("({e}) {rel} 0") })
+            Out::Stmt(".if".into(), format!("{} {rel} 0", grouped(e)))
         } else if matches!(l, ".ifdef" | ".ifndef") {
             no_label(op)?;
             let name = self.one(b, &items, ops, op)?;
@@ -618,7 +624,7 @@ impl State {
             Out::Stmt(".endm".into(), String::new())
         } else if l.starts_with('.') {
             return Err((ops.saturating_sub(op.len() + 1), format!("sdas `{op}` is not converted")));
-        } else if self.mnemonics.contains(&l) {
+        } else if LH5801.is_mnemonic(l) {
             Out::Stmt(lower.clone(), self.operands(b, &items)?)
         } else if self.macros.contains(op) {
             Out::Stmt(op.into(), self.operands(b, &items)?)
@@ -633,7 +639,7 @@ pub(super) fn convert(text: &str) -> Result<Conversion, Vec<crate::Diagnostic>> 
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
     let mut out: Vec<String> = Vec::new();
-    let mut st = State { area: None, locals: None, macros: HashSet::new(), mnemonics: LH5801.mnemonics() };
+    let mut st = State { area: None, locals: None, macros: HashSet::new() };
 
     for (n, raw) in text.lines().enumerate() {
         let mut ln = Line { no: n as u32 + 1, errors: &mut errors, warnings: &mut warnings };
@@ -650,12 +656,7 @@ pub(super) fn convert(text: &str) -> Result<Conversion, Vec<crate::Diagnostic>> 
     if st.locals.is_some() {
         errors.push(crate::Diagnostic::error(None, "a `.macro` has no `.endm`"));
     }
-    if !errors.is_empty() {
-        return Err(errors);
-    }
-    let mut text = out.join("\n");
-    text.push('\n');
-    Ok(Conversion { text, warnings })
+    finish(out, errors, warnings)
 }
 
 /// One line.
@@ -754,24 +755,6 @@ fn line(st: &mut State, b: &[char], ln: &mut Line) -> Res<String> {
         Out::Stmt(new_op, ops) => layout(&head, &text(op_s, op_start), &new_op, &ops, after_op, b, comment),
         Out::Drop => layout(&head, "", "", "", 0, b, comment),
     })
-}
-
-/// `head ws op operands comment`, with the operands at their old column and the comment at its old column where
-/// the text in front still fits.
-fn layout(head: &str, ws: &str, op: &str, ops: &str, ops_col: usize, b: &[char], comment: usize) -> String {
-    let mut line = format!("{head}{ws}{op}");
-    if !ops.is_empty() {
-        let pad = ops_col.saturating_sub(line.chars().count()).max(1);
-        line.push_str(&" ".repeat(pad));
-        line.push_str(ops);
-    }
-    if comment < b.len() {
-        let n = line.chars().count();
-        let pad = comment.saturating_sub(n);
-        let pad = if line.trim().is_empty() { pad } else { pad.max(1) };
-        return format!("{line}{}{}", " ".repeat(pad), b[comment..].iter().collect::<String>());
-    }
-    line.trim_end().to_string()
 }
 
 #[cfg(test)]

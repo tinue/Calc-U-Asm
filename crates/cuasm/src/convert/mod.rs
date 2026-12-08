@@ -10,6 +10,7 @@ use crate::{Diagnostic, Span};
 mod sc61;
 mod sdas;
 mod tasm;
+mod zasm;
 
 /// The converted text and the remarks worth reading (nothing was refused).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,7 +21,7 @@ pub struct Conversion {
 }
 
 /// The dialects `convert` knows, by `--from` name.
-pub const DIALECTS: [&str; 3] = ["sc61", "sdas", "tasm"];
+pub const DIALECTS: [&str; 4] = ["sc61", "sdas", "tasm", "zasm"];
 
 /// Converts `text` from the dialect `from`. On refusal, every refused line is reported, at its place in source 0
 /// (the input); a refusal of the whole input has no place.
@@ -29,7 +30,8 @@ pub fn convert(from: &str, text: &str) -> Result<Conversion, Vec<Diagnostic>> {
 }
 
 /// [`convert`], with a reader of the files the source includes (by the name the source gives): the tasm
-/// converter reads the `#define`s in them. A file it cannot read is reported as a warning.
+/// converter reads the `#define`s in them (a file it cannot read is reported as a warning), the zasm converter
+/// their far-call macros (a call becomes `farcall NAME`).
 pub fn convert_with(
     from: &str,
     text: &str,
@@ -39,7 +41,7 @@ pub fn convert_with(
         "tasm" => tasm::convert(text, read),
         "sc61" => sc61::convert(text),
         "sdas" => sdas::convert(text),
-        "zasm" => Err(vec![Diagnostic::error(None, "converting from zasm arrives with milestone M3")]),
+        "zasm" => zasm::convert(text, read),
         _ => Err(vec![Diagnostic::error(None, format!("unknown dialect `{from}`; known: {}", DIALECTS.join(", ")))]),
     }
 }
@@ -55,7 +57,7 @@ impl Line<'_> {
         Some(Span::new(0, no, col as u32 + 1, 1))
     }
     pub fn at(&self, col: usize) -> Option<Span> {
-        Some(Span::new(0, self.no, col as u32 + 1, 1))
+        Line::span(self.no, col)
     }
     pub fn refuse(&mut self, col: usize, msg: impl Into<String>) {
         self.errors.push(Diagnostic::error(self.at(col), msg));
@@ -63,6 +65,20 @@ impl Line<'_> {
     pub fn warn(&mut self, col: usize, msg: impl Into<String>) {
         self.warnings.push(Diagnostic::warning(self.at(col), msg));
     }
+}
+
+/// The end of every converter: the refusals, or the lines out with the remarks.
+pub(super) fn finish(
+    out: Vec<String>,
+    errors: Vec<Diagnostic>,
+    warnings: Vec<Diagnostic>,
+) -> Result<Conversion, Vec<Diagnostic>> {
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    let mut text = out.join("\n");
+    text.push('\n');
+    Ok(Conversion { text, warnings })
 }
 
 /// The byte offset of the comment's `;`, outside character literals and strings.
@@ -85,4 +101,89 @@ pub(super) fn is_ident_start(c: char) -> bool {
 
 pub(super) fn is_ident(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// Whether `w` is a cuasm name: letters, digits and `_`, not starting with a digit.
+pub(super) fn is_name(w: &str) -> bool {
+    w.starts_with(is_ident_start) && w.chars().all(is_ident)
+}
+
+/// `b[s..e]` as a string.
+pub(super) fn text(b: &[char], s: usize, e: usize) -> String {
+    b[s..e].iter().collect()
+}
+
+/// The index of the first character at or after `i` (before `e`) that is not a space or a tab.
+pub(super) fn skip_ws(b: &[char], mut i: usize, e: usize) -> usize {
+    while i < e && matches!(b[i], ' ' | '\t') {
+        i += 1;
+    }
+    i
+}
+
+/// cuasm's (C's) rank of a binary operator: higher binds tighter.
+pub(super) fn c_rank(op: &str) -> u8 {
+    match op {
+        "*" | "/" | "%" => 10,
+        "+" | "-" => 9,
+        "<<" | ">>" => 8,
+        "<" | "<=" | ">" | ">=" => 7,
+        "==" | "!=" => 6,
+        "&" => 5,
+        "^" => 4,
+        "|" => 3,
+        "&&" => 2,
+        _ => 1,
+    }
+}
+
+/// A byte as a cuasm character literal (escaped where cuasm has an escape), else in hex.
+pub(super) fn char_lit(v: u32) -> String {
+    match v {
+        0 => "'\\0'".into(),
+        9 => "'\\t'".into(),
+        10 => "'\\n'".into(),
+        13 => "'\\r'".into(),
+        39 => "'\\''".into(),
+        92 => "'\\\\'".into(),
+        0x20..=0x7E => format!("'{}'", char::from_u32(v).unwrap()),
+        _ => format!("0x{v:02X}"),
+    }
+}
+
+/// Bytes as one cuasm string, escaped where cuasm has an escape, else `\xHH`.
+pub(super) fn string_lit(bytes: &[u32]) -> String {
+    let mut s = String::from("\"");
+    for &v in bytes {
+        match v {
+            0 => s.push_str("\\0"),
+            9 => s.push_str("\\t"),
+            10 => s.push_str("\\n"),
+            13 => s.push_str("\\r"),
+            34 => s.push_str("\\\""),
+            92 => s.push_str("\\\\"),
+            0x20..=0x7E => s.push(char::from_u32(v).unwrap()),
+            _ => s.push_str(&format!("\\x{v:02X}")),
+        }
+    }
+    s.push('"');
+    s
+}
+
+/// `head ws op operands comment`, with the operands at their old column and the comment at its old column where
+/// the text in front still fits.
+pub(super) fn layout(head: &str, ws: &str, op: &str, ops: &str, ops_col: usize, b: &[char], comment: usize) -> String {
+    let mut line = format!("{head}{ws}{op}");
+    if !ops.is_empty() {
+        let pad = ops_col.saturating_sub(line.chars().count()).max(1);
+        line.push_str(&" ".repeat(pad));
+        line.push_str(ops);
+    }
+    if comment < b.len() {
+        let n = line.chars().count();
+        let pad = comment.saturating_sub(n);
+        let pad = if line.trim().is_empty() { pad } else { pad.max(1) };
+        return format!("{line}{}{}", " ".repeat(pad), b[comment..].iter().collect::<String>());
+    }
+    line.trim_end().to_string()
 }

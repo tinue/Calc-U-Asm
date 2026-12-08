@@ -2,3 +2,4 @@
 **/*.rs.bk
 /oracle/out
 /HANDOVER.md
+__pycache__/

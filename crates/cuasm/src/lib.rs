@@ -353,6 +353,8 @@ pub struct Assembly {
     pub machine: Option<String>,
     /// `.entry`: the run address written into the loadable file's header, and the directive.
     pub entry: Option<(u32, Span)>,
+    /// `bank()` of the `.entry` symbol, when `.entry` names a symbol with a bank (the PC-1600 file's run bank).
+    pub entry_bank: Option<i64>,
     pub outputs: Vec<Output>,
     pub symbols: Vec<Symbol>,
     pub lines: Vec<LineRecord>,

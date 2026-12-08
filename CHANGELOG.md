@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0] - 2026-12-08
+- **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,
+  `ex af, af'`, `bit 7, (iy + 5)`, `jr nz, .loop`, `rst 0x20`); words are little-endian.
+- **zasm sources:** `cuasm convert --from zasm` turns a zasm source into cuasm syntax (`equ` → `=`, `defb`/`defm`
+  → `.db`, `defw` → `.dw`, `defs` → `.ds`, `NNNNH` → `0xNNNN`, `#target`/`#code` → `.cpu z80` and `.org` or
+  `.bank`, `#include`, conditions and macros; zasm's `sub a, b`, `ex hl, de` and `rst 1` in Zilog's spelling). It
+  follows zasm where zasm is unusual: `defb 1234H` writes two bytes, `"AB"+80H` adds to the last byte, gaps under
+  `#target bin` are 0x00; an expression zasm would group otherwise than C (zasm ranks `&` above `+`) is refused.
+  The 14 PC-1600 and CE-1600P Z80 ROM sources convert and assemble to their dumps. A banked ROM routine's far-call
+  macro (`B3RDSK macro` / `rst 20H` / `defb 03H` / `defw 4008H`, as the zasm `PC1600.inc` has them) becomes the
+  banked constant `B3RDSK = 0x4008 @ 0x03` with the include's generic `farcall` macro, and a program's call
+  `B3RDSK` becomes `farcall B3RDSK` (the converter reads the includes beside the source); `.cpu z80` takes an empty
+  line before the first `org`, so line numbers stay. The SDK's PC-1600 templates, Calc-U-1600's host-drive ROM and
+  its zasm listing fixtures convert to zasm's bytes and give the Calc-U debugger zasm's lines and symbols.
+- **PC-1600 files:** with `.machine pc1600` and `.cpu z80` the program is written as a PC-1600 file
+  (`X.pc1600.bin`: header and bytes, as `sde` sends it). Its addresses carry the bank in the top byte: the load bank
+  is the `.bank`'s `number=` (0 without a `.bank`), the run bank that of the `.entry` symbol (`GO = 0x8000 @ 6`),
+  else the load bank; without `.entry` the program does not start by itself.
+
 ## [0.3.0] - 2026-12-07
 - **LH5801 and LH5803** (PC-1500, the PC-1600's second CPU): `.cpu lh5801` (or `lh5803`, the same instructions)
   with Sharp's mnemonics as sdaslh5801 writes them (`lda (x)`, `sta #(0xF00A)`, `ldi xh, hi(X)`, `vej 0xC0`), the

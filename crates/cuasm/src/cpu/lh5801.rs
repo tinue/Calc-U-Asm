@@ -10,7 +10,7 @@
 //! Shapes: a register name (`xl`, `x`, `a` …), memory at a register `(x)` and in ME1 `#(x)`, memory at an address
 //! `(ADDR)` and `#(ADDR)`, and a plain value. The FD page and the ME1 forms are only rows with the FD prefix.
 
-use super::{Cpu, Endian, Env, InsnError, fit_byte, fit_word, fmt_hex};
+use super::{Cpu, Endian, Env, InsnError, byte, eval_all, find_name, fmt_hex, no_form, sorted, word};
 use crate::expr::{Expr, Operand};
 
 /// One operand of a table row (see the header of `tables/lh5801.toml`).
@@ -55,8 +55,7 @@ impl Shape {
             Shape::Abs => "(ADDR)".into(),
             Shape::Me1Abs => "#(ADDR)".into(),
             Shape::Rel => "TARGET".into(),
-            Shape::Vec => "VECTOR".into(),
-            Shape::Vej => "VECTOR".into(),
+            Shape::Vec | Shape::Vej => "VECTOR".into(),
         }
     }
 }
@@ -68,17 +67,16 @@ pub(crate) enum Dir {
     Back,
 }
 
-/// One table row: the opcode `code` (FD `code` when `fd`); `last` ends `vej`'s range.
+/// One table row: the opcode `code` (FD `code` when `fd`); a forward branch has its backward twin's opcode in
+/// `back`.
 #[derive(Debug)]
-#[allow(dead_code)]
 pub(crate) struct Op {
     pub fd: bool,
     pub code: u8,
-    pub last: u8,
     pub mnem: &'static str,
     pub ops: &'static [Shape],
     pub dir: Dir,
-    pub undoc: bool,
+    pub back: Option<u8>,
 }
 
 impl Op {
@@ -87,16 +85,12 @@ impl Op {
     }
 }
 
-#[allow(dead_code)]
 mod table {
     use super::{Dir, Op, Shape};
     include!(concat!(env!("OUT_DIR"), "/lh5801_table.rs"));
 }
-pub(crate) use table::OPS;
-
-/// Register and condition names, the operand words that are not symbols.
-pub(crate) const REGISTERS: [&str; 15] =
-    ["a", "xl", "xh", "yl", "yh", "ul", "uh", "vl", "vh", "x", "y", "u", "v", "s", "p"];
+/// `REGISTERS`: register and condition names, the operand words that are not symbols (from build.rs).
+pub(crate) use table::{OPS, REGISTERS};
 
 pub struct Lh5801 {
     name: &'static str,
@@ -104,10 +98,14 @@ pub struct Lh5801 {
 pub static LH5801: Lh5801 = Lh5801 { name: "lh5801" };
 pub static LH5803: Lh5801 = Lh5801 { name: "lh5803" };
 
+/// The register `name` (any case) is, in lower case.
+pub(crate) fn register(name: &str) -> Option<&'static str> {
+    find_name(&REGISTERS, name)
+}
+
 /// The register an expression names, in lower case.
 fn reg(e: &Expr) -> Option<&'static str> {
-    let s = e.as_sym()?;
-    REGISTERS.iter().copied().find(|r| r.eq_ignore_ascii_case(s))
+    register(e.as_sym()?)
 }
 
 /// Whether an operand has a shape; the value of a value shape, if any.
@@ -137,7 +135,6 @@ fn row<'a>(mnem: &str, ops: &'a [Operand]) -> Result<(&'static Op, Vec<Option<&'
     if rows.peek().is_none() {
         return Err(InsnError::Unknown);
     }
-    let mut forms = Vec::new();
     for o in rows {
         if o.ops.len() == ops.len() {
             let vals: Option<Vec<_>> = o.ops.iter().zip(ops).map(|(&s, op)| fits(s, op)).collect();
@@ -145,19 +142,14 @@ fn row<'a>(mnem: &str, ops: &'a [Operand]) -> Result<(&'static Op, Vec<Option<&'
                 return Ok((o, vals));
             }
         }
-        let form = o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", ");
-        let form = if form.is_empty() { format!("`{mnem}`") } else { format!("`{mnem} {form}`") };
-        if !forms.contains(&form) {
-            forms.push(form);
-        }
     }
     if let [Operand::Hash(inner, s), ..] | [_, Operand::Hash(inner, s), ..] = ops
         && !matches!(**inner, Operand::Indirect(..))
     {
         return Err(InsnError::At(Some(*s), "`#` is written before parentheses: `#(x)`, `#(ADDR)`".into()));
     }
-    let span = ops.first().map(Operand::span);
-    Err(InsnError::At(span, format!("no form of `{mnem}` takes these operands; its forms: {}", forms.join(", "))))
+    let forms = OPS.iter().filter(|o| o.mnem == mnem);
+    Err(no_form(mnem, ops, forms.map(|o| o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", "))))
 }
 
 impl Cpu for Lh5801 {
@@ -168,16 +160,16 @@ impl Cpu for Lh5801 {
         Endian::Big
     }
     fn is_register(&self, ident: &str) -> bool {
-        REGISTERS.iter().any(|r| r.eq_ignore_ascii_case(ident))
+        register(ident).is_some()
     }
     fn registers(&self) -> Vec<&'static str> {
         REGISTERS.to_vec()
     }
+    fn is_mnemonic(&self, word: &str) -> bool {
+        OPS.iter().any(|o| o.mnem.eq_ignore_ascii_case(word))
+    }
     fn mnemonics(&self) -> Vec<&'static str> {
-        let mut m: Vec<&'static str> = OPS.iter().map(|o| o.mnem).collect();
-        m.sort_unstable();
-        m.dedup();
-        m
+        sorted(OPS.iter().map(|o| o.mnem))
     }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         row(mnem, ops).map(|(o, _)| o.size())
@@ -185,17 +177,7 @@ impl Cpu for Lh5801 {
     fn encode(&self, mnem: &str, ops: &[Operand], env: &mut dyn Env, out: &mut Vec<u8>) -> Result<(), InsnError> {
         let (op, vals) = row(mnem, ops)?;
         // Every value first, so that each bad operand is reported.
-        let mut got = Vec::new();
-        let mut failed = false;
-        for e in vals.iter().flatten() {
-            match env.eval(e) {
-                Ok(v) => got.push(v),
-                Err(_) => failed = true,
-            }
-        }
-        if failed {
-            return Err(InsnError::Reported);
-        }
+        let got = eval_all(env, vals.iter().flatten().copied())?;
         let mut vals = vals.into_iter().flatten().zip(got);
         let start = out.len();
         let mut code = op.code;
@@ -206,13 +188,12 @@ impl Cpu for Lh5801 {
                 Shape::Imm8 | Shape::Vec => {
                     let (e, v) = vals.next().expect("a value per value shape");
                     let what = if shape == Shape::Vec { "a vector byte" } else { "a byte operand" };
-                    tail.push(fit_byte(v, what).map_err(|m| InsnError::At(Some(e.span), m))?);
+                    tail.push(byte(v, e, what)?);
                 }
                 Shape::Imm16 | Shape::Abs | Shape::Me1Abs => {
                     let (e, v) = vals.next().expect("a value per value shape");
                     let what = if shape == Shape::Imm16 { "a word operand" } else { "an address" };
-                    let w = fit_word(v, what).map_err(|m| InsnError::At(Some(e.span), m))?;
-                    tail.extend(w.to_be_bytes());
+                    tail.extend(word(v, e, what, Endian::Big)?);
                 }
                 Shape::Vej => {
                     let (e, v) = vals.next().expect("a value per value shape");
@@ -230,9 +211,8 @@ impl Cpu for Lh5801 {
                     let Some(d) = target.checked_sub(next) else {
                         return Err(InsnError::At(Some(e.span), format!("branch target {target} is out of range")));
                     };
-                    let back = OPS.iter().find(|o| o.mnem == mnem && o.dir == Dir::Back);
-                    let (n, c) = match (op.dir, back) {
-                        (Dir::Fwd, Some(b)) if d < 0 => (-d, b.code),
+                    let (n, c) = match (op.dir, op.back) {
+                        (Dir::Fwd, Some(b)) if d < 0 => (-d, b),
                         (Dir::Fwd, _) => (d, op.code),
                         _ => (-d, op.code),
                     };

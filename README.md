@@ -4,8 +4,9 @@ One assembler for the [Calc-U-SDK](../Calc-U-SDK): SC61860, LH5801/LH5803 and Z8
 a `.SYMBOLS:` file and `calcu-asm-debug` JSON for the Calc-U debugger. The plan is in [PLAN.md](PLAN.md), the
 syntax in [docs/syntax.md](docs/syntax.md).
 
-**Status: milestone M2 in progress.** SC61860 (PC-1403) is done and released (M1); LH5801/LH5803 instructions
-the sdas and tasm converters and the PC-1500's CE-158 file are in (M2); Z80 follows in M3.
+**Status: milestone M3 in progress.** SC61860 (PC-1403) and LH5801/LH5803 (PC-1500, the PC-1600's second CPU) are
+done and released (M1, M2); the Z80 instructions, the zasm converter and the PC-1600 file are in, and the Z80's
+four gates pass (M3).
 
 ## Build and use
 

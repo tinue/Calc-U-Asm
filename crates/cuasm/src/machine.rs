@@ -3,11 +3,11 @@
 //! (and its builder in `loadable.rs`).
 
 #[cfg(feature = "loadable")]
-use crate::{Loadable, Output};
+use crate::{Loadable, Output, loadable::Run};
 
 /// Builds the loadable file of an output with the header name asked for and the run address (`.entry`), if any.
 #[cfg(feature = "loadable")]
-pub(crate) type Build = fn(&Output, &str, Option<u32>) -> Result<Loadable, String>;
+pub(crate) type Build = fn(&Output, &str, Option<Run>) -> Result<Loadable, String>;
 
 pub struct Machine {
     pub name: &'static str,
@@ -55,11 +55,11 @@ const MACHINES: &[Machine] = &[
     Machine {
         name: "pc1600",
         cpu: "z80",
-        milestone: Some("M3"),
+        milestone: None,
         extension: "pc1600.bin",
         runs: true,
         #[cfg(feature = "loadable")]
-        build: None,
+        build: Some(crate::loadable::pc1600),
     },
 ];
 
@@ -80,8 +80,12 @@ pub fn available() -> impl Iterator<Item = &'static Machine> {
 
 /// The names of the machines this build has, each once.
 pub fn available_names() -> Vec<&'static str> {
-    let mut names: Vec<&str> = available().map(|m| m.name).collect();
-    names.dedup();
+    let mut names: Vec<&str> = Vec::new();
+    for m in available() {
+        if !names.contains(&m.name) {
+            names.push(m.name);
+        }
+    }
     names
 }
 

@@ -33,9 +33,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{Conversion, Line};
+use super::{Conversion, Line, c_rank, char_lit, finish, is_ident, is_ident_start, is_name, string_lit, text};
 use crate::Diagnostic;
-use crate::cpu::lh5801::{OPS, REGISTERS, Shape};
+use crate::cpu::Cpu;
+use crate::cpu::lh5801::{LH5801, OPS, Shape, register};
 
 /// A refusal: the column (0-based, in characters) and the message.
 type Res<T> = Result<T, (usize, String)>;
@@ -61,14 +62,6 @@ struct Define {
     /// The body, comments removed, `#DEFCONT` lines appended.
     body: String,
     kind: Kind,
-}
-
-fn is_ident_start(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_'
-}
-
-fn is_ident(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_'
 }
 
 /// The index of the comment's `;`, outside strings and character literals (TASM's `\` escapes in strings).
@@ -166,39 +159,9 @@ fn trim(b: &[char], mut s: usize, mut e: usize) -> (usize, usize) {
     (s, e)
 }
 
-fn text(b: &[char], s: usize, e: usize) -> String {
-    b[s..e].iter().collect()
-}
-
 /// Whether `[s, e)` is one parenthesised group: `(` … the `)` that closes it.
 fn one_group(b: &[char], s: usize, e: usize) -> bool {
-    if e < s + 2 || b[s] != '(' || b[e - 1] != ')' {
-        return false;
-    }
-    let mut depth = 0;
-    let mut i = s;
-    while i < e {
-        match b[i] {
-            '"' => {
-                i = skip_string(b, i);
-                continue;
-            }
-            '\'' => {
-                i = skip_char(b, i);
-                continue;
-            }
-            '(' => depth += 1,
-            ')' => {
-                depth -= 1;
-                if depth == 0 && i != e - 1 {
-                    return false;
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    depth == 0
+    e >= s + 2 && b[s] == '(' && b[e - 1] == ')' && matching(&b[..e], s) == Some(e - 1)
 }
 
 /// Replaces whole names outside strings; `f` gives the replacement of a name, or `None` to keep it.
@@ -271,53 +234,6 @@ fn string_at(b: &[char], s: usize) -> Res<(Vec<u32>, usize)> {
             c if c.is_ascii() => bytes.push(c as u32),
             c => return Err((i - 1, format!("`{c}` is not ASCII: TASM's byte for it is not known"))),
         }
-    }
-}
-
-fn char_lit(v: u32) -> String {
-    match v {
-        0 => "'\\0'".into(),
-        9 => "'\\t'".into(),
-        10 => "'\\n'".into(),
-        13 => "'\\r'".into(),
-        39 => "'\\''".into(),
-        92 => "'\\\\'".into(),
-        0x20..=0x7E => format!("'{}'", char::from_u32(v).unwrap()),
-        _ => format!("0x{v:02X}"),
-    }
-}
-
-fn string_lit(bytes: &[u32]) -> String {
-    let mut s = String::from("\"");
-    for &v in bytes {
-        match v {
-            0 => s.push_str("\\0"),
-            9 => s.push_str("\\t"),
-            10 => s.push_str("\\n"),
-            13 => s.push_str("\\r"),
-            34 => s.push_str("\\\""),
-            92 => s.push_str("\\\\"),
-            0x20..=0x7E => s.push(char::from_u32(v).unwrap()),
-            _ => s.push_str(&format!("\\x{v:02X}")),
-        }
-    }
-    s.push('"');
-    s
-}
-
-/// cuasm's (C's) rank of a binary operator: higher binds tighter.
-fn rank(op: &str) -> u8 {
-    match op {
-        "*" | "/" | "%" => 10,
-        "+" | "-" => 9,
-        "<<" | ">>" => 8,
-        "<" | "<=" | ">" | ">=" => 7,
-        "==" | "!=" => 6,
-        "&" => 5,
-        "^" => 4,
-        "|" => 3,
-        "&&" => 2,
-        _ => 1,
     }
 }
 
@@ -402,7 +318,7 @@ impl<'a> Ex<'a> {
                 return Ok(());
             };
             if let Some(prev) = last
-                && rank(op) > rank(prev)
+                && c_rank(op) > c_rank(prev)
             {
                 return self.err(
                     self.i,
@@ -532,7 +448,7 @@ fn number(w: &str) -> Option<String> {
         // reading differs (`0B`, `12D`), it is refused.
         return (!matches!(last, 'B' | 'D')).then(|| format!("0x{w}"));
     }
-    let (body, radix) = match w.chars().last()?.to_ascii_uppercase() {
+    let (body, radix) = match last {
         'H' => (&w[..w.len() - 1], 16),
         'B' if w[..w.len() - 1].chars().all(|c| c == '0' || c == '1') => (&w[..w.len() - 1], 2),
         'O' | 'Q' => (&w[..w.len() - 1], 8),
@@ -596,11 +512,8 @@ struct State {
     org: bool,
     /// A `.phase` is open.
     phase: bool,
-    /// Conditions open.
-    depth: usize,
     /// Per open condition: whether a phase was open at its start, and at the end of its first branch.
     phases: Vec<(bool, Option<bool>)>,
-    mnemonics: HashSet<&'static str>,
 }
 
 /// An operand of an instruction.
@@ -615,17 +528,9 @@ enum Opd {
     Plain(usize, usize),
 }
 
-fn register(w: &str) -> Option<&'static str> {
-    REGISTERS.iter().copied().find(|r| r.eq_ignore_ascii_case(w))
-}
-
 impl State {
-    fn new() -> State {
-        State { mnemonics: OPS.iter().map(|o| o.mnem).collect(), ..Default::default() }
-    }
-
     fn is_mnemonic(&self, w: &str) -> bool {
-        self.mnemonics.contains(w.to_ascii_lowercase().as_str())
+        LH5801.is_mnemonic(w)
     }
 
     /// Parses `#define …` (the text after the keyword, comments removed and `#DEFCONT`s appended).
@@ -648,7 +553,7 @@ impl State {
             let close = b[i..].iter().position(|&c| c == ')').ok_or("`)` is missing after the parameters")?;
             let list = text(&b, i + 1, i + close);
             let ps: Vec<String> = list.split(',').map(|p| p.trim().to_string()).collect();
-            if ps.iter().any(|p| p.is_empty() || !p.chars().all(is_ident) || !p.starts_with(is_ident_start)) {
+            if ps.iter().any(|p| !is_name(p)) {
                 return Err(format!("`{name}`'s parameters are not converted"));
             }
             params = Some(ps);
@@ -698,8 +603,8 @@ impl State {
             match word.as_str() {
                 "#DEFINE" => {
                     let mut body = t[7..].to_string();
-                    while k < lines.len() && defcont(lines[k]).is_some() {
-                        body.push_str(&defcont(lines[k]).unwrap());
+                    while let Some(t) = lines.get(k).and_then(|l| defcont(l)) {
+                        body.push_str(&t);
                         k += 1;
                     }
                     if let Ok((name, d)) = self.parse_define(&body) {
@@ -830,7 +735,7 @@ impl State {
         let rest_trim = rest_text.trim_start();
         let rs = i + (rest_text.len() - rest_trim.len());
         if rest_trim.is_empty() {
-            return Ok(vec![Stmt { warning: None, label, op: String::new(), args: String::new(), ignored: None }]);
+            return Ok(vec![Stmt { label, ..Stmt::new("", "") }]);
         }
         // Constants: `NAME = e`, `NAME EQU e`, `NAME .EQU e` (after a text define such as `EQU` → `.EQU`).
         let expanded_op = self.expand(rest_trim).map_err(|m| (col + rs, m))?;
@@ -905,7 +810,7 @@ impl State {
                     out.push(Stmt::new(".cpu", "lh5801"));
                 }
                 if !self.org {
-                    if self.depth > 0 {
+                    if !self.phases.is_empty() {
                         return Err((place(0), "the first `.ORG` inside a condition is not converted".into()));
                     }
                     self.org = true;
@@ -959,7 +864,7 @@ impl State {
                     }
                 }
                 let op = if word && self.msfirst { ".dw" } else { ".db" };
-                Stmt { warning: None, label: None, op: op.into(), args: items.join(", "), ignored }
+                Stmt { ignored, ..Stmt::new(op, items.join(", ")) }
             }
             ".FILL" => {
                 let items = split_commas(eb, args_s, args_e);
@@ -984,7 +889,7 @@ impl State {
                 Stmt::new(";", text(eb, 0, eb.len()))
             }
             _ if upper.starts_with('.') => return Err((place(0), format!("TASM `{op}` is not converted"))),
-            _ if self.is_mnemonic(op) => self.instruction(eb, args_s, args_e, &lower, &at, at0)?,
+            _ if self.is_mnemonic(&lower) => self.instruction(eb, args_s, args_e, &lower, &at, at0)?,
             "RET" | "CALL" | "ADD" => {
                 let m = match upper.as_str() {
                     "RET" => "rtn",
@@ -1154,8 +1059,8 @@ impl State {
         ln: &mut Line,
     ) -> Res<Vec<Stmt>> {
         let place = |k: usize| at(k).unwrap_or(at0);
-        let d = self.defines[name].clone();
-        let params = d.params.clone().unwrap_or_default();
+        let Define { params, body, .. } = self.defines[name].clone();
+        let params = params.unwrap_or_default();
         let (ts, te) = trim(eb, s, e);
         let (as_, ae) = if ts < te && eb[ts] == '(' {
             let close = matching(eb, ts).ok_or((place(ts), format!("`{name}(` is not closed")))?;
@@ -1176,7 +1081,7 @@ impl State {
         }
         // TASM's own reading: the body with the arguments as text must convert (left-to-right checks included).
         let raw_args: Vec<String> = args.iter().map(|&(a, b)| text(eb, a, b)).collect();
-        let composed = substitute(&d.body, &params, &raw_args);
+        let composed = substitute(&body, &params, &raw_args);
         let mut errs = Vec::new();
         let mut warns = Vec::new();
         let mut probe = Line { no: ln.no, errors: &mut errs, warnings: &mut warns };
@@ -1210,7 +1115,8 @@ impl State {
             let (s, e) = trim(&b, parts[k].0, parts[k].1);
             let t = text(&b, s, e);
             k += 1;
-            if t.to_ascii_lowercase().starts_with("#if") && !t.to_ascii_lowercase().starts_with("#ifdef") {
+            let tl = t.to_ascii_lowercase();
+            if tl.starts_with("#if") && !tl.starts_with("#ifdef") {
                 // `#if C` … `#endif` holding only messages: an assertion.
                 let cond = t[3..].trim().to_string();
                 let mut msg = None;
@@ -1376,14 +1282,14 @@ fn directive(code: &str) -> (String, String) {
 
 fn flag_name(s: &str) -> Option<String> {
     let w = s.split_whitespace().next()?;
-    (w.starts_with(is_ident_start) && w.chars().all(is_ident)).then(|| w.to_string())
+    is_name(w).then(|| w.to_string())
 }
 
 pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<Conversion, Vec<Diagnostic>> {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
     let lines: Vec<&str> = src.lines().map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
-    let mut st = State::new();
+    let mut st = State::default();
 
     // Before converting: the includes' defines, and the flags this file tests and defines.
     let mut tested: Vec<(String, usize)> = Vec::new();
@@ -1506,7 +1412,7 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
                         let (name, d) = st.parse_define(&body).map_err(|m| (0, m))?;
                         match d.kind {
                             Kind::Flag => {
-                                if st.depth > 0 {
+                                if !st.phases.is_empty() {
                                     return Err((0, format!("`{name}` is defined inside a condition: not converted")));
                                 }
                                 line_out.push(format!("{indent}{name} ?= 1"));
@@ -1518,15 +1424,13 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
                                 }
                             }
                             Kind::Stmt => {
-                                let taken: HashSet<String> = st.mnemonics.iter().map(|m| m.to_string()).collect();
                                 let params: Vec<String> = d
                                     .params
                                     .clone()
                                     .unwrap_or_default()
                                     .iter()
                                     .map(|p| {
-                                        let l = p.to_ascii_lowercase();
-                                        if taken.contains(&l) || register(p).is_some() {
+                                        if st.is_mnemonic(p) || register(p).is_some() {
                                             format!("{p}_")
                                         } else {
                                             p.clone()
@@ -1558,7 +1462,6 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
                         if st.defines.get(&f).is_some_and(|d| d.kind != Kind::Flag) {
                             return Err((0, format!("`{f}` is a define with a body: testing it is not converted")));
                         }
-                        st.depth += 1;
                         st.phases.push((st.phase, None));
                         let not = if kw == "#IFNDEF" { "!" } else { "" };
                         line_out.push(format!("{indent}.if {not}{f}"));
@@ -1566,7 +1469,6 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
                     "#IF" => {
                         let rb: Vec<char> = rest.chars().collect();
                         let (v, _) = st.expr(&rb, 0, rb.len(), None, 0)?;
-                        st.depth += 1;
                         st.phases.push((st.phase, None));
                         line_out.push(format!("{indent}.if {v}"));
                     }
@@ -1591,7 +1493,6 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
                             ));
                         }
                         st.phase = a;
-                        st.depth = st.depth.saturating_sub(1);
                         line_out.push(format!("{indent}.endif"));
                     }
                     _ => return Err((0, format!("TASM `{kw}` is not converted"))),
@@ -1660,12 +1561,7 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
     if st.phase {
         out.push("    .dephase".into());
     }
-    if !errors.is_empty() {
-        return Err(errors);
-    }
-    let mut text = out.join("\n");
-    text.push('\n');
-    Ok(Conversion { text, warnings })
+    finish(out, errors, warnings)
 }
 
 #[cfg(test)]

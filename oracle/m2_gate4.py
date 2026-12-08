@@ -30,14 +30,13 @@ Env:   CALCU_DIR (default ../Calc-U), CUASM_SDK (default ../Calc-U-SDK; only wit
 import argparse
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+from common import CUASM, REPO, SDK, run
+
 CALCU = Path(os.environ.get("CALCU_DIR", REPO.parent / "Calc-U"))
-SDK = Path(os.environ.get("CUASM_SDK", REPO.parent / "Calc-U-SDK"))
 FIXTURES = CALCU / "products" / "calc-u-1600" / "tests" / "fixtures"
 SDAS_DIR = FIXTURES / "listings" / "sdas-lh5801"
 TEMPLATES = ["pc1500a-program", "pc1500-bus-rom"]
@@ -48,10 +47,6 @@ CASES = {
     "memtest": (SDAS_DIR, "memtest_stock.bin"),
     "rom": (FIXTURES / "dap" / "pc1500-bus-rom", "rom.bin"),
 }
-
-
-def run(cmd: list, cwd: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([str(c) for c in cmd], cwd=cwd, capture_output=True, text=True, encoding="latin-1")
 
 
 def ihx_image(path: Path) -> bytes:
@@ -91,7 +86,7 @@ def freeze_templates(bindir: Path) -> bool:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
+    ap.add_argument("--cuasm", default=CUASM)
     ap.add_argument("--check", action="store_true", help="write nothing into Calc-U")
     ap.add_argument("--sdas", help="make the templates' sdas listings again with sdaslh5801 and sdld in this directory")
     args = ap.parse_args()

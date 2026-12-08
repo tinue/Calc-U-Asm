@@ -36,6 +36,12 @@ checks:
   - python3 oracle/m2_roundtrip.py
   - python3 oracle/m2_sdas.py           # gate 3: the 8 sdas sources (Calc-U-SDK beside), converted, IDENTICAL
   - python3 oracle/m2_gate4.py --check  # gate 4's inputs (Calc-U beside); the parity is Calc-U-1600's cuasm_listing test
+  # M3 (Z80): gate 1, the sweep against zasm's recorded answers; gate 2, every row decoded again by z80dasm
+  # (recorded answers too)
+  - python3 oracle/m3_sweep.py
+  - python3 oracle/m3_roundtrip.py
+  - python3 oracle/m3_zasm.py           # gate 3: the 14 zasm sources (Calc-U-SDK beside, its tag v0.3.0), converted, IDENTICAL
+  - python3 oracle/m3_gate4.py --check  # gate 4's inputs (Calc-U beside); the parity is Calc-U-1600's cuasm_listing test
   # The tasm converter: Jeff Birt's CE-158 and PC-1500 TASM sources (read-only clones in
   # ~/Development/3rdparty/jeff-birt, or $CUASM_BIRT), converted and assembled per variant: 8/8 IDENTICAL
   - python3 oracle/m2_tasm.py
@@ -45,6 +51,9 @@ checks:
   - node oracle/m1c_wasm.js
   # PLAN §8.2: ROM-Dev's sc61860.py cuasm emitter: 47/47 assemble to the dumps and equal the converter's output
   - CUASM=target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1403/PC-1403-ROM-Dev/disasm/tools/cuasm-gate.py"
+  # The same for PC-1600-ROM-Dev's emitters: lh5801.py 8/8 (PC-1500, CE-150, CE-158, LH5803), build.py 15/15 (Z80)
+  - CUASM=$PWD/target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1600/PC-1600-ROM-Dev/tools/cuasm-gate-lh5801.py"
+  - CUASM=$PWD/target/release/cuasm python3 "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1600/PC-1600-ROM-Dev/tools/cuasm-gate-z80.py"
 
 release:
   # The signed + notarized `cuasm` from the macOS tarball goes into
