@@ -5,6 +5,8 @@ use std::process::ExitCode;
 
 use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_path};
 
+mod disasm;
+
 /// The help text; the loadable files come from the machines this build has.
 fn usage() -> String {
     let files: Vec<String> =
@@ -22,6 +24,8 @@ fn usage() -> String {
 const USAGE: &str = "\
 usage: cuasm [options] SOURCE.asm
        cuasm convert --from sc61|sdas|tasm|zasm IN.asm [-o OUT.asm]   (default output: stdout)
+       cuasm disasm --cpu CPU IN.bin [--org A] [--from A] [--to B] [--names FILE]… [--data A-B]…
+                    [--json [--at A,B,…]] [-o OUT.asm]                  (default output: stdout)
 
 options:
   --cpu NAME          the CPU when the source has no .cpu (none)
@@ -42,6 +46,19 @@ options:
   --max-errors N      stop reporting after N errors (100)
   -h, --help          this text
   -V, --version       the version
+
+disasm (a linear sweep; the text reassembles to the image's bytes under the same .cpu):
+  --cpu CPU           sc61860, lh5801, lh5803, z80, z80u (or none: every byte .db)
+  --org A             the address of the image's first byte (default 0)
+  --from A, --to B    disassemble A..B only, both included (default: the whole image)
+  --names FILE        names for addresses: a .sym, a .dbg.json, or a cuasm source such as an .inc (assembled
+                      for its labels and constants). Repeatable; the first name of an address wins.
+  --data A-B          the bytes A..B (both included) are data: .db lines of 8 bytes. Repeatable.
+  --json              a JSON array, one object per instruction: {addr, len, bytes, text, mnem, ops, flow,
+                      target, undoc, data}
+  --at A,B,…          with --json: decode only at these addresses (repeatable)
+  Addresses are written as for -D: 0x4000, 16384. The text has `label:` lines, `insn ; AAAA  bytes` lines,
+  and `NAME = 0x…` constants for names it uses outside the range or that fall inside an instruction.
 
 Diagnostics go to stderr as file:line:col: error|warning|note: message. Exit code 1 on any error.";
 
@@ -165,8 +182,10 @@ fn write(path: &Path, data: &[u8]) -> Result<(), String> {
 }
 
 fn run(argv: &[String]) -> Result<ExitCode, String> {
-    if argv.first().map(String::as_str) == Some("convert") {
-        return convert(&argv[1..]);
+    match argv.first().map(String::as_str) {
+        Some("convert") => return convert(&argv[1..]),
+        Some("disasm") => return disasm::run(&argv[1..]),
+        _ => {}
     }
     let Some(a) = parse_args(argv)? else { return Ok(ExitCode::SUCCESS) };
     let mut resolver = FsResolver { include_dirs: a.include_dirs.clone() };
@@ -257,7 +276,11 @@ fn main() -> ExitCode {
         Ok(c) => c,
         Err(e) => {
             eprintln!("cuasm: error: {e}");
-            if e.contains("needs a value") || e.starts_with("unknown option") || e.starts_with("no source") {
+            if e.contains("needs a value")
+                || e.starts_with("unknown option")
+                || e.starts_with("no source")
+                || e.starts_with("no image")
+            {
                 eprintln!("{}", usage());
             }
             ExitCode::from(2)

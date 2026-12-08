@@ -1,0 +1,3 @@
+disasm-lh5801.asm:8:7 EXTERN -> const EXTERN (disasm-lh5801.asm:4:1)
+disasm-lh5801.asm:13:6 LOOP -> label LOOP (disasm-lh5801.asm:11:1)
+disasm-lh5801.asm:15:6 SUB -> label SUB (disasm-lh5801.asm:18:1)

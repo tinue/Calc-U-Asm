@@ -1,0 +1,46 @@
+cuasm {VERSION}   disasm-lh5801.asm   cpu lh5801
+
+  Line  Addr  Bytes        Source
+     1                     ; cuasm disasm --cpu lh5801 --org 0xC000 --names disasm-lh5801-names.inc --data 0xC016-0xC01F disasm-lh5801.bin
+     2                     ; Image: disasm-lh5801.bin  (34 bytes at C000), MD5 c6c3dc1b35a74cdb5c6c64a0024aebe7
+     3                     	.cpu lh5801
+     4        =7A07        EXTERN           = 0x7A07
+     5        =C007        MID              = 0xC007   ; inside the instruction at C005
+     6  C000               	.org 0xC000
+     7  C000               START:
+     8  C000  A5 7A 07     	lda (EXTERN)                    ; C000  a57a07
+     9  C003  B5 41        	ldi a, 0x41                     ; C003  b541
+    10  C005  FD AE F0 0A  	sta #(0xF00A)                   ; C005  fdaef00a
+    11  C009               LOOP:
+    12  C009  DF           	dec a                           ; C009  df
+    13  C00A  99 03        	bzr LOOP                        ; C00A  9903
+    14  C00C  C0           	vej 0xC0                        ; C00C  c0
+    15  C00D  BE C0 13     	sjp SUB                         ; C00D  bec013
+    16  C010  9F 00        	.db 0x9F, 0x00                  ; C010  9f00         bvs 0xC012
+    17  C012  9A           	rtn                             ; C012  9a
+    18  C013               SUB:
+    19  C013  AA 78 4F     	ldi s, 0x784F                   ; C013  aa784f
+    20  C016               TABLE:
+    21  C016  01 02 03 04  	.db 0x01, 0x02, 0x03, 0x04, 0x05, 0x06 ; C016  010203040506
+        C01A  05 06
+    22  C01C               TAB2:
+    23  C01C  07 08 09 0A  	.db 0x07, 0x08, 0x09, 0x0A      ; C01C  0708090a
+    24  C020  BA C0        	.db 0xBA, 0xC0                  ; C020  bac0
+
+Symbols by name
+  EXTERN  7A07  const  disasm-lh5801.asm:4
+  LOOP    C009  label  disasm-lh5801.asm:11
+  MID     C007  const  disasm-lh5801.asm:5
+  START   C000  label  disasm-lh5801.asm:7
+  SUB     C013  label  disasm-lh5801.asm:18
+  TAB2    C01C  label  disasm-lh5801.asm:22
+  TABLE   C016  label  disasm-lh5801.asm:20
+
+Symbols by value
+  EXTERN  7A07  const  disasm-lh5801.asm:4
+  START   C000  label  disasm-lh5801.asm:7
+  MID     C007  const  disasm-lh5801.asm:5
+  LOOP    C009  label  disasm-lh5801.asm:11
+  SUB     C013  label  disasm-lh5801.asm:18
+  TABLE   C016  label  disasm-lh5801.asm:20
+  TAB2    C01C  label  disasm-lh5801.asm:22

@@ -1,0 +1,42 @@
+{
+  "format": "calcu-asm-debug",
+  "version": 1,
+  "tool": "cuasm {VERSION}",
+  "cpu": "z80u",
+  "sources": [
+    {"id": 0, "path": "disasm-z80u.asm", "md5": "9799d4d248be883f90956bf03e3b2fce"}
+  ],
+  "outputs": [
+    {"bank": null, "number": null, "file": "disasm-z80u.bin", "start": 16384, "size": 42, "md5": "b46a7761da2acece3e55d09e8e6fea1e"}
+  ],
+  "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
+  "lines": [
+    [0, 16384, 2, 0, 8, 2],
+    [0, 16386, 3, 0, 10, 2],
+    [0, 16389, 4, 0, 11, 2],
+    [0, 16393, 2, 0, 12, 2],
+    [0, 16395, 2, 0, 13, 2],
+    [0, 16397, 2, 0, 14, 2],
+    [0, 16399, 3, 0, 15, 2],
+    [0, 16402, 2, 0, 16, 2],
+    [0, 16404, 1, 0, 17, 2],
+    [0, 16405, 1, 0, 18, 2],
+    [0, 16406, 3, 0, 19, 2],
+    [0, 16409, 1, 0, 21, 2],
+    [0, 16410, 8, 0, 23, 2],
+    [0, 16418, 1, 0, 24, 2],
+    [0, 16419, 4, 0, 26, 2],
+    [0, 16423, 1, 0, 27, 2],
+    [0, 16424, 2, 0, 28, 2]
+  ],
+  "phases": [],
+  "symbols": [
+    {"name": "MID", "value": 16391, "bank": null, "output": null, "kind": "const", "source": 0, "line": 4},
+    {"name": "EXTERN", "value": 31239, "bank": null, "output": null, "kind": "const", "source": 0, "line": 5},
+    {"name": "START", "value": 16384, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 7},
+    {"name": "LOOP", "value": 16386, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 9},
+    {"name": "SUB", "value": 16409, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 20},
+    {"name": "TABLE", "value": 16410, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 22},
+    {"name": "TAB2", "value": 16419, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 25}
+  ]
+}

@@ -31,6 +31,8 @@ pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 pub use files::{FileOptions, Files, FilesError, OutFile};
 #[cfg(feature = "loadable")]
 pub use loadable::Loadable;
+/// The MD5 of `data` as 32 lower-case hex digits (the debug info's and the ROM sources' form).
+pub use md5::hex as md5_hex;
 pub use parser::DIRECTIVES;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

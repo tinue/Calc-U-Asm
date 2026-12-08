@@ -170,7 +170,7 @@ pub fn render_parts(_cpu: &dyn Cpu, insn: &Insn, names: &dyn Names) -> (String, 
 }
 
 fn instruction_text(insn: &Insn, names: &dyn Names) -> String {
-    let ops: Vec<String> = insn.ops.iter().map(|o| operand(*o, names)).collect();
+    let ops: Vec<String> = insn.ops.iter().map(|o| render_operand(*o, names)).collect();
     if ops.is_empty() { insn.mnem.to_string() } else { format!("{} {}", insn.mnem, ops.join(", ")) }
 }
 
@@ -182,8 +182,8 @@ fn word(v: u16, names: &dyn Names) -> String {
     names.name(v).unwrap_or_else(|| format!("0x{v:04X}"))
 }
 
-/// One printer per operand kind.
-fn operand(op: Op, names: &dyn Names) -> String {
+/// One operand as [`render`] writes it (one printer per operand kind): `(ix + 0x12)`, `SYSFLG`.
+pub fn render_operand(op: Op, names: &dyn Names) -> String {
     match op {
         Op::Reg(r) => r.to_string(),
         Op::Mem(r) => format!("({r})"),

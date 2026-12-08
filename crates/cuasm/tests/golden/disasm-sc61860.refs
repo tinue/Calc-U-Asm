@@ -1,0 +1,3 @@
+disasm-sc61860.asm:10:7 EXTERN -> const EXTERN (disasm-sc61860.asm:4:1)
+disasm-sc61860.asm:13:8 LOOP -> label LOOP (disasm-sc61860.asm:11:1)
+disasm-sc61860.asm:15:7 SUB -> label SUB (disasm-sc61860.asm:18:1)

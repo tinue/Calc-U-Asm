@@ -1,0 +1,46 @@
+cuasm {VERSION}   disasm-sc61860.asm   cpu sc61860
+
+  Line  Addr  Bytes        Source
+     1                     ; cuasm disasm --cpu sc61860 --org 0x8000 --names disasm-sc61860-names.inc --data 0x8011-0x801A disasm-sc61860.bin
+     2                     ; Image: disasm-sc61860.bin  (29 bytes at 8000), MD5 1868ee7b8a016e9756560bf5214032e4
+     3                     	.cpu sc61860
+     4        =7A07        EXTERN           = 0x7A07
+     5        =8004        MID              = 0x8004   ; inside the instruction at 8003
+     6  8000               	.org 0x8000
+     7  8000               START:
+     8  8000  A0           	lp 0x20                         ; 8000  a0
+     9  8001  00 05        	lii 0x05                        ; 8001  0005
+    10  8003  10 7A 07     	lidp EXTERN                     ; 8003  107a07
+    11  8006               LOOP:
+    12  8006  41           	deci                            ; 8006  41
+    13  8007  29 02        	jrnzm LOOP                      ; 8007  2902
+    14  8009  E1 23        	cal 0x0123                      ; 8009  e123
+    15  800B  78 80 10     	call SUB                        ; 800B  788010
+    16  800E  4D           	nopw                            ; 800E  4d
+    17  800F  37           	rtn                             ; 800F  37
+    18  8010               SUB:
+    19  8010  37           	rtn                             ; 8010  37
+    20  8011               TABLE:
+    21  8011  01 02 03 04  	.db 0x01, 0x02, 0x03, 0x04, 0x05, 0x06 ; 8011  010203040506
+        8015  05 06
+    22  8017               TAB2:
+    23  8017  07 08 09 0A  	.db 0x07, 0x08, 0x09, 0x0A      ; 8017  0708090a
+    24  801B  79 80        	.db 0x79, 0x80                  ; 801B  7980
+
+Symbols by name
+  EXTERN  7A07  const  disasm-sc61860.asm:4
+  LOOP    8006  label  disasm-sc61860.asm:11
+  MID     8004  const  disasm-sc61860.asm:5
+  START   8000  label  disasm-sc61860.asm:7
+  SUB     8010  label  disasm-sc61860.asm:18
+  TAB2    8017  label  disasm-sc61860.asm:22
+  TABLE   8011  label  disasm-sc61860.asm:20
+
+Symbols by value
+  EXTERN  7A07  const  disasm-sc61860.asm:4
+  START   8000  label  disasm-sc61860.asm:7
+  MID     8004  const  disasm-sc61860.asm:5
+  LOOP    8006  label  disasm-sc61860.asm:11
+  SUB     8010  label  disasm-sc61860.asm:18
+  TABLE   8011  label  disasm-sc61860.asm:20
+  TAB2    8017  label  disasm-sc61860.asm:22

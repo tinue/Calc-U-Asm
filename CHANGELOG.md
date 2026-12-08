@@ -9,6 +9,11 @@
   in cuasm syntax (`render(cpu, &insn, names)`, addresses by name where given). The text assembles back to the
   same bytes; what would not (unknown and alternative opcodes, Z80 duplicates, a 0-distance backward LH5801
   branch) is written `.db 0x.., 0x.. ; mnemonic` and flagged.
+- **`cuasm disasm --cpu C IN.bin`:** a binary image back to cuasm source (a linear sweep: `--org`, `--from`/`--to`,
+  `--data A-B` ranges as `.db`, `--names` from a `.sym`, a `.dbg.json` or a cuasm `.inc`), one `insn ; AAAA  bytes`
+  line per instruction as the ROM sources write them; the text reassembles to the same bytes (all 69 corpus ROM
+  images do). `--json` gives one object per instruction (`addr, len, bytes, text, mnem, ops, flow, target, undoc,
+  data`), `--at A,B,…` decodes only there.
 
 ## [0.4.0] - 2026-12-08
 - **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,

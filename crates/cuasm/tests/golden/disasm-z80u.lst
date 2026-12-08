@@ -1,0 +1,50 @@
+cuasm {VERSION}   disasm-z80u.asm   cpu z80u
+
+  Line  Addr  Bytes        Source
+     1                     ; cuasm disasm --cpu z80u --org 0x4000 --names disasm-z80u-names.inc --data 0x401A-0x4026 disasm-z80u.bin
+     2                     ; Image: disasm-z80u.bin  (42 bytes at 4000), MD5 b46a7761da2acece3e55d09e8e6fea1e
+     3                     	.cpu z80u
+     4        =4007        MID              = 0x4007   ; inside the instruction at 4005
+     5        =7A07        EXTERN           = 0x7A07
+     6  4000               	.org 0x4000
+     7  4000               START:
+     8  4000  3E 12        	ld a, 0x12                      ; 4000  3e12
+     9  4002               LOOP:
+    10  4002  21 07 7A     	ld hl, EXTERN                   ; 4002  21077a
+    11  4005  DD 36 05 40  	ld (ix + 0x05), 0x40            ; 4005  dd360540
+    12  4009  DD 7C        	ld a, ixh                       ; 4009  dd7c
+    13  400B  CB 30        	sll b                           ; 400B  cb30
+    14  400D  20 F3        	jr nz, LOOP                     ; 400D  20f3
+    15  400F  CD 19 40     	call SUB                        ; 400F  cd1940
+    16  4012  ED 4C        	.db 0xED, 0x4C                  ; 4012  ed4c         neg
+    17  4014  DD           	.db 0xDD                        ; 4014  dd           nop
+    18  4015  00           	nop                             ; 4015  00
+    19  4016  C3 00 40     	jp START                        ; 4016  c30040
+    20  4019               SUB:
+    21  4019  C9           	ret                             ; 4019  c9
+    22  401A               TABLE:
+    23  401A  48 45 4C 4C  	.db 0x48, 0x45, 0x4C, 0x4C, 0x4F, 0x00, 0x01, 0x02 ; 401A  48454c4c4f000102
+        401E  4F 00 01 02
+    24  4022  03           	.db 0x03                        ; 4022  03
+    25  4023               TAB2:
+    26  4023  04 05 06 07  	.db 0x04, 0x05, 0x06, 0x07      ; 4023  04050607
+    27  4027  FF           	rst 0x38                        ; 4027  ff
+    28  4028  C3 00        	.db 0xC3, 0x00                  ; 4028  c300
+
+Symbols by name
+  EXTERN  7A07  const  disasm-z80u.asm:5
+  LOOP    4002  label  disasm-z80u.asm:9
+  MID     4007  const  disasm-z80u.asm:4
+  START   4000  label  disasm-z80u.asm:7
+  SUB     4019  label  disasm-z80u.asm:20
+  TAB2    4023  label  disasm-z80u.asm:25
+  TABLE   401A  label  disasm-z80u.asm:22
+
+Symbols by value
+  START   4000  label  disasm-z80u.asm:7
+  LOOP    4002  label  disasm-z80u.asm:9
+  MID     4007  const  disasm-z80u.asm:4
+  SUB     4019  label  disasm-z80u.asm:20
+  TABLE   401A  label  disasm-z80u.asm:22
+  TAB2    4023  label  disasm-z80u.asm:25
+  EXTERN  7A07  const  disasm-z80u.asm:5
