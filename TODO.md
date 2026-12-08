@@ -18,6 +18,8 @@ Open items of cuasm. Items of the apps are in Calc-U's TODO files, the SDK's in 
 - **SC61860 `.case` lines** are not covered by the disassembler's corpus gate (`oracle/disasm_corpus.py`): they carry no
   byte comment.
 
+- **`cuasm convert --from tasm` refuses TASM's `SCF`** (`tasm5801.tab` defines it as FB, `sec`); `CALL`/`RET` convert.
+
 ## With the apps
 
 - **A `.asm` loaded through Calc-U's GUI** (Load Program…, a drop) gets no debug info; only DAP carries it. Needs a
