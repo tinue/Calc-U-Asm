@@ -51,6 +51,9 @@ checks:
   - python3 oracle/disasm_roundtrip.py
   - python3 oracle/disasm_oracles.py
   - python3 oracle/disasm_corpus.py
+  # The manual: every example in docs/manual.md and README.md assembles as shown (its PDF is built by the
+  # workflow's build-manual job)
+  - python3 oracle/manual.py
   # The WASM build (the SDK extension's) writes what the CLI writes; needs the wasm32 target, the pinned
   # wasm-bindgen CLI and node (tools/build-wasm.sh says how)
   - tools/build-wasm.sh
