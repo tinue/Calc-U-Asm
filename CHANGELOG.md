@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.5.0] - work in progress
+
 ## [0.4.0] - 2026-12-08
 - **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,
   `ex af, af'`, `bit 7, (iy + 5)`, `jr nz, .loop`, `rst 0x20`); words are little-endian.
