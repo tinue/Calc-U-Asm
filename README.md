@@ -69,9 +69,9 @@ instructions. What the decoder guarantees and how it spells things is in [docs/s
 
 | Path | |
 |---|---|
-| `crates/cuasm` | the library: lexer, parser, passes, CPUs (`src/cpu/`), listing, JSON, converters (`src/convert/`), the decoder (`src/disasm.rs`); no dependencies, no file I/O |
+| `crates/cuasm` | the library: lexer, parser, passes, CPUs (`src/cpu/`), listing, JSON, converters (`src/convert/`), the decoder (`src/disasm.rs`), the JSON request/answer API (`src/request.rs`, feature `request`; its doc comment is the spec); no file I/O |
 | `crates/cuasm-cli` | the `cuasm` binary: a file-system resolver, the options, `convert` and `disasm` (`src/disasm.rs`) |
-| `crates/cuasm-wasm` | the library in WebAssembly for the SDK's VS Code extension: one JSON-in, JSON-out `assemble` (its doc comment) |
+| `crates/cuasm-wasm` | the library in WebAssembly for the SDK's VS Code extension: a thin wrapper: `assemble` calls `cuasm::request` |
 | `tools/build-wasm.sh` | builds it into `target/cuasm-wasm/` and `target/cuasm-wasm.tar.gz`, the release asset |
 | `crates/cuasm/tests/golden` | golden sources and their listing, debug info, symbols, diagnostics and bytes |
 | `oracle/` | checks against the corpora in the sibling repositories |
