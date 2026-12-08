@@ -18,8 +18,23 @@ CUASM = str(REPO / "target" / "release" / "cuasm")
 HEADER = re.compile(r"^; ROM file: (\S+)\s+\(MD5 ([0-9a-f]{32})\)", re.M)
 
 
-def run(cmd: list, cwd: Path) -> subprocess.CompletedProcess:
+def run(cmd: list, cwd: Path | None = None) -> subprocess.CompletedProcess:
     return subprocess.run([str(c) for c in cmd], cwd=cwd, capture_output=True, text=True, encoding="latin-1")
+
+
+def disasm_at(cuasm, d: Path, cpu: str, image: dict, at, extra=()):
+    """`cuasm disasm --json --at` over the sparse image {address: byte} (gaps 0xFF): (address -> decoded object,
+    None), or (None, cuasm's message)."""
+    lo, hi = min(image), max(image) + 1
+    data = bytearray(b"\xFF" * (hi - lo))
+    for a, b in image.items():
+        data[a - lo] = b
+    (d / "img.bin").write_bytes(data)
+    r = run([cuasm, "disasm", "--cpu", cpu, "--org", hex(lo), *extra, "--json", "--at", ",".join(hex(a) for a in at),
+             d / "img.bin"])
+    if r.returncode:
+        return None, r.stderr.strip()
+    return {i["addr"]: i for i in json.loads(r.stdout)}, None
 
 
 def sdk_git(*argv: str) -> str:

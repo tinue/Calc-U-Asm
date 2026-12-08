@@ -61,6 +61,15 @@ const MACHINES: &[Machine] = &[
         #[cfg(feature = "loadable")]
         build: Some(crate::loadable::pc1600),
     },
+    Machine {
+        name: "pc1600",
+        cpu: "z80u",
+        milestone: None,
+        extension: "pc1600.bin",
+        runs: true,
+        #[cfg(feature = "loadable")]
+        build: Some(crate::loadable::pc1600),
+    },
 ];
 
 /// The rows of a machine by its `.machine` name, available or planned (empty when unknown).

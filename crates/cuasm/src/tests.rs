@@ -259,14 +259,7 @@ fn includes_nest_and_detect_cycles() {
 
 #[test]
 fn cpu_selection() {
-    assert_eq!(
-        first_error(".cpu pdp11"),
-        "unknown cpu `pdp11`; known: none, sc61860, lh5801, lh5803, z80 (z80u follows)"
-    );
-    assert_eq!(
-        first_error(".cpu z80u"),
-        "cpu `z80u` is not available yet (milestone M3); this build knows `none`, `sc61860`, `lh5801`, `lh5803`, `z80`"
-    );
+    assert_eq!(first_error(".cpu pdp11"), "unknown cpu `pdp11`; known: none, sc61860, lh5801, lh5803, z80, z80u");
     assert_eq!(first_error(".cpu none\n.cpu none"), "`.cpu` is given twice");
     assert_eq!(first_error(".db 1\n.cpu none"), "`.cpu` must come before the first byte");
     assert_eq!(first_error("  nop"), "no cpu: start the source with `.cpu NAME` or pass --cpu");
@@ -277,7 +270,7 @@ fn cpu_selection() {
         "`.cpu none` disagrees with --cpu test8"
     );
     assert_eq!(first_error(".cpu none\n.case 1, 2"), "`.case` is for cpu sc61860 only");
-    assert_eq!(first_error(".machine pc1600"), "`.machine pc1600` needs cpu lh5803 or z80");
+    assert_eq!(first_error(".machine pc1600"), "`.machine pc1600` needs cpu lh5803 or z80 or z80u");
 }
 
 #[test]

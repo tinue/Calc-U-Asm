@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.5.0] - 2026-12-08
+- **Disassembler:** `cuasm disasm --cpu C IN.bin` turns a binary image back into cuasm source that reassembles to
+  the same bytes (a linear sweep; `--org`, `--from`/`--to`, `--data A-B` ranges as `.db`), one `insn ; AAAA  bytes`
+  line per instruction as the ROM sources write them. `--names` takes a `.sym`, a `.dbg.json` or a cuasm source
+  (an `.inc`); of several names of an address a label wins over a constant, so a port constant no longer names a
+  routine, and between constants the width the source writes the value with chooses (`EXROMCAL = 0x0015` for
+  `call 0x0015`, `P_SERU = 0x15` for a Z80 port; the output's constants keep that width). Z80 ports are printed
+  by name (`out (P_CGC), a`). `--json` gives one object per instruction (`addr, len, bytes, text, mnem, ops, flow,
+  target, undoc, data`), `--at A,B,…` decodes only there. All 69 corpus ROM images round-trip.
+- **The decoder in the library:** `cuasm::disasm` decodes one instruction of any CPU from the tables the assembler
+  encodes with (`decode(cpu, addr, bytes)`: mnemonic, operands, length, control flow and target; `decode_case` for
+  an SC61860 `.case` entry) and writes it in cuasm syntax (`render(cpu, &insn, names)`, words and Z80 ports by name where given).
+  What would not assemble back to the same bytes (unknown and alternative opcodes, Z80 duplicates and stray
+  prefixes, a 0-byte backward LH5801 branch) is written `.db 0x.., 0x.. ; mnemonic` and flagged. The rules and
+  spellings are in `docs/syntax.md` §12.
+- **Undocumented Z80 instructions:** `.cpu z80u` assembles them besides the documented set (`ld a, ixh`, `sll b`,
+  `in (c)`, `out (c), 0`, `rlc (ix + 2), b`, `res 3, (iy - 1), a`); `.cpu z80` refuses them by name, and
+  `.machine pc1600` takes either.
+- **Disassembler gates** (in the release checks): every opcode of every CPU and prefix page with sampled operands
+  round-trips (`oracle/m4_roundtrip.py`); the decoder agrees with z80dasm, lh5801.py and the SC61860 Ref CSV
+  (recorded answers, `oracle/m4_oracles.py`); and it decodes all 184,311 instruction lines of the SDK's ROM
+  sources as they are written, names and spellings aside (`oracle/m4_corpus.py`).
+
 ## [0.4.0] - 2026-12-08
 - **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,
   `ex af, af'`, `bit 7, (iy + 5)`, `jr nz, .loop`, `rst 0x20`); words are little-endian.

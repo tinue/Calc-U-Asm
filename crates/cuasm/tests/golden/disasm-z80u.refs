@@ -1,0 +1,4 @@
+disasm-z80u.asm:10:9 EXTERN -> const EXTERN (disasm-z80u.asm:5:1)
+disasm-z80u.asm:14:9 LOOP -> label LOOP (disasm-z80u.asm:9:1)
+disasm-z80u.asm:15:7 SUB -> label SUB (disasm-z80u.asm:20:1)
+disasm-z80u.asm:19:5 START -> label START (disasm-z80u.asm:7:1)

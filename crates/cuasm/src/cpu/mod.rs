@@ -5,6 +5,7 @@
 //! exactly `size` bytes.
 
 use crate::diag::Span;
+use crate::disasm::{Insn, Need};
 use crate::expr::{Expr, Operand};
 
 pub(crate) mod lh5801;
@@ -142,6 +143,11 @@ pub trait Cpu: Sync {
     fn mnemonics(&self) -> Vec<&'static str>;
     /// Every register and condition name (lower case), for an editor's highlighting. No default, as above.
     fn registers(&self) -> Vec<&'static str>;
+    /// Decodes the instruction at `addr` from `bytes` (which start there), for [`crate::disasm::decode`]. The
+    /// default knows no instruction: one `.db` byte.
+    fn decode(&self, addr: u16, bytes: &[u8]) -> Result<Insn, Need> {
+        crate::disasm::unknown(addr, bytes, 1)
+    }
 }
 
 /// `none`: data directives only. Words are little-endian.
@@ -177,7 +183,7 @@ impl Cpu for NoCpu {
 static NONE: NoCpu = NoCpu;
 
 /// The `.cpu` names this build knows (besides the test CPU).
-pub const KNOWN: &[&str] = &["none", "sc61860", "lh5801", "lh5803", "z80"];
+pub const KNOWN: &[&str] = &["none", "sc61860", "lh5801", "lh5803", "z80", "z80u"];
 
 /// The CPUs this build knows, by `.cpu` name.
 pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
@@ -187,6 +193,7 @@ pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
         "lh5801" => Some(&lh5801::LH5801),
         "lh5803" => Some(&lh5801::LH5803),
         "z80" => Some(&z80::Z80),
+        "z80u" => Some(&z80::Z80U),
         #[cfg(test)]
         "test8" => Some(&test8::TEST8),
         _ => None,
@@ -194,7 +201,7 @@ pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
 }
 
 /// CPU names the plan promises for later milestones, with the milestone, for a clearer error until they exist.
-pub const PLANNED: &[(&str, &str)] = &[("z80u", "M3")];
+pub const PLANNED: &[(&str, &str)] = &[];
 
 /// The milestone that brings the planned CPU `name`.
 pub fn planned(name: &str) -> Option<&'static str> {

@@ -42,6 +42,13 @@ checks:
   - python3 oracle/m3_roundtrip.py
   - python3 oracle/m3_zasm.py           # gate 3: the 14 zasm sources (Calc-U-SDK beside, its tag v0.3.0), converted, IDENTICAL
   - python3 oracle/m3_gate4.py --check  # gate 4's inputs (Calc-U beside); the parity is Calc-U-1600's cuasm_listing test
+  # M4 (the disassembler): gate 1, every opcode x sampled operands of each CPU and prefix page, and the 69 corpus
+  # images, through `cuasm disasm` and back; gate 2, the decoder against z80dasm's, lh5801.py's and the Ref CSV's
+  # recorded answers; gate 3, every instruction line of the SDK's ROM sources (Calc-U-SDK beside) decoded from
+  # its `; AAAA  bytes` comment equals the line (names, spellings: the script's rule and allow-list)
+  - python3 oracle/m4_roundtrip.py
+  - python3 oracle/m4_oracles.py
+  - python3 oracle/m4_corpus.py
   # The tasm converter: Jeff Birt's CE-158 and PC-1500 TASM sources (read-only clones in
   # ~/Development/3rdparty/jeff-birt, or $CUASM_BIRT), converted and assembled per variant: 8/8 IDENTICAL
   - python3 oracle/m2_tasm.py

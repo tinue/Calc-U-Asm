@@ -1,0 +1,38 @@
+{
+  "format": "calcu-asm-debug",
+  "version": 1,
+  "tool": "cuasm {VERSION}",
+  "cpu": "lh5801",
+  "sources": [
+    {"id": 0, "path": "disasm-lh5801.asm", "md5": "ba724cd183eeaebd7536d49aa40395dc"}
+  ],
+  "outputs": [
+    {"bank": null, "number": null, "file": "disasm-lh5801.bin", "start": 49152, "size": 34, "md5": "c6c3dc1b35a74cdb5c6c64a0024aebe7"}
+  ],
+  "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
+  "lines": [
+    [0, 49152, 3, 0, 8, 2],
+    [0, 49155, 2, 0, 9, 2],
+    [0, 49157, 4, 0, 10, 2],
+    [0, 49161, 1, 0, 12, 2],
+    [0, 49162, 2, 0, 13, 2],
+    [0, 49164, 1, 0, 14, 2],
+    [0, 49165, 3, 0, 15, 2],
+    [0, 49168, 2, 0, 16, 2],
+    [0, 49170, 1, 0, 17, 2],
+    [0, 49171, 3, 0, 19, 2],
+    [0, 49174, 6, 0, 21, 2],
+    [0, 49180, 4, 0, 23, 2],
+    [0, 49184, 2, 0, 24, 2]
+  ],
+  "phases": [],
+  "symbols": [
+    {"name": "EXTERN", "value": 31239, "bank": null, "output": null, "kind": "const", "source": 0, "line": 4},
+    {"name": "MID", "value": 49159, "bank": null, "output": null, "kind": "const", "source": 0, "line": 5},
+    {"name": "START", "value": 49152, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 7},
+    {"name": "LOOP", "value": 49161, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 11},
+    {"name": "SUB", "value": 49171, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 18},
+    {"name": "TABLE", "value": 49174, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 20},
+    {"name": "TAB2", "value": 49180, "bank": null, "output": 0, "kind": "label", "source": 0, "line": 22}
+  ]
+}

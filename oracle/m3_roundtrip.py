@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""M3 gate 2 (PLAN §8.1): every row of tables/z80.toml is written as a cuasm instruction (a bit number, `rst`
-target and `im` mode: every value), assembled by cuasm, and decoded again by z80dasm; the text must come back
-unchanged (numbers compared by value, spaces ignored), each instruction at the address its row's size says.
+"""M3 gate 2 (PLAN §8.1), extended to z80u in M4: every row of tables/z80.toml, documented and undocumented (not
+the duplicates), is written as a cuasm instruction (a bit number, `rst` target and `im` mode: every value),
+assembled by cuasm under `.cpu z80u`, and decoded again by z80dasm (`-u`: undocumented instructions as
+instructions); the text must come back unchanged (numbers compared by value, spaces ignored), each instruction at
+the address its row's size says.
+
+z80dasm spells three undocumented forms otherwise than cuasm (Calc-U's Z80 disassembler and PLAN.md); the gate
+reads them as cuasm's (`Z80DASM`): `sli` is `sll`, `in f,(c)` is `in (c)`, and a DD CB / FD CB register copy
+`rlc (ix+d) & ld b,(ix+d)` is `rlc (ix + d), b` (z80dasm's form does not reassemble).
 
 z80dasm's answers are kept in oracle/expected/m3_roundtrip_z80dasm.txt (one decoded line per case); the gate
 compares against that file and needs no z80dasm. `--z80dasm PATH --write-expected` writes it again (z80dasm 1.2.0,
@@ -17,9 +23,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+from common import CUASM, REPO
 from m3_sweep import rows, size
 
-REPO = Path(__file__).resolve().parent.parent
 EXPECTED = REPO / "oracle" / "expected" / "m3_roundtrip_z80dasm.txt"
 ORG = 0x4000
 VALUE = {"n": "0xA5", "nn": "0x3456", "(n)": "(0x40)", "(nn)": "(0x789A)", "rel": "$ + 0x14",
@@ -28,14 +34,46 @@ EVERY = {"bit": [str(b) for b in range(8)], "rst": [f"0x{v:02X}" for v in range(
 
 
 def cases():
-    """(cuasm line, size) for every row and every folded value."""
+    """(cuasm line, size, undocumented) for every row and every folded value."""
     out = []
-    for prefix, code, mnem, ops in rows():
+    for prefix, code, mnem, ops, undoc in rows(undoc=True):
         texts = [[]]
         for o in ops:
             texts = [t + [v] for t in texts for v in EVERY.get(o, [VALUE.get(o, o)])]
-        out += [(f"{mnem} {', '.join(t)}".strip(), size(prefix, ops)) for t in texts]
+        out += [(f"{mnem} {', '.join(t)}".strip(), size(prefix, ops), undoc) for t in texts]
     return out
+
+
+def assemble(cuasm, cs) -> bytes:
+    """The cases assembled under `.cpu z80u` at ORG (exits with cuasm's messages if they do not assemble)."""
+    with tempfile.TemporaryDirectory() as d:
+        src, out = Path(d) / "rt.asm", Path(d) / "rt.bin"
+        src.write_text(f".cpu z80u\n.org 0x{ORG:04X}\n" + "".join(f"        {c}\n" for c, _, _ in cs))
+        r = subprocess.run([cuasm, str(src), "-o", str(out)], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(r.stderr)
+        return out.read_bytes()
+
+
+def recorded():
+    """z80dasm's recorded answers: (address, text) per case."""
+    return [(int(p, 16), t) for p, t in (l.split("\t") for l in EXPECTED.read_text().splitlines()
+                                        if l and not l.startswith("#"))]
+
+
+# z80dasm's spellings of undocumented forms → cuasm's (see the header).
+Z80DASM = [
+    (re.compile(r"^sli\b"), "sll"),
+    (re.compile(r"^in f,\(c\)$"), "in (c)"),
+    (re.compile(r"^(\w+ (?:\d,)?)(\(i[xy][+-]\w+\)) & ld (\w),\2$"), r"\1\2,\3"),
+]
+
+
+def cuasm_spelling(text: str) -> str:
+    """A z80dasm line in cuasm's spelling."""
+    for pat, rep in Z80DASM:
+        text = pat.sub(rep, text)
+    return text
 
 
 NUM = re.compile(r"\b(0x[0-9a-f]+|[0-9][0-9a-f]*h|[0-9]+)\b")
@@ -59,7 +97,7 @@ def z80dasm(tool, image: bytes):
     with tempfile.TemporaryDirectory() as d:
         b = Path(d) / "rt.bin"
         b.write_bytes(image)
-        r = subprocess.run([tool, "-a", "-g", hex(ORG), str(b)], capture_output=True, text=True, check=True)
+        r = subprocess.run([tool, "-u", "-a", "-g", hex(ORG), str(b)], capture_output=True, text=True, check=True)
     out = []
     for line in r.stdout.splitlines():
         m = re.fullmatch(r"\t(.*?)\s*;([0-9a-f]{4})", line)
@@ -70,7 +108,7 @@ def z80dasm(tool, image: bytes):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
+    ap.add_argument("--cuasm", default=CUASM)
     ap.add_argument("--z80dasm", help="the z80dasm to ask instead of the expected file")
     ap.add_argument("--write-expected", action="store_true")
     ap.add_argument("-v", action="store_true")
@@ -78,33 +116,25 @@ def main() -> int:
     if a.write_expected and not a.z80dasm:
         ap.error("--write-expected needs --z80dasm")
     cs = cases()
-    with tempfile.TemporaryDirectory() as d:
-        src, out = Path(d) / "rt.asm", Path(d) / "rt.bin"
-        src.write_text(f".cpu z80\n.org 0x{ORG:04X}\n" + "".join(f"        {c}\n" for c, _ in cs))
-        r = subprocess.run([a.cuasm, str(src), "-o", str(out)], capture_output=True, text=True)
-        if r.returncode:
-            print(r.stderr, file=sys.stderr)
-            return 1
-        image = out.read_bytes()
+    image = assemble(a.cuasm, cs)
     if a.z80dasm:
         decoded = z80dasm(a.z80dasm, image)
         if a.write_expected:
             EXPECTED.write_text(
                 "# z80dasm's decoding of oracle/m3_roundtrip.py's image (address, TAB, text), one line per case.\n"
-                "# Written by m3_roundtrip.py --z80dasm PATH --write-expected; frozen at the PC-1600's switch to "
-                "cuasm (PLAN §8.1).\n" + "".join(f"{pc:04X}\t{t}\n" for pc, t in decoded))
+                "# Written by m3_roundtrip.py --z80dasm PATH --write-expected (z80dasm -u); frozen at the PC-1600's "
+                "switch to cuasm (PLAN §8.1),\n# the undocumented rows added in M4.\n" + "".join(f"{pc:04X}\t{t}\n" for pc, t in decoded))
     else:
-        decoded = [(int(p, 16), t) for p, t in (l.split("\t") for l in EXPECTED.read_text().splitlines()
-                                                 if l and not l.startswith("#"))]
+        decoded = recorded()
     bad, pc = 0, ORG
     if len(decoded) != len(cs):
         print(f"{len(decoded)} decoded instructions for {len(cs)} cases")
         bad += 1
-    for (line, n), (at, text) in zip(cs, decoded):
+    for (line, n, _), (at, text) in zip(cs, decoded):
         problems = []
         if at != pc:
             problems.append(f"decoded at {at:04X}, expected {pc:04X}")
-        if canon(text) != canon(line):
+        if canon(cuasm_spelling(text)) != canon(line):
             problems.append(f"decodes as `{text}`")
         if problems:
             bad += 1

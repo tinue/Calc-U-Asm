@@ -2,12 +2,15 @@
 //!
 //! The library never touches the disk: sources come through a [`Resolver`], results come back as an
 //! [`Assembly`] (bytes per output, symbols, a line map, diagnostics) that can be written as a binary, a
-//! listing, a `.SYMBOLS:` file or `calcu-asm-debug` JSON. The syntax is in `docs/syntax.md`.
+//! listing, a `.SYMBOLS:` file or `calcu-asm-debug` JSON. [`convert`] turns other assemblers' sources into this
+//! syntax; [`disasm`] decodes machine code back into it, so that it reassembles to the same bytes. The syntax is in
+//! `docs/syntax.md` (the disassembler's rules in its §12).
 
 mod asm;
 pub mod convert;
 pub mod cpu;
 mod diag;
+pub mod disasm;
 mod expr;
 mod files;
 mod json;
@@ -25,10 +28,14 @@ mod tests;
 use std::collections::HashMap;
 
 pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
+pub use disasm::{Flow, Insn, Names, Need, NoNames, decode, render};
 pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 pub use files::{FileOptions, Files, FilesError, OutFile};
+pub use json::str as json_str;
 #[cfg(feature = "loadable")]
 pub use loadable::Loadable;
+/// The MD5 of `data` as 32 lower-case hex digits (the debug info's and the ROM sources' form).
+pub use md5::hex as md5_hex;
 pub use parser::DIRECTIVES;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

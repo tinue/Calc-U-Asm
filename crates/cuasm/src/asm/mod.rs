@@ -206,7 +206,8 @@ fn unknown_cpu(name: &str) -> String {
         }
         None => {
             let follows: Vec<&str> = cpu::PLANNED.iter().map(|&(c, _)| c).collect();
-            format!("unknown cpu `{name}`; known: {} ({} follows)", cpu::KNOWN.join(", "), follows.join(", "))
+            let follows = if follows.is_empty() { String::new() } else { format!(" ({} follows)", follows.join(", ")) };
+            format!("unknown cpu `{name}`; known: {}{follows}", cpu::KNOWN.join(", "))
         }
     }
 }

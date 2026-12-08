@@ -11,6 +11,7 @@
 //! `(ADDR)` and `#(ADDR)`, and a plain value. The FD page and the ME1 forms are only rows with the FD prefix.
 
 use super::{Cpu, Endian, Env, InsnError, byte, eval_all, find_name, fmt_hex, no_form, sorted, word};
+use crate::disasm::{Flow, Insn, Need, Op as DOp, byte_at, take, unknown};
 use crate::expr::{Expr, Operand};
 
 /// One operand of a table row (see the header of `tables/lh5801.toml`).
@@ -68,7 +69,7 @@ pub(crate) enum Dir {
 }
 
 /// One table row: the opcode `code` (FD `code` when `fd`); a forward branch has its backward twin's opcode in
-/// `back`.
+/// `back`. `undoc` only flags what the decoder reports: `.cpu lh5801` assembles every row.
 #[derive(Debug)]
 pub(crate) struct Op {
     pub fd: bool,
@@ -77,10 +78,11 @@ pub(crate) struct Op {
     pub ops: &'static [Shape],
     pub dir: Dir,
     pub back: Option<u8>,
+    pub undoc: bool,
 }
 
 impl Op {
-    fn size(&self) -> u32 {
+    pub(crate) fn size(&self) -> u32 {
         1 + self.fd as u32 + self.ops.iter().map(|s| s.size()).sum::<u32>()
     }
 }
@@ -89,6 +91,7 @@ mod table {
     use super::{Dir, Op, Shape};
     include!(concat!(env!("OUT_DIR"), "/lh5801_table.rs"));
 }
+use table::DECODE;
 /// `REGISTERS`: register and condition names, the operand words that are not symbols (from build.rs).
 pub(crate) use table::{OPS, REGISTERS};
 
@@ -152,6 +155,26 @@ fn row<'a>(mnem: &str, ops: &'a [Operand]) -> Result<(&'static Op, Vec<Option<&'
     Err(no_form(mnem, ops, forms.map(|o| o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", "))))
 }
 
+/// What a row does to the program counter.
+fn flow(op: &Op) -> Flow {
+    match op.mnem {
+        "bch" | "jmp" => Flow::Jump,
+        _ if op.dir != Dir::None => Flow::CondJump,
+        "sjp" => Flow::Call,
+        "vej" | "vmj" => Flow::Vector,
+        _ if op.ops == [Shape::Vec] => Flow::CondCall,
+        "rtn" | "rti" => Flow::Return,
+        "hlt" | "off" => Flow::Halt,
+        "stx" if op.ops == [Shape::Reg("p")] => Flow::Indirect,
+        _ => Flow::None,
+    }
+}
+
+/// Whether a backward branch has a forward twin: the assembler picks the forward one for a distance of 0.
+fn has_forward_twin(op: &Op) -> bool {
+    op.dir == Dir::Back && OPS.iter().any(|o| o.back == Some(op.code) && o.fd == op.fd)
+}
+
 impl Cpu for Lh5801 {
     fn name(&self) -> &'static str {
         self.name
@@ -173,6 +196,57 @@ impl Cpu for Lh5801 {
     }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         row(mnem, ops).map(|(o, _)| o.size())
+    }
+    /// A backward branch over 0 bytes (`9E 00`) is `.db`: its text would assemble to the forward opcode. An
+    /// unknown FD opcode is `.db 0xFD, 0xNN`. Vector calls have the vector's address (FFxx) as their target.
+    fn decode(&self, addr: u16, bytes: &[u8]) -> Result<Insn, Need> {
+        let &b0 = bytes.first().ok_or(Need(1))?;
+        let fd = b0 == 0xFD;
+        let c = if fd { byte_at(bytes, 1)? } else { b0 };
+        let slot = DECODE[fd as usize][c as usize];
+        if slot == 0 {
+            return unknown(addr, bytes, 1 + fd as usize);
+        }
+        let op = &OPS[slot as usize - 1];
+        let b = take(bytes, op.size() as usize)?;
+        let next = i32::from(addr) + b.len() as i32;
+        let mut pos = 1 + fd as usize;
+        let mut vector = None;
+        let mut zero_back = false;
+        let mut ops = Vec::with_capacity(op.ops.len());
+        for &shape in op.ops {
+            let word = || u16::from_be_bytes([b[pos], b[pos + 1]]);
+            ops.push(match shape {
+                Shape::Reg(r) => DOp::Reg(r),
+                Shape::Mem(r) => DOp::Mem(r),
+                Shape::Me1(r) => DOp::Me1(r),
+                Shape::Imm8 => DOp::Imm8(b[pos]),
+                Shape::Vec => {
+                    vector = Some(b[pos]);
+                    DOp::Vector(b[pos])
+                }
+                Shape::Imm16 => DOp::Imm16(word()),
+                Shape::Abs => DOp::Abs(word()),
+                Shape::Me1Abs => DOp::Me1Abs(word()),
+                Shape::Rel => {
+                    let n = i32::from(b[pos]);
+                    zero_back = n == 0 && has_forward_twin(op);
+                    DOp::Target(if op.dir == Dir::Back { next - n } else { next + n })
+                }
+                Shape::Vej => {
+                    vector = Some(c);
+                    DOp::Vector(c)
+                }
+            });
+            pos += shape.size() as usize;
+        }
+        let mut insn = Insn::new(addr, b, op.mnem, ops, flow(op));
+        if let Some(v) = vector {
+            insn.target = Some(0xFF00 | u16::from(v));
+        }
+        insn.undoc = op.undoc;
+        insn.data = zero_back;
+        Ok(insn)
     }
     fn encode(&self, mnem: &str, ops: &[Operand], env: &mut dyn Env, out: &mut Vec<u8>) -> Result<(), InsnError> {
         let (op, vals) = row(mnem, ops)?;
