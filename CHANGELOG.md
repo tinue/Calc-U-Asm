@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.6.0] - work in progress
+
 ## [0.5.0] - 2026-12-08
 - **Disassembler:** `cuasm disasm --cpu C IN.bin` turns a binary image back into cuasm source that reassembles to
   the same bytes (a linear sweep; `--org`, `--from`/`--to`, `--data A-B` ranges as `.db`), one `insn ; AAAA  bytes`
