@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.5.0] - work in progress
+## [0.5.0] - 2026-12-08
 - **Disassembler:** `cuasm disasm --cpu C IN.bin` turns a binary image back into cuasm source that reassembles to
   the same bytes (a linear sweep; `--org`, `--from`/`--to`, `--data A-B` ranges as `.db`), one `insn ; AAAA  bytes`
   line per instruction as the ROM sources write them. `--names` takes a `.sym`, a `.dbg.json` or a cuasm source
