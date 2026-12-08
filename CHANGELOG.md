@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.9.0] - work in progress
+## [0.9.0] - 2026-12-08
 - **`.usage "TEXT"`** (new): how to start the program once it is loaded, one line per directive, for tools such as
   `sde`, which show it after a `put`. `{expr}` puts in a value in hex, `{expr:d}` in decimal; macro parameters are
   replaced inside the braces. Metadata only (`Assembly::usage`): no output changes.
