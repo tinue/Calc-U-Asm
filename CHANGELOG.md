@@ -1,23 +1,25 @@
 # Changelog
 
 ## [0.5.0] - work in progress
+- **Disassembler:** `cuasm disasm --cpu C IN.bin` turns a binary image back into cuasm source that reassembles to
+  the same bytes (a linear sweep; `--org`, `--from`/`--to`, `--data A-B` ranges as `.db`), one `insn ; AAAA  bytes`
+  line per instruction as the ROM sources write them. `--names` takes a `.sym`, a `.dbg.json` or a cuasm source
+  (an `.inc`); of several names of an address a label wins over a constant, so a port constant no longer names a
+  routine. `--json` gives one object per instruction (`addr, len, bytes, text, mnem, ops, flow, target, undoc,
+  data`), `--at A,B,…` decodes only there. All 69 corpus ROM images round-trip.
+- **The decoder in the library:** `cuasm::disasm` decodes one instruction of any CPU from the tables the assembler
+  encodes with (`decode(cpu, addr, bytes)`: mnemonic, operands, length, control flow and target; `decode_case` for
+  an SC61860 `.case` entry) and writes it in cuasm syntax (`render(cpu, &insn, names)`, words by name where given).
+  What would not assemble back to the same bytes (unknown and alternative opcodes, Z80 duplicates and stray
+  prefixes, a 0-byte backward LH5801 branch) is written `.db 0x.., 0x.. ; mnemonic` and flagged. The rules and
+  spellings are in `docs/syntax.md` §12.
 - **Undocumented Z80 instructions:** `.cpu z80u` assembles them besides the documented set (`ld a, ixh`, `sll b`,
   `in (c)`, `out (c), 0`, `rlc (ix + 2), b`, `res 3, (iy - 1), a`); `.cpu z80` refuses them by name, and
   `.machine pc1600` takes either.
-- **Decoder in the library:** `cuasm::disasm` decodes one instruction of any CPU from the same tables the
-  assembler uses (`decode(cpu, addr, bytes)`: mnemonic, operands, length, control flow and target) and renders it
-  in cuasm syntax (`render(cpu, &insn, names)`, addresses by name where given). The text assembles back to the
-  same bytes; what would not (unknown and alternative opcodes, Z80 duplicates, a 0-distance backward LH5801
-  branch) is written `.db 0x.., 0x.. ; mnemonic` and flagged.
-- **`cuasm disasm --cpu C IN.bin`:** a binary image back to cuasm source (a linear sweep: `--org`, `--from`/`--to`,
-  `--data A-B` ranges as `.db`, `--names` from a `.sym`, a `.dbg.json` or a cuasm `.inc`), one `insn ; AAAA  bytes`
-  line per instruction as the ROM sources write them; the text reassembles to the same bytes (all 69 corpus ROM
-  images do). `--json` gives one object per instruction (`addr, len, bytes, text, mnem, ops, flow, target, undoc,
-  data`), `--at A,B,…` decodes only there.
 - **Disassembler gates** (in the release checks): every opcode of every CPU and prefix page with sampled operands
-  round-trips (`oracle/m4_roundtrip.py`), the decoder agrees with z80dasm, lh5801.py and the SC61860 Ref CSV
-  (recorded answers, `oracle/m4_oracles.py`), and decodes all 184,311 instruction lines of the SDK's ROM sources
-  as they are written, names and spellings aside (`oracle/m4_corpus.py`).
+  round-trips (`oracle/m4_roundtrip.py`); the decoder agrees with z80dasm, lh5801.py and the SC61860 Ref CSV
+  (recorded answers, `oracle/m4_oracles.py`); and it decodes all 184,311 instruction lines of the SDK's ROM
+  sources as they are written, names and spellings aside (`oracle/m4_corpus.py`).
 
 ## [0.4.0] - 2026-12-08
 - **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,

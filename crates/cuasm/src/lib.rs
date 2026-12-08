@@ -2,7 +2,9 @@
 //!
 //! The library never touches the disk: sources come through a [`Resolver`], results come back as an
 //! [`Assembly`] (bytes per output, symbols, a line map, diagnostics) that can be written as a binary, a
-//! listing, a `.SYMBOLS:` file or `calcu-asm-debug` JSON. The syntax is in `docs/syntax.md`.
+//! listing, a `.SYMBOLS:` file or `calcu-asm-debug` JSON. [`convert`] turns other assemblers' sources into this
+//! syntax; [`disasm`] decodes machine code back into it, so that it reassembles to the same bytes. The syntax is in
+//! `docs/syntax.md` (the disassembler's rules in its §12).
 
 mod asm;
 pub mod convert;

@@ -96,7 +96,7 @@ defined: `LEN = $ - TEXT`.
 
 | Directive | Meaning |
 |---|---|
-| `.cpu NAME` | Once, before the first written byte (§6: `.org`, `.bank` and `.phase` may come before it). `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian), `lh5801` and its alias `lh5803` (big-endian), `z80` (little-endian; the documented instructions in Zilog's spelling: `ld a, (ix + 0x12)`, `ex af, af'`, `jr nz, .loop`, `in a, (0x40)`; `(ix)` is `(ix + 0)`), `z80u` (the same and the undocumented instructions: `ld a, ixh`, `sll b`, `in (c)`, `out (c), 0`, `rlc (ix + 2), b`, `res 3, (iy - 1), a`; `.cpu z80` refuses them by name). |
+| `.cpu NAME` | Once, before the first written byte (§6: `.org`, `.bank` and `.phase` may come before it). `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian), `lh5801` and its alias `lh5803` (big-endian), `z80` (little-endian; the documented instructions in Zilog's spelling: `ld a, (ix + 0x12)`, `ex af, af'`, `jr nz, .loop`, `in a, (0x40)`; `(ix)` is `(ix + 0)`), `z80u` (the same and the undocumented instructions: `ld a, ixh`, `sll b`, `in (c)`, `out (c), 0`, `rlc (ix + 2), b`, `res 3, (iy - 1), a`; `.cpu z80` refuses them by name, and `ixh`, `ixl`, `iyh`, `iyl` are registers under both. Of an instruction the CPU runs from several opcodes (ED 44 and ED 4C are both `neg`) only one assembles; §12). |
 | `.machine NAME` | The target machine, once; it needs its CPU. It chooses the loadable file (§9). This build: `pc1403` (with `.cpu sc61860`), `pc1500` (with `.cpu lh5801`), `pc1600` with `.cpu z80` or `z80u`, and with `.cpu lh5803` (the PC-1600's PC-1500 side, which loads through the CE-158). |
 | `.entry ADDR` | Once: the run address the loadable file's header carries, so the machine starts the program after loading it (CE-158 and PC-1600 file). 0..0xFFFF. Without it the header says no auto-start (`0xFFFF`; in the PC-1600 file the load bank's `FFFF`). An error with `.machine pc1403`, whose tape has no run address; a warning without `.machine`. With several outputs it goes into the one that holds the address (and, when ADDR is a symbol with a bank, whose `number=` is that bank). |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
@@ -329,3 +329,48 @@ Example, the PC-1600's far call:
 B3RDSK  = 0x4008 @ 3
         farcall B3RDSK          ; E7 03 08 40
 ```
+
+## 12. Disassembler
+
+The library's decoder (`cuasm::disasm`) reads machine code from the same tables the assembler encodes with and
+writes it in this syntax; `cuasm disasm` runs it over a binary image (`cuasm --help`).
+
+**The invariant.** `decode(cpu, addr, bytes)` gives one instruction (`Insn`: mnemonic, operands, length, bytes,
+control flow, static target, `undoc`, `data`), or `Need(n)` when `bytes` ends before it does. `render(cpu, &insn,
+names)` writes it, and the text assembles under the same `.cpu`, at the same address, to the same bytes:
+`assemble(render(decode(b))) == b[..len]`. Whatever would not is written as its bytes with the instruction in a
+comment, `.db 0xED, 0x4C ; neg` (`data` set; `; unknown opcode` when there is none):
+
+| CPU | Written as `.db` | Why |
+|---|---|---|
+| `sc61860` | an unknown opcode; an alternative opcode of a mnemonic (`nopw` CD, `liih` 73, …) | the assembler writes each mnemonic with one opcode |
+| `lh5801`, `lh5803` | an unknown opcode; a backward branch over 0 bytes (`9E 00`) | the assembler picks a branch's direction from its target, and a 0-byte branch goes forward |
+| `z80`, `z80u` | a duplicate opcode (ED 4C, a second `neg`; the ED copies of `retn`, `im`, `ld (nn), hl`, `ld hl, (nn)`; the DD/FD CB copies of `bit`) | one opcode per instruction assembles |
+| `z80` | an undocumented instruction (`ld a, ixh` …) | only `.cpu z80u` assembles it |
+| `z80`, `z80u` | DD or FD before an opcode without an index form: `.db 0xDD`, then the opcode alone; ED before an opcode outside the set: both bytes | the CPU ignores the prefix (or runs the two bytes as a no-op); no mnemonic writes them |
+| `none` | every byte | |
+
+`undoc` marks an undocumented instruction (it runs, but no manual lists it): under `z80u` and the LH5801's V-register
+rows, it is still an instruction that assembles.
+
+**Spellings.** Bytes are `0xNN`, words and addresses `0xNNNN` (upper-case digits); a bit number, `im`'s mode, the
+count of `ptc` and the `0` of `out (c), 0` are decimal. Z80: `(ix + 0x00)`, `(iy - 0x01)` (the sign and the
+distance; an index without a displacement is never printed as `(ix)`), ports `(0x40)`. LH5801: ME1 `#(0xF00A)`,
+vectors `vej 0xC0`. A relative jump prints its target address; one that wraps around the address space prints the
+target as it lies outside 0..0xFFFF (`jr -0x6E` at 0x0010), which assembles to the same bytes. SC61860 relative
+jumps keep their opcode's direction (`jrnzm 0x3FFE`, `jrnzp 0x4003`), not the direction-free `jrnz`, so they
+reassemble whatever the distance; LH5801 branches are printed without a direction (`bch 0x4004`), as the assembler
+chooses it.
+
+**SC61860 jump tables.** A linear decode cannot tell the `.case` entries after `dtc` from code, so it decodes
+them as instructions. A caller that knows where a table is (a tracer, the `ptc` before it, whose count gives the
+number of entries) decodes each 3-byte entry with `decode_case(addr, bytes)`: `.case 0x41, HANDLER`.
+
+**Names.** `render` prints a word by name where the names (`Names`: a closure, a map or `NoNames`) give one: jump
+and call targets, 16-bit immediates, absolute addresses, `.case` addresses. It never names a byte, a Z80 port or an
+LH5801 ME1 address (another address space). The name must be a symbol the assembling source defines.
+`cuasm disasm --names FILE` reads the names from a `.sym`, a `.dbg.json` or a cuasm source (assembled; locals are
+left out, as are names that are registers of the CPU). When an address has several names, a label wins over a
+constant (a `.dbg.json` and a source tell them apart; a `.sym` does not), else the first one read, in the order of
+the files. The text defines what it uses: `NAME = 0x…` for a name outside the range or inside an instruction,
+`NAME:` lines for the others.
