@@ -75,3 +75,4 @@ CHANGELOGs and mentions the report justifies.
 - 2026-12-08: step 3 (SDK) done.
 - 2026-12-08: step 4 (Calc-U) and 4b done on a branch.
 - 2026-12-08: 4c (ROM and Ref repos), step 5 (skill; Site unchanged) and sharpdx done.
+- 2026-12-08: 4d and step 6 done; Calc-U merged.
