@@ -72,4 +72,4 @@ CHANGELOGs and mentions the report justifies.
 - 2026-12-08: step 1 (cuasm) done.
 - 2026-12-08: step 2 (ROM-Devs) done.
 - 2026-12-08: step 3 (SDK) done.
-- 2026-12-08: step 4 (Calc-U) done on a branch; 4b follows.
+- 2026-12-08: step 4 (Calc-U) and 4b done on a branch.
