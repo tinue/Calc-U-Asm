@@ -5,6 +5,7 @@
 //! exactly `size` bytes.
 
 use crate::diag::Span;
+use crate::disasm::{Insn, Need};
 use crate::expr::{Expr, Operand};
 
 pub(crate) mod lh5801;
@@ -142,6 +143,11 @@ pub trait Cpu: Sync {
     fn mnemonics(&self) -> Vec<&'static str>;
     /// Every register and condition name (lower case), for an editor's highlighting. No default, as above.
     fn registers(&self) -> Vec<&'static str>;
+    /// Decodes the instruction at `addr` from `bytes` (which start there), for [`crate::disasm::decode`]. The
+    /// default knows no instruction: one `.db` byte.
+    fn decode(&self, addr: u16, bytes: &[u8]) -> Result<Insn, Need> {
+        crate::disasm::unknown(addr, bytes, 1)
+    }
 }
 
 /// `none`: data directives only. Words are little-endian.

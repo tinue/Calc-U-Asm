@@ -8,6 +8,7 @@ mod asm;
 pub mod convert;
 pub mod cpu;
 mod diag;
+pub mod disasm;
 mod expr;
 mod files;
 mod json;
@@ -25,6 +26,7 @@ mod tests;
 use std::collections::HashMap;
 
 pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
+pub use disasm::{Flow, Insn, Names, Need, NoNames, decode, render};
 pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 pub use files::{FileOptions, Files, FilesError, OutFile};
 #[cfg(feature = "loadable")]

@@ -11,6 +11,7 @@
 //! there is no memory operand to tell it from.
 
 use super::{Cpu, Endian, Env, InsnError, byte, fmt_hex, sorted, word};
+use crate::disasm::{Flow, Insn, Need, Op as DOp, take, transfer_target, unknown};
 use crate::expr::{Expr, Operand};
 
 /// How the bytes after the opcode are made (see the header of `tables/sc61860.toml`).
@@ -27,7 +28,7 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    fn size(self) -> u32 {
+    pub(crate) fn size(self) -> u32 {
         match self {
             Kind::None | Kind::Lp => 1,
             Kind::Imm8 | Kind::RelFwd | Kind::RelBack | Kind::Cal => 2,
@@ -45,8 +46,8 @@ impl Kind {
     }
 }
 
-/// One table row: the opcodes `code..=last` (a range only for `lp` and `cal`). `last`, `undoc` and
-/// [`UNKNOWN`] serve the table tests and the sweeps.
+/// One table row: the opcodes `code..=last` (a range only for `lp` and `cal`). `last` and [`UNKNOWN`] serve the
+/// table tests and the sweeps.
 #[derive(Debug)]
 #[allow(dead_code)]
 pub(crate) struct Op {
@@ -63,7 +64,8 @@ mod table {
     use super::{Kind, Op};
     include!(concat!(env!("OUT_DIR"), "/sc61860_table.rs"));
 }
-use table::OPS;
+use table::DECODE;
+pub(crate) use table::OPS;
 #[cfg(test)]
 use table::UNKNOWN;
 
@@ -116,6 +118,20 @@ fn row(mnem: &str, ops: &[Operand]) -> Result<&'static Op, InsnError> {
     Ok(op)
 }
 
+/// What a mnemonic does to the program counter.
+fn flow(mnem: &str) -> Flow {
+    match mnem {
+        "jp" | "jrp" | "jrm" => Flow::Jump,
+        "jpnz" | "jpnc" | "jpz" | "jpc" | "loop" => Flow::CondJump,
+        m if m.starts_with("jr") => Flow::CondJump,
+        "call" | "cal" => Flow::Call,
+        "rtn" => Flow::Return,
+        "halt" => Flow::Halt,
+        "dtc" => Flow::Indirect,
+        _ => Flow::None,
+    }
+}
+
 impl Cpu for Sc61860 {
     fn name(&self) -> &'static str {
         "sc61860"
@@ -137,6 +153,35 @@ impl Cpu for Sc61860 {
     }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         row(mnem, ops).map(|o| o.operand.size())
+    }
+    /// Relative jumps keep their row's direction (`jrnzp`, `jrm`), so they reassemble whatever the distance; an
+    /// alternative opcode (`alt`) is `.db`. `dtc`'s table is not followed: see [`crate::disasm::decode_case`].
+    fn decode(&self, addr: u16, bytes: &[u8]) -> Result<Insn, Need> {
+        let &c = bytes.first().ok_or(Need(1))?;
+        let slot = DECODE[0][c as usize];
+        if slot == 0 {
+            return unknown(addr, bytes, 1);
+        }
+        let op = &OPS[slot as usize - 1];
+        let b = take(bytes, op.operand.size() as usize)?;
+        let word = |i: usize| u16::from_be_bytes([b[i], b[i + 1]]);
+        let next = i32::from(addr) + 1; // relative jumps count from the operand byte
+        let ops = match op.operand {
+            Kind::None => vec![],
+            Kind::Imm8 => vec![DOp::Imm8(b[1])],
+            Kind::Imm16 => vec![DOp::Imm16(word(1))],
+            Kind::RelFwd => vec![DOp::Target(next + i32::from(b[1]))],
+            Kind::RelBack => vec![DOp::Target(next - i32::from(b[1]))],
+            Kind::Lp => vec![DOp::Imm8(c - op.code)],
+            Kind::Cal => vec![DOp::Imm16(u16::from(c - op.code) << 8 | u16::from(b[1]))],
+            Kind::Ptc => vec![DOp::Num(b[1]), DOp::Imm16(word(2))],
+        };
+        let flow = flow(op.mnem);
+        let mut insn = Insn::new(addr, b, op.mnem, ops, flow, None);
+        insn.target = transfer_target(flow, &insn.ops);
+        insn.undoc = op.undoc;
+        insn.data = op.alt;
+        Ok(insn)
     }
     fn encode(&self, mnem: &str, ops: &[Operand], env: &mut dyn Env, out: &mut Vec<u8>) -> Result<(), InsnError> {
         let op = row(mnem, ops)?;

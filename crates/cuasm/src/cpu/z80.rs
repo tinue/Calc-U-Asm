@@ -14,6 +14,7 @@
 use std::borrow::Cow;
 
 use super::{Cpu, Endian, Env, InsnError, byte, eval_all, find_name, fmt_hex, no_form, sorted, word};
+use crate::disasm::{Flow, Insn, Need, Op as DOp, byte_at, take, transfer_target};
 use crate::expr::{BinOp, Expr, ExprKind, Operand};
 
 /// One operand of a table row (see the header of `tables/z80.toml`).
@@ -84,7 +85,7 @@ pub(crate) struct Op {
 /// A duplicate opcode: the CPU runs `prefix code` exactly as the row's `of_prefix of_code` (same operand bytes).
 /// Nothing assembles to it; the decoder writes it as `.db` (PLAN §11, M4).
 #[derive(Debug)]
-#[cfg_attr(not(test), allow(dead_code))] // read by the decoder (M4)
+#[cfg_attr(not(test), allow(dead_code))] // `prefix` and `code` serve the table tests; the decoder indexes by them
 pub(crate) struct Dup {
     pub prefix: u16,
     pub code: u8,
@@ -101,7 +102,7 @@ impl Op {
         }
     }
 
-    fn size(&self) -> u32 {
+    pub(crate) fn size(&self) -> u32 {
         self.prefix_len() + 1 + self.ops.iter().map(|s| s.size()).sum::<u32>()
     }
 }
@@ -110,8 +111,44 @@ mod table {
     use super::{Dup, Op, Shape};
     include!(concat!(env!("OUT_DIR"), "/z80_table.rs"));
 }
+use table::DECODE;
+pub(crate) use table::DUPS;
 /// `REGISTERS`: register and condition names, the operand words that are not symbols (from build.rs).
 pub(crate) use table::{OPS, REGISTERS};
+
+/// The prefix pages of [`DECODE`], in its order.
+const PAGES: [u16; 7] = [0, 0xCB, 0xDD, 0xED, 0xFD, 0xDDCB, 0xFDCB];
+
+/// The row a decode index entry names, and whether it is a duplicate (then with the opcode it runs as).
+fn slot_row(page: usize, code: u8) -> Option<(&'static Op, u8, bool)> {
+    match DECODE[page][code as usize] {
+        0 => None,
+        s if s & 0x8000 != 0 => {
+            let d = &DUPS[(s & 0x7FFF) as usize];
+            let of_page = PAGES.iter().position(|&p| p == d.of_prefix).expect("a duplicate's page");
+            let (row, _, _) = slot_row(of_page, d.of_code).expect("a duplicate stands for a row");
+            Some((row, d.of_code, true))
+        }
+        s => Some((&OPS[s as usize - 1], code, false)),
+    }
+}
+
+/// What a row does to the program counter.
+fn flow(o: &Op) -> Flow {
+    let n = o.ops.len();
+    match o.mnem {
+        "jp" if matches!(o.ops[0], Shape::Mem(_)) => Flow::Indirect,
+        "jp" | "jr" if n == 2 => Flow::CondJump,
+        "jp" | "jr" => Flow::Jump,
+        "djnz" => Flow::CondJump,
+        "call" if n == 2 => Flow::CondCall,
+        "call" | "rst" => Flow::Call,
+        "ret" if n == 1 => Flow::CondReturn,
+        "ret" | "reti" | "retn" => Flow::Return,
+        "halt" => Flow::Halt,
+        _ => Flow::None,
+    }
+}
 
 /// `z80` (the documented set) or `z80u` (with the undocumented rows).
 pub struct Z80Cpu {
@@ -242,6 +279,77 @@ impl Cpu for Z80Cpu {
     }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
         row(mnem, ops, self.undoc).map(|(o, _)| o.size())
+    }
+    /// `.db` (flagged undocumented) for a duplicate, for an undocumented row under `.cpu z80`, for DD/FD before an
+    /// opcode without an index form (one byte: the CPU drops the prefix and runs the next byte as an opcode of
+    /// its own) and for ED outside the set (two bytes, a no-op). The last two read `nop` in the comment.
+    fn decode(&self, addr: u16, bytes: &[u8]) -> Result<Insn, Need> {
+        let &b0 = bytes.first().ok_or(Need(1))?;
+        // The page, the prefix length, the opcode, and whether the displacement comes before it (DD CB d op).
+        let (page, plen, code, disp_first) = match b0 {
+            0xCB => (1, 1, byte_at(bytes, 1)?, false),
+            0xED => (3, 1, byte_at(bytes, 1)?, false),
+            0xDD | 0xFD => {
+                let x = if b0 == 0xDD { 0 } else { 1 };
+                match byte_at(bytes, 1)? {
+                    0xCB => (5 + x, 2, byte_at(bytes, 3)?, true),
+                    c => (2 + 2 * x, 1, c, false),
+                }
+            }
+            c => (0, 0, c, false),
+        };
+        let Some((op, folded, dup)) = slot_row(page, code) else {
+            // No row: page DD/FD (the prefix alone) or ED (a two-byte no-op); every other page is full.
+            let n = if page == 3 { 2 } else { 1 };
+            let mut insn = Insn::new(addr, take(bytes, n)?, "nop", Vec::new(), Flow::None, None);
+            (insn.undoc, insn.data) = (true, true);
+            return Ok(insn);
+        };
+        let len = plen + 1 + op.ops.iter().map(|s| s.size() as usize).sum::<usize>();
+        let b = take(bytes, len)?;
+        let next = i32::from(addr) + len as i32;
+        let mut pos = plen + 1;
+        let disp = if !op.ops.iter().any(|s| matches!(s, Shape::Idx(_))) {
+            0
+        } else if disp_first {
+            b[2] as i8
+        } else {
+            pos += 1;
+            b[pos - 1] as i8
+        };
+        let mut ops = Vec::with_capacity(op.ops.len());
+        for &shape in op.ops {
+            ops.push(match shape {
+                Shape::Reg(r) => DOp::Reg(r),
+                Shape::Mem(r) => DOp::Mem(r),
+                Shape::Idx(r) => DOp::Idx(r, disp),
+                Shape::Imm8 => DOp::Imm8(b[pos]),
+                Shape::Port => DOp::Port(b[pos]),
+                Shape::Imm16 => DOp::Imm16(u16::from_le_bytes([b[pos], b[pos + 1]])),
+                Shape::Abs => DOp::Abs(u16::from_le_bytes([b[pos], b[pos + 1]])),
+                Shape::Rel => DOp::Target(next + i32::from(b[pos] as i8)),
+                Shape::Bit => DOp::Num((folded - op.code) / 8),
+                Shape::Rst => DOp::Imm8(folded - op.code),
+                Shape::Im => DOp::Num(match folded {
+                    0x46 => 0,
+                    0x56 => 1,
+                    _ => 2,
+                }),
+                Shape::Zero => DOp::Num(0),
+            });
+            if !matches!(shape, Shape::Idx(_)) {
+                pos += shape.size() as usize;
+            }
+        }
+        let flow = flow(op);
+        let mut insn = Insn::new(addr, b, op.mnem, ops, flow, None);
+        insn.target = match (op.mnem, insn.ops.as_slice()) {
+            ("rst", &[DOp::Imm8(t)]) => Some(u16::from(t)),
+            _ => transfer_target(flow, &insn.ops),
+        };
+        insn.undoc = op.undoc || dup;
+        insn.data = dup || op.undoc && !self.undoc;
+        Ok(insn)
     }
     fn encode(&self, mnem: &str, ops: &[Operand], env: &mut dyn Env, out: &mut Vec<u8>) -> Result<(), InsnError> {
         let (op, vals) = row(mnem, ops, self.undoc)?;

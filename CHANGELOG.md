@@ -4,6 +4,11 @@
 - **Undocumented Z80 instructions:** `.cpu z80u` assembles them besides the documented set (`ld a, ixh`, `sll b`,
   `in (c)`, `out (c), 0`, `rlc (ix + 2), b`, `res 3, (iy - 1), a`); `.cpu z80` refuses them by name, and
   `.machine pc1600` takes either.
+- **Decoder in the library:** `cuasm::disasm` decodes one instruction of any CPU from the same tables the
+  assembler uses (`decode(cpu, addr, bytes)`: mnemonic, operands, length, control flow and target) and renders it
+  in cuasm syntax (`render(cpu, &insn, names)`, addresses by name where given). The text assembles back to the
+  same bytes; what would not (unknown and alternative opcodes, Z80 duplicates, a 0-distance backward LH5801
+  branch) is written `.db 0x.., 0x.. ; mnemonic` and flagged.
 
 ## [0.4.0] - 2026-12-08
 - **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,
