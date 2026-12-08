@@ -851,7 +851,9 @@ checks out a repo for them:
 
 **The milestones after M3 (re-planned 2026-12-08).** One decoder, in cuasm, and one Rust library in Calc-U.
 Release chain: cuasm (M4) → sharpdx pins it and releases (M5) → Calc-U re-pins sharpdx (M6); the SDK re-pins cuasm
-as before. Work starts on `dev-0.5.0` after the 0.4.0 release.
+as before. **SHA-1 mirror (decided 2026-12-08):** this repository is SHA-256, which Cargo cannot fetch, so
+Rust consumers depend on `github.com/tinue/Calc-U-Asm-sha1` (`main` and the `v*` tags, rebuilt deterministically by
+`tools/sha1-mirror.sh`); run it after every `release --release`. Work starts on `dev-0.5.0` after the 0.4.0 release.
 
 Today disassembly happens in three places, none of them cuasm: ROM-Dev's Python (`sc61860.py`, `lh5801.py`;
 `build.py` through z80dasm), Calc-U's C++ (`Sc61860Decoder`, `LH5801Disassembler`, `Z80Disassembler`, in sc61, sdas
