@@ -62,6 +62,7 @@ CHANGELOGs and mentions the report justifies.
 | 6 | **Memories and `.claude` material** of the affected repositories; obsolete memory folders flagged for the user | read through |
 | 7 | **Proof:** fresh clones of cuasm, the SDK, both ROM-Devs and Calc-U, without PC-1403-Material and without old tools on PATH, pass every gate | as listed |
 | 7b | **`.entry` under `.machine pc1403`** (the one change beyond the cleanup, user 2026-12-08; sharpdx `todo.md` §10): cuasm accepts it as metadata only, never on the tape (today an error), exposed as `Assembly.entry`, in `docs/syntax.md` and the CHANGELOG. Then sde (sharpdx): a PC-1403 tape `put` takes `--run-address` into `PlayOptions.entry` only; `asm::stand_in` returns `Assembly.entry` with the path, so the "To start it, type CALL &XXXX" hint appears. sharpdx re-pins cuasm after cuasm's prerelease (step 10) | cuasm: tests incl. a golden or CLI case, the tape bytes unchanged with and without `.entry`; sharpdx: `cargo test --workspace`, a test that the hint names the address |
+| 7c | **`.usage "TEXT"`** (user 2026-12-08, the second change beyond the cleanup): how to start a program, metadata only, with `{expr}` (hex) and `{expr:d}` (decimal) values and macro parameters replaced inside the braces; `Assembly.usage`, `docs/syntax.md` §5/§11, the CHANGELOG. sde shows it after a `put`, and its "Sent …" line names the load address; sharpdx re-pins cuasm after a new prerelease | cuasm: tests that the bytes are unchanged (pc1403, pc1500, pc1600), values, macros, errors; sharpdx: `cargo test --workspace` |
 | 8 | **Project list and disk:** 1-ProjectList, the two clones deleted, Ansible list, old binaries | `ls`, `git diff` |
 | 9 | **Simplify** each changed repository (`simplified..HEAD`) | each repository's gate |
 | 10 | **Prereleases:** cuasm (+ `tools/sha1-mirror.sh`), the SDK (re-pins cuasm), sharpdx only if its code changed; Calc-U `release -C products/<p>` for 1403, 1600, 59 | workflows green |
@@ -77,5 +78,6 @@ CHANGELOGs and mentions the report justifies.
 - 2026-12-08: 4c (ROM and Ref repos), step 5 (skill; Site unchanged) and sharpdx done.
 - 2026-12-08: 4d and step 6 done; Calc-U merged.
 - 2026-12-08: step 7b done (cuasm and sde; the `.asm` hint test waits for the re-pin).
+- 2026-12-08: step 7c done in cuasm; a prerelease, then sde.
 - 2026-12-08: step 9 (simplify) done in every repo; program sources declare `.machine`.
 - 2026-12-08: step 10: cuasm, sharpdx and SDK v0.9.0-pre; Calc-U re-pins libsharpdx v0.9.0-pre.

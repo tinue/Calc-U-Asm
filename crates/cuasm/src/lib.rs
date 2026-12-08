@@ -365,6 +365,9 @@ pub struct Assembly {
     pub entry: Option<(u32, Span)>,
     /// `bank()` of the `.entry` symbol, when `.entry` names a symbol with a bank (the PC-1600 file's run bank).
     pub entry_bank: Option<i64>,
+    /// `.usage`: how to start the program, one line per directive in source order, its values filled in; and each
+    /// directive. Metadata only: no output holds it (for tools such as sde, which show it after loading).
+    pub usage: Vec<(String, Span)>,
     pub outputs: Vec<Output>,
     pub symbols: Vec<Symbol>,
     pub lines: Vec<LineRecord>,

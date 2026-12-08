@@ -82,6 +82,7 @@ impl Asm<'_> {
                         }
                         Dir::Assert(e, msg) => self.pass2_assert(e, msg.as_deref(), cx),
                         Dir::Entry(e) => self.pass2_entry(e, *span, cx),
+                        Dir::Usage(parts) => self.pass2_usage(parts, *span, cx),
                         _ if p.ok && p.size > 0 => bytes = self.pass2_data(i, dir, cx),
                         _ => {}
                     }
@@ -225,6 +226,35 @@ impl Asm<'_> {
         // A bare symbol with a bank gives the run address its bank (the PC-1600 file); a label in a bank
         // without a number has none here.
         self.entry_bank = e.as_sym().and_then(|n| self.syms.bank_of(n, e.span, cx).ok().flatten());
+    }
+
+    /// `.usage`: one line, its `{…}` values written in hex (at least 4 digits) or decimal.
+    pub(super) fn pass2_usage(&mut self, parts: &[UsagePart], span: Span, cx: Ctx) {
+        let mut line = String::new();
+        for p in parts {
+            match p {
+                UsagePart::Text(t) => line.push_str(t),
+                UsagePart::Value { expr, decimal } => {
+                    let v = match self.syms.eval(expr, cx) {
+                        Ok(v) => v,
+                        Err(d) => return self.diags.push(d),
+                    };
+                    if *decimal {
+                        line.push_str(&v.to_string());
+                    } else if v < 0 {
+                        return self
+                            .diags
+                            .error(expr.span, format!("`.usage` value {v} is negative: write it with `:d`"));
+                    } else {
+                        line.push_str(&format!("{v:04X}"));
+                    }
+                }
+            }
+        }
+        if self.usage.is_empty() && self.machine.is_none() {
+            self.diags.warning(span, "`.usage` without `.machine`: there is no loadable file to start");
+        }
+        self.usage.push((line, self.place(span)));
     }
 
     /// A data field: its value, or 0 with the error recorded and `ok` cleared.
@@ -400,6 +430,7 @@ impl Asm<'_> {
             machine: self.machine.as_ref().map(|(m, _)| m.clone()),
             entry: self.entry,
             entry_bank: self.entry_bank,
+            usage: std::mem::take(&mut self.usage),
             outputs,
             symbols,
             lines: records,

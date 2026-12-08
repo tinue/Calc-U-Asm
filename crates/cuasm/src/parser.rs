@@ -49,6 +49,15 @@ pub enum Dir {
     Assert(Expr, Option<String>),
     /// `.entry EXPR`: the run address of the loadable file.
     Entry(Expr),
+    /// `.usage "TEXT"`: one line of how to start the program, its `{…}` values evaluated in pass 2.
+    Usage(Vec<UsagePart>),
+}
+
+/// A piece of a `.usage` text: literal text, or a `{expr}` (hex) or `{expr:d}` (decimal) value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UsagePart {
+    Text(String),
+    Value { expr: Expr, decimal: bool },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,6 +114,11 @@ impl Line {
                 }),
                 Dir::Dw(es) => es.iter().for_each(f),
                 Dir::Ds(n, fill) => std::iter::once(n).chain(fill).for_each(f),
+                Dir::Usage(parts) => parts.iter().for_each(|p| {
+                    if let UsagePart::Value { expr, .. } = p {
+                        f(expr)
+                    }
+                }),
                 Dir::Cpu(..) | Dir::Machine(..) | Dir::Dephase | Dir::Include(..) => {}
             },
         }
@@ -125,7 +139,8 @@ impl From<ParseError> for Diagnostic {
 
 pub const DIRECTIVES: &[&str] = &[
     ".cpu", ".machine", ".case", ".org", ".bank", ".phase", ".dephase", ".include", ".incbin", ".db", ".byte", ".dw",
-    ".word", ".ds", ".assert", ".entry", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro", ".endm",
+    ".word", ".ds", ".assert", ".entry", ".usage", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro",
+    ".endm",
 ];
 
 /// Whether `name` (any case) is one of [`DIRECTIVES`].
@@ -357,6 +372,69 @@ impl<'a> Cursor<'a> {
         })
     }
 
+    /// Splits a `.usage` text into its parts: `{{` and `}}` are braces, `{expr}` a hex value, `{expr:d}` a decimal
+    /// one. `span` is the string's; a value's expression gets its place inside it (exact unless an escape comes
+    /// before it).
+    fn usage_parts(&self, text: &str, span: Span) -> PResult<Vec<UsagePart>> {
+        let err = |msg: String| ParseError { span, msg };
+        let mut parts = Vec::new();
+        let mut lit = String::new();
+        let mut rest = text;
+        let mut at = 0; // byte offset of `rest` in `text`
+        while let Some(i) = rest.find(['{', '}']) {
+            lit.push_str(&rest[..i]);
+            let (c, after) = (&rest[i..i + 1], &rest[i + 1..]);
+            if after.starts_with(c) {
+                lit.push_str(c);
+                at += i + 2;
+                rest = &after[1..];
+                continue;
+            }
+            if c == "}" {
+                return Err(err("`}` without `{` in the `.usage` text (write `}}` for a brace)".into()));
+            }
+            let Some(end) = after.find('}') else {
+                return Err(err("unclosed `{` in the `.usage` text (write `{{` for a brace)".into()));
+            };
+            let inner = &after[..end];
+            let (expr_text, format) = split_format(inner);
+            let decimal = match format.map(str::trim) {
+                None | Some("x") => false,
+                Some("d") => true,
+                Some(f) => {
+                    return Err(err(format!("unknown format `:{f}` in `{{{inner}}}`: `:d` (decimal) or none (hex)")));
+                }
+            };
+            if expr_text.trim().is_empty() {
+                return Err(err(format!("`{{{inner}}}` has no value in the `.usage` text")));
+            }
+            if !lit.is_empty() {
+                parts.push(UsagePart::Text(std::mem::take(&mut lit)));
+            }
+            let internal = self.source >= crate::asm::VIRTUAL;
+            let shift = span.col + 1 + (at + i + 1) as u32; // the quote, then the text up to and with `{`
+            let mut toks = lex_line_ext(expr_text, internal).map_err(|LexError { col, len, msg }| ParseError {
+                span: Span::new(self.source, self.line, col - 1 + shift, len),
+                msg,
+            })?;
+            for t in &mut toks {
+                t.col += shift - 1;
+            }
+            let end_col = shift + expr_text.trim_end().len() as u32;
+            let mut c = Cursor { toks: &toks, pos: 0, source: self.source, line: self.line, line_len: end_col - 1 };
+            let expr = c.expr()?;
+            c.expect_end()?;
+            parts.push(UsagePart::Value { expr, decimal });
+            at += i + 1 + end + 1;
+            rest = &after[end + 1..];
+        }
+        lit.push_str(rest);
+        if !lit.is_empty() {
+            parts.push(UsagePart::Text(lit));
+        }
+        Ok(parts)
+    }
+
     fn string(&mut self, what: &str) -> PResult<(String, Span)> {
         let here = self.here();
         match self.next().map(|t| &t.tok) {
@@ -441,9 +519,22 @@ impl<'a> Cursor<'a> {
                 Dir::Assert(e, msg)
             }
             ".entry" => Dir::Entry(self.expr()?),
+            ".usage" => {
+                let (text, span) = self.string("the text")?;
+                Dir::Usage(self.usage_parts(&text, span)?)
+            }
             _ => return self.error(span, format!("unknown directive `{word}`")),
         };
         Ok(dir)
+    }
+}
+
+/// A `.usage` value's text and its format after the colon, if any. `{c ? a : b}` has a colon of its own: the format's
+/// is a colon more than there are `?`.
+pub(crate) fn split_format(inner: &str) -> (&str, Option<&str>) {
+    match inner.rfind(':') {
+        Some(k) if inner.matches(':').count() > inner.matches('?').count() => (&inner[..k], Some(&inner[k + 1..])),
+        _ => (inner, None),
     }
 }
 

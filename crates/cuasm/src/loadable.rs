@@ -362,6 +362,72 @@ mod tests {
         assert_eq!(with.loadable(0, None).unwrap().bytes, without.loadable(0, None).unwrap().bytes);
     }
 
+    /// `.usage`: lines of how to start the program, values filled in; no byte of any output changes.
+    #[test]
+    fn usage_is_metadata_only() {
+        let lines = |a: &crate::Assembly| a.usage.iter().map(|(t, s)| (t.clone(), s.line)).collect::<Vec<_>>();
+        for (cpu, machine, ret) in [("sc61860", "pc1403", "rtn"), ("lh5801", "pc1500", "rtn"), ("z80", "pc1600", "ret")]
+        {
+            let body = format!(".org 0x8030\n.db 1\nGO: {ret}\nN = 12");
+            let head = format!(".cpu {cpu}\n.machine {machine}\n");
+            let with = asm(
+                &format!(
+                    "{head}.usage \"X=[passes]: CALL &{{GO}},X\"\n.usage \"{{N:d}} {{N}} {{{{x}}}} {{0x12345}}\"\n{body}"
+                ),
+                "u.asm",
+            );
+            let without = asm(&format!("{head}{body}"), "u.asm");
+            assert_eq!(with.diagnostics, [], "{machine}");
+            assert_eq!(
+                lines(&with),
+                [("X=[passes]: CALL &8031,X".to_string(), 3), ("12 000C {x} 12345".to_string(), 4)],
+                "{machine}"
+            );
+            assert_eq!(without.usage, []);
+            assert_eq!(with.loadable(0, None).unwrap().bytes, without.loadable(0, None).unwrap().bytes, "{machine}");
+        }
+        // `{c ? a : b}` keeps its colon; `:x` is hex spelled out.
+        let a = crate::tests::asm(".cpu lh5801\n.machine pc1500\n.usage \"{1 ? 2 : 3} {255:x} {-1:d}\"");
+        assert_eq!(lines(&a), [("0002 00FF -1".to_string(), 3)]);
+    }
+
+    #[test]
+    fn usage_in_a_macro() {
+        let src = ".cpu lh5801\n.machine pc1500\n.macro START at, d\n.usage \"CALL &{at},{d:d} d\"\n.endm\n\
+                   .org 0x40C5\nGO: rtn\nSTART GO, 7";
+        let a = crate::tests::asm(src);
+        assert_eq!(a.diagnostics, []);
+        assert_eq!(a.usage.iter().map(|(t, s)| (t.as_str(), s.line)).collect::<Vec<_>>(), [("CALL &40C5,7 d", 8)]);
+    }
+
+    #[test]
+    fn usage_checks() {
+        let diags = |text: &str| {
+            let src = format!(".cpu lh5801\n.machine pc1500\n.usage \"{text}\"\nGO: rtn");
+            crate::tests::asm(&src)
+                .diagnostics
+                .into_iter()
+                .map(|d| (d.message, d.span.map(|s| s.col)))
+                .collect::<Vec<_>>()
+        };
+        let one = |m: &str, col: u32| vec![(m.to_string(), Some(col))];
+        assert_eq!(diags("a {GO"), one("unclosed `{` in the `.usage` text (write `{{` for a brace)", 8));
+        assert_eq!(diags("a } b"), one("`}` without `{` in the `.usage` text (write `}}` for a brace)", 8));
+        assert_eq!(diags("{ }"), one("`{ }` has no value in the `.usage` text", 8));
+        assert_eq!(diags("{GO:q}"), one("unknown format `:q` in `{GO:q}`: `:d` (decimal) or none (hex)", 8));
+        // The value's place is inside the string: `NOPE` at column 12.
+        assert_eq!(diags("ab{NOPE}")[0].1, Some(12));
+        assert_eq!(diags("{GO +}")[0].1, Some(14));
+        assert_eq!(diags("{-1}"), one("`.usage` value -1 is negative: write it with `:d`", 10));
+        let plain = crate::tests::asm(".cpu lh5801\n.usage \"a\"\n.usage \"b\"\nrtn");
+        let msgs: Vec<_> = plain.diagnostics.iter().map(|d| (d.severity, d.message.as_str())).collect();
+        assert_eq!(
+            msgs,
+            [(crate::Severity::Warning, "`.usage` without `.machine`: there is no loadable file to start")]
+        );
+        assert_eq!(plain.usage.len(), 2);
+    }
+
     #[test]
     fn machine_checks() {
         let errs = |src: &str| crate::tests::asm(src).diagnostics.into_iter().map(|d| d.message).collect::<Vec<_>>();

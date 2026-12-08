@@ -773,6 +773,8 @@ fn fuzz_no_panic() {
         ".case",
         ".machine",
         ".entry",
+        ".usage",
+        "\"{X}\"",
         "none",
         "test8",
         "nop",

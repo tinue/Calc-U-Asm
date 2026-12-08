@@ -50,22 +50,53 @@ pub(super) struct Expansion {
     pub(super) depth: u32,
 }
 
-/// Replaces every name token equal to a parameter with its argument, outside strings and comments.
+/// Replaces every name token equal to a parameter with its argument, outside strings and comments; in the string of
+/// a `.usage` line also inside its `{…}` values (syntax §11).
 pub(super) fn substitute(text: &str, params: &[String], args: &[String]) -> String {
     let Ok(toks) = crate::lexer::lex_line(text) else { return text.to_string() };
+    let usage = toks.iter().any(|t| matches!(&t.tok, Tok::Ident(n) if n.eq_ignore_ascii_case(".usage")));
     let mut out = String::new();
     let mut at = 0;
     for t in &toks {
-        if let Tok::Ident(n) = &t.tok
-            && let Some(k) = params.iter().position(|p| p == n)
-        {
-            let a = t.col as usize - 1;
+        let a = t.col as usize - 1;
+        let replaced = match &t.tok {
+            Tok::Ident(n) => params.iter().position(|p| p == n).map(|k| args[k].clone()),
+            Tok::Str(_) if usage => Some(substitute_values(&text[a..a + t.len as usize], params, args)),
+            _ => None,
+        };
+        if let Some(r) = replaced {
             out.push_str(&text[at..a]);
-            out.push_str(&args[k]);
+            out.push_str(&r);
             at = a + t.len as usize;
         }
     }
     out.push_str(&text[at..]);
+    out
+}
+
+/// The `{…}` values of a `.usage` string as written (with its quotes), their parameters replaced; `{{` and `}}`
+/// stay braces.
+fn substitute_values(quoted: &str, params: &[String], args: &[String]) -> String {
+    let mut out = String::new();
+    let mut rest = quoted;
+    while let Some(i) = rest.find('{') {
+        out.push_str(&rest[..=i]);
+        rest = &rest[i + 1..];
+        if let Some(r) = rest.strip_prefix('{') {
+            out.push('{');
+            rest = r;
+            continue;
+        }
+        let Some(end) = rest.find('}') else { break };
+        let (value, format) = crate::parser::split_format(&rest[..end]);
+        out.push_str(&substitute(value, params, args));
+        if let Some(f) = format {
+            out.push(':');
+            out.push_str(f);
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
     out
 }
 
@@ -699,6 +730,11 @@ impl Asm<'_> {
                         q(b);
                     }
                     Dir::Org(e) | Dir::Phase(e) | Dir::Assert(e, _) | Dir::Entry(e) => q(e),
+                    Dir::Usage(parts) => parts.iter_mut().for_each(|p| {
+                        if let UsagePart::Value { expr, .. } = p {
+                            q(expr)
+                        }
+                    }),
                     Dir::Bank { opts, .. } => opts.iter_mut().for_each(|o| q(&mut o.value)),
                     Dir::Incbin { offset, len, .. } => {
                         offset.iter_mut().chain(len.iter_mut()).for_each(q);
