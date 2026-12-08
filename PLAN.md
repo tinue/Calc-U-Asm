@@ -62,7 +62,7 @@ trait Cpu {
 The generic part of `encode` walks the form's byte template. A template field names its kind: `imm8`, `imm16`, `rel8`, `lp6`, `cal13`, `vej` and so on. Kinds a table cannot express go to **per-CPU hooks**:
 
 - **SC61860:** direction-free relative jumps pick the P/M opcode; `LP` folds n into 80+n with n < 64; `CAL` folds the address into E0+hi5 with a target < 2000H; the `case` table entry (below).
-- **LH5801/LH5803:** the branch picks the forward or backward opcode from the sign of the displacement; `lop` is backward only; `vej` must be even, C0–F6. The FD page and `#` ME1 forms are **only table rows** with a two-byte opcode `FD xx`; no hook is needed.
+- **LH5801/LH5803:** the branch picks the forward or backward opcode from the sign of the displacement; `lop` is backward only; `vej` must be even, C0–F6, or the undocumented F8–FE (decided 2026-12-08: Jeff Birt's opcode tables, Calc-U-1600's core). The FD page and `#` ME1 forms are **only table rows** with a two-byte opcode `FD xx`; no hook is needed.
 - **Z80:** the DD/FD/CB/ED prefixes are table bytes. The hook places the displacement in `DD CB d op` (before the opcode byte) and checks that `(ix+d)` fits in −128..127.
 
 **Tables are data.** Each lives in the repo as one file per CPU (`tables/sc61860.toml`, `tables/lh5801.toml`, `tables/z80.toml`), and `build.rs` turns it into static Rust tables. Their provenance:
