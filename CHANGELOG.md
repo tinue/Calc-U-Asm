@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.9.1] - work in progress
+
 ## [0.9.0] - 2026-12-08
 - **Plain binaries only:** cuasm writes each output as its bytes, without a header or tape; `sde` makes the file the
   machine loads. `.machine`, `.entry` and the new `.usage` are metadata for it.
