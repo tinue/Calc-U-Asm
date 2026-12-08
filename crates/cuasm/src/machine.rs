@@ -1,60 +1,20 @@
-//! The machines `.machine` names: the CPU each needs and its loadable file. A machine with two CPUs (the PC-1600's
-//! Z80 and LH5803) has a row per CPU. Adding a machine is one row here (and its builder in `loadable.rs`).
-
-#[cfg(feature = "loadable")]
-use crate::{Loadable, Output, loadable::Run};
-
-/// Builds the loadable file of an output with the header name asked for and the run address (`.entry`), if any.
-#[cfg(feature = "loadable")]
-pub(crate) type Build = fn(&Output, &str, Option<Run>) -> Result<Loadable, String>;
+//! The machines `.machine` names and the CPU each needs. A machine with two CPUs (the PC-1600's Z80 and LH5803) has
+//! a row per CPU. cuasm only checks that the two go together: `.machine` is metadata for tools such as sde, which
+//! choose the form the machine loads by it.
 
 pub struct Machine {
     pub name: &'static str,
     /// The `.cpu` the row is for.
     pub cpu: &'static str,
-    /// The loadable file's extension, without the dot.
-    pub extension: &'static str,
-    #[cfg(feature = "loadable")]
-    pub(crate) build: Build,
 }
 
 const MACHINES: &[Machine] = &[
-    Machine {
-        name: "pc1403",
-        cpu: "sc61860",
-        extension: "tap",
-        #[cfg(feature = "loadable")]
-        build: crate::loadable::pc1403_tape,
-    },
-    Machine {
-        name: "pc1500",
-        cpu: "lh5801",
-        extension: "ce158.bin",
-        #[cfg(feature = "loadable")]
-        build: crate::loadable::ce158,
-    },
-    // The PC-1600's PC-1500 side loads through the CE-158, so it gets the CE-158 file.
-    Machine {
-        name: "pc1600",
-        cpu: "lh5803",
-        extension: "ce158.bin",
-        #[cfg(feature = "loadable")]
-        build: crate::loadable::ce158,
-    },
-    Machine {
-        name: "pc1600",
-        cpu: "z80",
-        extension: "pc1600.bin",
-        #[cfg(feature = "loadable")]
-        build: crate::loadable::pc1600,
-    },
-    Machine {
-        name: "pc1600",
-        cpu: "z80u",
-        extension: "pc1600.bin",
-        #[cfg(feature = "loadable")]
-        build: crate::loadable::pc1600,
-    },
+    Machine { name: "pc1403", cpu: "sc61860" },
+    Machine { name: "pc1500", cpu: "lh5801" },
+    // The PC-1600's PC-1500 side.
+    Machine { name: "pc1600", cpu: "lh5803" },
+    Machine { name: "pc1600", cpu: "z80" },
+    Machine { name: "pc1600", cpu: "z80u" },
 ];
 
 /// The rows of a machine by its `.machine` name (empty when unknown).

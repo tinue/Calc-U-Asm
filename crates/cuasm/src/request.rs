@@ -12,9 +12,10 @@
 //!
 //! Request: `{"source": "/abs/main.asm", "cwd": "/abs", "cpu": null, "defines": ["NAME=1"], "include_dirs": [],
 //! "max_errors": 100, "warn_size": false, "warn_cross_bank": true, "out": null, "bank_outs": [["B", "b.bin"]],
-//! "formats": "bin,load", "name": null, "list": false, "sym": false, "debug": true, "files": true}`; only `source`
-//! is required, `cwd` takes relative paths (default: the source's directory). `"files": false` only assembles,
-//! for diagnostics while typing.
+//! "list": false, "sym": false, "debug": true, "files": true}`; only `source` is required, `cwd` takes relative paths
+//! (default: the source's directory). `"files": false` only assembles, for diagnostics while typing. `"formats"` is
+//! still accepted with `"bin"`, the one format (cuasm writes no loadable files); `"load"` and a `"name"` are a bad
+//! request that says sde adds the header.
 //!
 //! Answer: `{"ok", "exit" (the CLI's exit code: 0, 1 errors, 2 a bad request), "error" (a bad request's message),
 //! "diagnostics": [{"severity", "file" (absolute), "line", "col", "len", "message", "notes": [{"file", "line",
@@ -32,7 +33,7 @@
 //! "path" (absolute, the file read), "binary" (an `.incbin`)}]`.
 
 use crate::{
-    Assembly, Diagnostic, FileOptions, FilesError, Options, Resolver, SourceText, Span, Target, join_path,
+    Assembly, Diagnostic, FileOptions, FilesError, NO_LOADABLE, Options, Resolver, SourceText, Span, Target, join_path,
     normalize_path,
 };
 use serde::Deserialize;
@@ -139,19 +140,18 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     opts.warnings.size = req.warn_size.unwrap_or(opts.warnings.size);
     opts.warnings.cross_bank = req.warn_cross_bank.unwrap_or(opts.warnings.cross_bank);
     let want_files = req.files.unwrap_or(true);
-    let file_opts = FileOptions {
-        main_out: req.out,
-        bank_outs: req.bank_outs,
-        formats: req.formats.as_deref().map(crate::parse_formats).transpose().map_err(bad_request)?,
-        name: req.name,
-        list: req.list,
-        sym: req.sym,
-        debug: req.debug,
-    };
+    if let Some(f) = &req.formats {
+        crate::check_formats(f).map_err(bad_request)?;
+    }
+    if req.name.is_some() {
+        return Err(bad_request(format!("name: {NO_LOADABLE}")));
+    }
+    let file_opts =
+        FileOptions { main_out: req.out, bank_outs: req.bank_outs, list: req.list, sym: req.sym, debug: req.debug };
 
     let mut resolver = CallbackResolver { cwd: cwd.clone(), include_dirs: req.include_dirs, read };
     let asm = crate::assemble(&source, &mut resolver, &opts);
-    let mut diags: Vec<Diagnostic> = asm.diagnostics.clone();
+    let diags: Vec<Diagnostic> = asm.diagnostics.clone();
     let mut rendered = asm.render_diagnostics();
     let absolute = |id: u32| asm.sources.get(id as usize).map(|s| normalize_path(&join_path(&cwd, &s.path)));
     let place = |s: Option<Span>| match s {
@@ -182,10 +182,6 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     } else if want_files {
         match asm.files(&source, &cwd, &file_opts) {
             Ok(f) => {
-                for w in &f.warnings {
-                    rendered.push_str(&w.render(&asm.sources));
-                }
-                diags.extend(f.warnings);
                 files = f
                     .files
                     .iter()
@@ -193,12 +189,6 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
                     .collect();
             }
             Err(FilesError::Usage(e)) => return Err(bad_request(e)),
-            Err(FilesError::Diagnostic(d)) => {
-                rendered.push_str(&d.render(&asm.sources));
-                rendered.push_str(&nothing_written(1));
-                diags.push(d);
-                exit = 1;
-            }
         }
     }
     let (symbols, references) = editor_symbols(&asm);
@@ -374,15 +364,14 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "loadable")] // `.machine pc1403` writes a `.tap`
     fn files_and_diagnostics() {
         let src = ".cpu sc61860\n.machine pc1403\n.include \"x.inc\"\n.org 0x8030\nlia X\nrtn\n";
         let a =
             call(json!({"source": "/w/main.asm", "debug": true}), &[("/w/main.asm", src), ("/w/x.inc", "X = 0x41\n")]);
         assert_eq!(a["exit"], 0, "{a}");
         let paths: Vec<&str> = a["files"].as_array().unwrap().iter().map(|f| f["path"].as_str().unwrap()).collect();
-        assert_eq!(paths, ["/w/main.tap", "/w/main.bin", "/w/main.dbg.json"]);
-        assert_eq!(a["files"][1]["base64"], "AkE3"); // 02 41 37: lia 0x41, rtn
+        assert_eq!(paths, ["/w/main.bin", "/w/main.dbg.json"]); // `.machine` writes no loadable file
+        assert_eq!(a["files"][0]["base64"], "AkE3"); // 02 41 37: lia 0x41, rtn
         assert_eq!(a["sources"], json!(["/w/main.asm", "/w/x.inc"]));
 
         // An error in the include names the include by its absolute path; nothing is returned.
@@ -403,8 +392,19 @@ mod tests {
         let a = call(json!({"source": "/w/main.asm", "formats": "elf"}), &[("/w/main.asm", src)]);
         assert_eq!(
             (a["exit"].as_i64(), a["error"].as_str()),
-            (Some(2), Some("-f elf: unknown format `elf`; known: bin, load"))
+            (Some(2), Some("-f elf: unknown format `elf`; known: bin"))
         );
+        // `bin` is still accepted; loadable files are sde's.
+        let a =
+            call(json!({"source": "/w/main.asm", "formats": "bin"}), &[("/w/main.asm", src), ("/w/x.inc", "X = 1\n")]);
+        assert_eq!(a["exit"], 0, "{a}");
+        for r in
+            [json!({"source": "/w/main.asm", "formats": "bin,load"}), json!({"source": "/w/main.asm", "name": "X"})]
+        {
+            let a = call(r, &[("/w/main.asm", src)]);
+            assert_eq!(a["exit"], 2, "{a}");
+            assert!(a["error"].as_str().unwrap().contains("sde adds the header"), "{a}");
+        }
         let a = call(json!({"source": "/w/main.asm", "nonsense": 1}), &[]);
         assert_eq!(a["exit"], 2);
         let a = call(json!({"source": "/w/missing.asm"}), &[]);

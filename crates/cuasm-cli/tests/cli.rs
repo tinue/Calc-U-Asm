@@ -124,9 +124,9 @@ fn convert_from_sc61_then_assemble() {
 }
 
 #[test]
-fn machine_pc1403_writes_a_tape() {
-    let d = workdir("tape");
-    let src = ".cpu sc61860\n.machine pc1403\n.org 0x8030\nlia 1\nrtn\n.bank ROM, base=0x4000, size=2\n.db 1\n";
+fn machine_writes_the_plain_bytes() {
+    let d = workdir("machine");
+    let src = ".cpu sc61860\n.machine pc1403\n.org 0x8030\nlia 1\nGO: rtn\n.entry GO\n.bank ROM, base=0x4000, size=2\n.db 1\n";
     std::fs::write(d.join("count.asm"), src).unwrap();
     let ls = |d: &PathBuf| {
         let mut v: Vec<String> = std::fs::read_dir(d)
@@ -140,54 +140,39 @@ fn machine_pc1403_writes_a_tape() {
         }
         v
     };
-    // Default: the tape; the ROM image (size=) stays plain.
+    // `.machine` and `.entry` are metadata: the plain bytes, no tape.
     let (code, err) = cuasm(&d, &["count.asm"]);
     assert_eq!((code, err.as_str()), (0, ""));
-    let tap = std::fs::read(d.join("count.tap")).unwrap();
-    assert_eq!(ls(&d), ["count-ROM.bin", "count.tap"]);
-    assert_eq!(tap[0], 0x76, "a CSAVE M image starts with its type");
-    assert_eq!(cuasm(&d, &["--raw", "count.asm"]).0, 0);
+    assert_eq!(std::fs::read(d.join("count.bin")).unwrap(), [0x02, 0x01, 0x37]);
     assert_eq!(ls(&d), ["count-ROM.bin", "count.bin"]);
-    assert_eq!(cuasm(&d, &["-f", "bin,load", "count.asm"]).0, 0);
-    assert_eq!(ls(&d), ["count-ROM.bin", "count-ROM.tap", "count.bin", "count.tap"]);
-    // --debug also writes the plain file, which the debug info names beside the tape.
-    assert_eq!(cuasm(&d, &["-o", "x.tap", "--debug", "count.asm"]).0, 0);
+    // `--raw` and `-f bin` are still accepted and change nothing.
+    for args in [&["--raw", "count.asm"][..], &["-f", "bin", "count.asm"], &["-fbin", "count.asm"]] {
+        assert_eq!(cuasm(&d, args), (0, String::new()), "{args:?}");
+        assert_eq!(ls(&d), ["count-ROM.bin", "count.bin"], "{args:?}");
+    }
+    assert_eq!(cuasm(&d, &["-o", "x.bin", "--debug", "count.asm"]).0, 0);
     let dbg = std::fs::read_to_string(d.join("x.dbg.json")).unwrap();
     assert!(
-        dbg.contains("\"file\": \"x.bin\", \"start\": 32816, \"size\": 3, \"md5\": \"")
-            && dbg.contains("\"loadable\": {\"file\": \"x.tap\", \"format\": \"pc1403-tap\", \"header_len\": null}"),
+        dbg.contains("\"file\": \"x.bin\", \"start\": 32816, \"size\": 3, \"md5\": \"") && !dbg.contains("loadable"),
         "{dbg}"
     );
-    assert_eq!(ls(&d), ["count-ROM.bin", "x.bin", "x.dbg.json", "x.tap"]);
-    // -o chooses the name; the tape keeps its extension.
-    assert_eq!(cuasm(&d, &["-o", "w.bin", "count.asm"]).0, 0);
-    assert_eq!(ls(&d), ["count-ROM.bin", "w.tap"]);
-    let (code, err) = cuasm(&d, &["--name", "toolongname", "count.asm"]);
-    assert_eq!(code, 0);
-    // The warning points at the output's `.org`.
-    assert_eq!(
-        err,
-        "count.asm:3:1: warning: the tape name is `TOOLONG`: a PC-1403 tape name has at most 7 characters\n    3 | .org 0x8030\n      | ^~~~\n"
-    );
-    ls(&d);
+    assert_eq!(ls(&d), ["count-ROM.bin", "x.bin", "x.dbg.json"]);
 
-    std::fs::write(d.join("plain.asm"), ".cpu sc61860\n.org 0\nrtn\n").unwrap();
-    let (code, err) = cuasm(&d, &["-f", "load", "plain.asm"]);
-    assert_eq!(code, 2);
-    assert!(err.starts_with("cuasm: error: -f load: the source has no `.machine`"), "{err}");
-}
-
-#[test]
-fn machine_pc1403_entry_leaves_the_tape_unchanged() {
-    let d = workdir("tape-entry");
-    let body = ".org 0x8030\nlia 1\nGO: rtn\n";
-    std::fs::write(d.join("a.asm"), format!(".cpu sc61860\n.machine pc1403\n{body}")).unwrap();
-    std::fs::write(d.join("b.asm"), format!(".cpu sc61860\n.machine pc1403\n.entry GO\n{body}")).unwrap();
-    for f in ["a.asm", "b.asm"] {
-        let (code, err) = cuasm(&d, &["--name", "x", f]);
-        assert_eq!((code, err.as_str()), (0, ""), "{f}");
+    // Loadable files are sde's: -f load and --name say so, and nothing is written.
+    for args in [
+        &["-f", "load", "count.asm"][..],
+        &["-f", "bin,load", "count.asm"],
+        &["--name", "X", "count.asm"],
+        &["--name=X", "count.asm"],
+    ] {
+        let (code, err) = cuasm(&d, args);
+        assert_eq!(code, 2, "{args:?}");
+        assert!(err.starts_with("cuasm: error: ") && err.contains("sde adds the header"), "{args:?}: {err}");
+        assert!(ls(&d).is_empty(), "{args:?}");
     }
-    assert_eq!(std::fs::read(d.join("a.tap")).unwrap(), std::fs::read(d.join("b.tap")).unwrap());
+    let (code, err) = cuasm(&d, &["-f", "elf", "count.asm"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("unknown format `elf`; known: bin"), "{err}");
 }
 
 // ---------------------------------------------------------------- cuasm disasm

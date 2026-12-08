@@ -7,18 +7,8 @@ use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_pa
 
 mod disasm;
 
-/// The help text; the loadable files come from the machines this build has.
-fn usage() -> String {
-    let files: Vec<String> =
-        cuasm::machine::available().map(|m| format!("{} ({}): .{}", m.name, m.cpu, m.extension)).collect();
-    let mut exts: Vec<String> = Vec::new();
-    for m in cuasm::machine::available() {
-        let e = format!("SOURCE.{}", m.extension);
-        if !exts.contains(&e) {
-            exts.push(e);
-        }
-    }
-    USAGE.replace("{loadables}", &files.join(", ")).replace("{loadable_files}", &exts.join(" or "))
+fn usage() -> &'static str {
+    USAGE
 }
 
 const USAGE: &str = "\
@@ -31,13 +21,8 @@ options:
   --cpu NAME          the CPU when the source has no .cpu (none)
   -I DIR              look for includes in DIR as well (after the including file's directory)
   -D NAME=VALUE       set a `NAME ?= default` constant, and NAME for .if/.ifdef; -D NAME is NAME=1
-  -o FILE             the main output's file (default: SOURCE.bin, or {loadable_files}, beside the source)
+  -o FILE             the main output's file (default: SOURCE.bin, beside the source)
   -o BANK=FILE        the file of bank BANK (default: SOURCE-BANK.bin)
-  -f bin|load|bin,load  what to write per output: the plain bytes, the loadable file of the .machine,
-                      or both. Default: load with .machine (outputs with size= stay bin), else bin.
-                      Loadable files: {loadables}
-  --raw               the same as -f bin
-  --name NAME         the name in the loadable file's header (default: the source's stem, upper case)
   --list              also write SOURCE.lst
   --sym               also write SOURCE.sym (`.SYMBOLS:` table)
   --debug             also write SOURCE.dbg.json (calcu-asm-debug)
@@ -132,12 +117,10 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             "--list" => a.files.list = true,
             "--sym" => a.files.sym = true,
             "--debug" => a.files.debug = true,
-            "--raw" => a.files.formats = Some((true, false)),
-            "--name" => a.files.name = Some(value(&mut i, "--name", "")?),
-            _ if arg.starts_with("--name=") => a.files.name = Some(arg["--name=".len()..].to_string()),
-            _ if arg.starts_with("-f") => {
-                a.files.formats = Some(cuasm::parse_formats(&value(&mut i, "-f", &arg[2..])?)?);
-            }
+            // The plain bytes are all cuasm writes; `--raw` and `-f bin` are still accepted, as before.
+            "--raw" => {}
+            _ if arg.starts_with("-f") => cuasm::check_formats(&value(&mut i, "-f", &arg[2..])?)?,
+            _ if arg == "--name" || arg.starts_with("--name=") => return Err(format!("{arg}: {}", cuasm::NO_LOADABLE)),
             "--cpu" => a.opts.cpu = Some(value(&mut i, "--cpu", "")?),
             "--max-errors" => {
                 let v = value(&mut i, "--max-errors", "")?;
@@ -203,15 +186,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
     let files = match asm.files(&a.source, &slashes(&cwd), &a.files) {
         Ok(f) => f,
         Err(FilesError::Usage(e)) => return Err(e),
-        Err(FilesError::Diagnostic(d)) => {
-            eprint!("{}", d.render(&asm.sources));
-            eprintln!("{}", cuasm::nothing_written(1));
-            return Ok(ExitCode::FAILURE);
-        }
     };
-    for w in &files.warnings {
-        eprint!("{}", w.render(&asm.sources));
-    }
     for f in &files.files {
         write(Path::new(&f.path), &f.bytes)?;
     }
