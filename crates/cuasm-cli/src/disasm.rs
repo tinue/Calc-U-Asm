@@ -121,24 +121,42 @@ fn parse(argv: &[String]) -> Result<Args, String> {
 
 // ---------------------------------------------------------------- names
 
-/// Names by address, from `--names` files in order; the first name of an address is the one operands use.
+/// What a `--names` file says a name is: a `.dbg.json` and a cuasm source tell labels from constants, a `.sym`
+/// does not.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Label,
+    Const,
+    Unknown,
+}
+
+/// Names by address, from `--names` files in order; the first name of an address is the one operands use. A label
+/// goes before the constants of its address, so `call nz, P_SERU` (a port number that happens to be a code
+/// address) becomes `call nz, THE_LABEL`; otherwise the first name read wins.
 #[derive(Default)]
 struct NameTable {
     by_addr: BTreeMap<u16, Vec<String>>,
+    kinds: BTreeMap<u16, Vec<Kind>>,
     seen: HashSet<String>,
 }
 
 impl NameTable {
     /// Keeps a name that the output can define: an identifier without a dot (no local), not a register of the
     /// CPU, a 16-bit value, and the first definition of the name.
-    fn add(&mut self, cpu: &dyn Cpu, name: &str, value: i64) {
+    fn add(&mut self, cpu: &dyn Cpu, name: &str, value: i64, kind: Kind) {
         let ident = name.bytes().next().is_some_and(|c| c.is_ascii_alphabetic() || c == b'_')
             && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_');
         let Ok(addr) = u16::try_from(value) else { return };
         if !ident || cpu.is_register(name) || !self.seen.insert(name.to_string()) {
             return;
         }
-        self.by_addr.entry(addr).or_default().push(name.to_string());
+        let (names, kinds) = (self.by_addr.entry(addr).or_default(), self.kinds.entry(addr).or_default());
+        let at = match kind {
+            Kind::Label => kinds.iter().position(|&k| k == Kind::Const).unwrap_or(kinds.len()),
+            _ => kinds.len(),
+        };
+        names.insert(at, name.to_string());
+        kinds.insert(at, kind);
     }
 
     /// The next named address after `addr`.
@@ -168,18 +186,21 @@ fn read_names(path: &str, cpu: &'static dyn Cpu, table: &mut NameTable) -> Resul
             let bad = || format!("{path}:{}: not a `HHHH name` line", n + 1);
             let (v, name) = line.split_once(char::is_whitespace).ok_or_else(bad)?;
             let v = i64::from_str_radix(v, 16).map_err(|_| bad())?;
-            table.add(cpu, name.trim(), v);
+            table.add(cpu, name.trim(), v, Kind::Unknown);
         }
     } else if lower.ends_with(".json") || text.trim_start().starts_with('{') {
         let doc = json::parse(&text).map_err(|e| format!("{path}: {e}"))?;
         let syms = doc.get("symbols").and_then(json::Value::array).ok_or(format!("{path}: no `symbols` array"))?;
         for s in syms {
-            if s.get("kind").and_then(json::Value::str) == Some("local") {
-                continue;
-            }
+            let kind = match s.get("kind").and_then(json::Value::str) {
+                Some("local") => continue,
+                Some("label") => Kind::Label,
+                Some("const") => Kind::Const,
+                _ => Kind::Unknown,
+            };
             if let (Some(name), Some(v)) = (s.get("name").and_then(json::Value::str), s.get("value")) {
                 if let Some(v) = v.num() {
-                    table.add(cpu, name, v);
+                    table.add(cpu, name, v, kind);
                 }
             }
         }
@@ -193,9 +214,12 @@ fn read_names(path: &str, cpu: &'static dyn Cpu, table: &mut NameTable) -> Resul
             return Err(format!("--names {path}: the source does not assemble"));
         }
         for s in &a.symbols {
-            if s.kind != cuasm::SymbolKind::Local {
-                table.add(cpu, &s.name, s.value);
-            }
+            let kind = match s.kind {
+                cuasm::SymbolKind::Local => continue,
+                cuasm::SymbolKind::Label => Kind::Label,
+                cuasm::SymbolKind::Const => Kind::Const,
+            };
+            table.add(cpu, &s.name, s.value, kind);
         }
     }
     Ok(())

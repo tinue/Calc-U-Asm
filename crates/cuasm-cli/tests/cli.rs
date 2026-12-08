@@ -285,6 +285,24 @@ LOOP:
     );
 }
 
+/// A label beats a constant of the same address where the names file tells them apart (a source, a `.dbg.json`);
+/// a `.sym` does not, so its first name wins (it lists an address's names by name).
+#[test]
+fn disasm_names_label_beats_constant() {
+    let d = workdir("disasm-kinds");
+    std::fs::write(d.join("p.asm"), ".cpu z80\nA_PORT = 0x8000\n.org 0x8000\nSTART:  jp START\n").unwrap();
+    assert_eq!(cuasm(&d, &["--sym", "--debug", "p.asm"]).0, 0);
+    let image = std::fs::read(d.join("p.bin")).unwrap();
+    for (file, want) in [
+        ("p.asm", "START:\nA_PORT:\n\tjp START "),
+        ("p.dbg.json", "START:\nA_PORT:\n\tjp START "),
+        ("p.sym", "A_PORT:\nSTART:\n\tjp A_PORT "),
+    ] {
+        let text = disasm_round_trip(&d, "z80", "0x8000", &image, &["--names", file]);
+        assert!(text.contains(want), "--names {file}: {text}");
+    }
+}
+
 #[test]
 fn disasm_json() {
     let d = workdir("disasm-json");

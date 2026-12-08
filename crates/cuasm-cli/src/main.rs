@@ -52,7 +52,9 @@ disasm (a linear sweep; the text reassembles to the image's bytes under the same
   --org A             the address of the image's first byte (default 0)
   --from A, --to B    disassemble A..B only, both included (default: the whole image)
   --names FILE        names for addresses: a .sym, a .dbg.json, or a cuasm source such as an .inc (assembled
-                      for its labels and constants). Repeatable; the first name of an address wins.
+                      for its labels and constants). Repeatable. An address's name: a label before a
+                      constant (a .dbg.json or a source tells them apart, a .sym does not), else the
+                      first one read.
   --data A-B          the bytes A..B (both included) are data: .db lines of 8 bytes. Repeatable.
   --json              a JSON array, one object per instruction: {addr, len, bytes, text, mnem, ops, flow,
                       target, undoc, data}

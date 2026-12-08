@@ -52,9 +52,9 @@ ALLOW = {
     "number->name": "the source writes a word as a number where the file has a name of that value (`ld hl, "
                     "0x0014` with the port `P_DIVRST = 0x14`); the decoder names every word the names know, the "
                     "emitters only the words their .ann marks as addresses",
-    "alias": "two names of one value (`call nz, EXROMCAL` with the port `P_SERU = 0x15`, `bcs ADDIT_7` with "
-             "`PC1500_PRT_A_DIR`): `cuasm disasm --names` takes the first name the file gives an address, the "
-             "emitters the label",
+    "alias": "two constants of one value (`call nz, EXROMCAL` with the port `P_SERU = 0x15`, both constants in "
+             "PC1600.inc, the entry point being in another bank): `cuasm disasm --names` puts a label before a "
+             "constant, but between two constants it takes the first the file gives, the emitters the entry point",
 }
 
 
