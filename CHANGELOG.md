@@ -6,8 +6,9 @@
   line per instruction as the ROM sources write them. `--names` takes a `.sym`, a `.dbg.json` or a cuasm source
   (an `.inc`); of several names of an address a label wins over a constant, so a port constant no longer names a
   routine, and between constants the width the source writes the value with chooses (`EXROMCAL = 0x0015` for
-  `call 0x0015`, `P_SERU = 0x15` for a Z80 port). Z80 ports are printed by name (`out (P_CGC), a`). `--json` gives one object per instruction (`addr, len, bytes, text, mnem, ops, flow, target, undoc,
-  data`), `--at A,B,…` decodes only there. All 69 corpus ROM images round-trip.
+  `call 0x0015`, `P_SERU = 0x15` for a Z80 port; the output's constants keep that width). Z80 ports are printed
+  by name (`out (P_CGC), a`). `--json` gives one object per instruction (`addr, len, bytes, text, mnem, ops, flow,
+  target, undoc, data`), `--at A,B,…` decodes only there. All 69 corpus ROM images round-trip.
 - **The decoder in the library:** `cuasm::disasm` decodes one instruction of any CPU from the tables the assembler
   encodes with (`decode(cpu, addr, bytes)`: mnemonic, operands, length, control flow and target; `decode_case` for
   an SC61860 `.case` entry) and writes it in cuasm syntax (`render(cpu, &insn, names)`, words and Z80 ports by name where given).

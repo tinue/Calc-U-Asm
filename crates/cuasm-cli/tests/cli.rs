@@ -320,8 +320,8 @@ fn disasm_names_width_chooses_between_constants() {
         body,
         "\t.cpu z80
 EXROMCAL         = 0x0015
-P_SERU           = 0x0015
-P_ODD            = 0x007F
+P_SERU           = 0x15
+P_ODD            = 0x7F
 \t.org 0x8000
 \tcall EXROMCAL                   ; 8000  cd1500
 \tout (P_SERU), a                 ; 8003  d315
@@ -331,6 +331,10 @@ P_ODD            = 0x007F
 \tout (P_ODD), a                  ; 800C  d37f
 "
     );
+    // The output keeps the widths, so as `--names` it names the same way.
+    std::fs::write(d.join("out.asm"), &text).unwrap();
+    let again = disasm_round_trip(&d, "z80", "0x8000", &image, &["--names", "out.asm"]);
+    assert_eq!(again.lines().skip(2).map(|l| format!("{l}\n")).collect::<String>(), body);
     let text = disasm_round_trip(&d, "z80", "0x8000", &image, &["--names", "p.dbg.json"]);
     assert!(
         text.contains("\tcall P_SERU ") && text.contains("\tout (0x15), a ") && !text.contains("EXROMCAL"),

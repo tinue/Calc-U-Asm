@@ -238,6 +238,11 @@ impl NameTable {
         self.all(addr).next()
     }
 
+    /// `name` (of `addr`) was written as a byte in its source (`P_SERU = 0x15`).
+    fn byte_written(&self, addr: u16, name: &str) -> bool {
+        self.by_addr.get(&addr).into_iter().flatten().any(|(n, r)| n == name && *r == 3)
+    }
+
     fn port(&self, port: u8) -> Option<&str> {
         self.ports.get(&port).and_then(|v| v.first()).map(|(n, _)| n.as_str())
     }
@@ -502,7 +507,12 @@ fn text_out(a: &Args, image: &[u8], from: u32, to: u32, items: &[Item], names: &
         // Outside the range only the names the text prints (a word's, a port's); inside an instruction all of them.
         let list = names.all(addr).filter(|n| at.is_some() || used[&addr].contains(*n));
         for name in list {
-            let mut line = format!("{name:<16} = 0x{addr:04X}");
+            // A constant keeps its source's width, so the output read as `--names` ranks it the same.
+            let mut line = if names.byte_written(addr, name) {
+                format!("{name:<16} = 0x{addr:02X}")
+            } else {
+                format!("{name:<16} = 0x{addr:04X}")
+            };
             if let Some(at) = at {
                 line = format!("{line:<28}; inside the instruction at {at:04X}");
             }

@@ -4,7 +4,7 @@ One assembler for the [Calc-U-SDK](../Calc-U-SDK): SC61860, LH5801/LH5803 and Z8
 a `.SYMBOLS:` file and `calcu-asm-debug` JSON for the Calc-U debugger, and the disassembler that turns their machine
 code back into that syntax. The plan is in [PLAN.md](PLAN.md), the syntax in [docs/syntax.md](docs/syntax.md).
 
-**Status: milestone M4 (0.5.0) in progress.** SC61860 (PC-1403), LH5801/LH5803 (PC-1500, the PC-1600's second
+**Status: milestone M4 (0.5.0) done.** SC61860 (PC-1403), LH5801/LH5803 (PC-1500, the PC-1600's second
 CPU) and the Z80 (PC-1600) are done and released (M1–M3, 0.4.0). M4 adds the undocumented Z80 instructions
 (`.cpu z80u`), the decoder in the library (`cuasm::disasm`) and `cuasm disasm`; its three gates pass.
 
@@ -20,7 +20,8 @@ target/release/cuasm --help
 
 `cuasm disasm` turns a binary image back into cuasm source, a linear sweep that reassembles to the same bytes under
 the same `.cpu`. Names come from `--names` (a `.sym`, a `.dbg.json` or a cuasm source such as an `.inc`; where
-the file tells them apart, a label wins over a constant of the same address), `--data A-B` ranges are `.db`.
+the file tells them apart, a label wins over a constant of the same address, and between constants the width the
+source writes the value with: `0x0015` for an address, `0x15` for a Z80 port), `--data A-B` ranges are `.db`.
 With this `hello.asm`,
 
 ```asm
