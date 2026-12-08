@@ -14,6 +14,10 @@
   line per instruction as the ROM sources write them; the text reassembles to the same bytes (all 69 corpus ROM
   images do). `--json` gives one object per instruction (`addr, len, bytes, text, mnem, ops, flow, target, undoc,
   data`), `--at A,B,…` decodes only there.
+- **Disassembler gates** (in the release checks): every opcode of every CPU and prefix page with sampled operands
+  round-trips (`oracle/m4_roundtrip.py`), the decoder agrees with z80dasm, lh5801.py and the SC61860 Ref CSV
+  (recorded answers, `oracle/m4_oracles.py`), and decodes all 184,311 instruction lines of the SDK's ROM sources
+  as they are written, names and spellings aside (`oracle/m4_corpus.py`).
 
 ## [0.4.0] - 2026-12-08
 - **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,

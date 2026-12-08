@@ -1,0 +1,165 @@
+# The SC61860 opcode table of PC-1403-Ref CPU/data/sc61860-opcodes.csv, the columns M4's gate 2 reads.
+# Written by oracle/m4_oracles.py --ref PATH --write-expected; frozen at M4 (PLAN §8.1).
+op,mnemonic,operand,bytes,operation,status
+00,LII,n,2,n→I,doc
+01,LIJ,n,2,n→J,doc
+02,LIA,n,2,n→A,doc
+03,LIB,n,2,n→B,doc
+04,IX,,1,"X+1→X, X→DP, 5→Q, Xh→H",doc
+05,DX,,1,"X-1→X, X→DP, 5→Q, Xl→H",doc
+06,IY,,1,"Y+1→Y, Y→DP, 7→Q, Yh→H",doc
+07,DY,,1,"Y-1→Y, Y→DP, 7→Q, Yl→H",doc
+08,MVW,,1,"(Q)...(Q+I)→(P)...(P+I), P+I+1→P, Q+I+1→Q",doc
+09,EXW,,1,"(P)..(P+I)↔(Q)..(Q+I), P+I+1→P, Q+I+1→Q",doc
+0A,MVB,,1,"(Q)..(Q+J)→(P)..(P+J), P+J+1→P, Q+J+1→Q",doc
+0B,EXB,,1,"(P)..(P+J)↔(Q)..(Q+J), P+J+1→P, Q+J+1→Q",doc
+0C,ADN,,1,"(P)+A→(P)..(P-I)+c→(P-I), P-I-1→P, BCD",doc
+0D,SBN,,1,"(P)-A→(P), (P-I)-c→(P-I), P-I-1→P, BCD",doc
+0E,ADW,,1,"(P)+(Q)→(P)..(P-I)+(Q-I)+c→(P-I), P-I-1→P, Q-I-2→Q, BCD",doc
+0F,SBW,,1,"(P)-(Q)→(P), (P-I)-(Q-I)-c→(P-I), P-I-1→P, Q-I-2→Q, BCD",doc
+10,LIDP,nm,3,"nm→DP, n→H",doc
+11,LIDL,n,2,"m→DPl, m→H",doc
+12,LIP,n,2,"n→P, 0→H",doc
+13,LIQ,n,2,"n→Q, n→H",doc
+14,ADB,,1,"(P)+A→(P), (P+1)+B+c→(P+1), P+1→P",doc
+15,SBB,,1,"(P)-A→(P), (P+1)-B-c→(P+1), P+1→P",doc
+16,?,,,unknown,unknown
+17,?,,,unknown,unknown
+18,MVWD,,1,"(DP)...(DP+I)→(P)...(P+I), P+I+1→P, DP+I→DP",doc
+19,EXWD,,1,"(P)..(P+I)↔(DP)..(DP+I), P+I+1→P, DP+I→DP",doc
+1A,MVBD,,1,"(DP)..(DP+J)→(P)..(P+J), P+J+1→P, DP+J→DP",doc
+1B,EXBD,,1,"(P)..(P+J)↔(DP)..(DP+J), P+J+1→P, DP+J→DP",doc
+1C,SRW,,1,"(P)>>4 [I+1 bytes], P+I+1→P",doc
+1D,SLW,,1,"(P)<<4 [I+1 bytes], P-I-1→P",doc
+1E,FILM,,1,"A→(P)..(P+I), P+I+1→P, A→H",doc
+1F,FILD,,1,"A→(DP)..(DP+I), DP+I→DP",doc
+20,LDP,,1,P→A,doc
+21,LDQ,,1,Q→A,doc
+22,LDR,,1,R→A,doc
+23,CLRA,,1,0→A (and H),undoc
+24,IXL,,1,"X+1→X, X→DP, (DP)→A, 5→Q",doc
+25,DXL,,1,"X-1→X, X→DP, (DP)→A, 5→Q, Xl→H",doc
+26,IYS,,1,"Y+1→Y, Y→DP, A→(DP), 7→Q",doc
+27,DYS,,1,"Y-1→Y, Y→DP, A→(DP), 7→Q, Yl→H",doc
+28,JRNZP,n,2,IF z=0 PC+1+n→PC,doc
+29,JRNZM,n,2,IF z=0 PC+1-n→PC,doc
+2A,JRNCP,n,2,IF c=0 PC+1+n→PC,doc
+2B,JRNCM,n,2,IF c=0 PC+1-n→PC,doc
+2C,JRP,n,2,PC+1+n→PC,doc
+2D,JRM,n,2,PC+1-n→PC,doc
+2E,?,,,unknown,unknown
+2F,LOOP,n,2,"(R)-1→(R), IF c=0 PC+1-n→PC, ELSE R+1→R",doc
+30,STP,,1,"A→P, A→H",doc
+31,STQ,,1,"A→Q, A→H",doc
+32,STR,,1,"A→R, A→H",doc
+33,STH,,1,A→H (theory: A→S),undoc
+34,PUSH,,1,"R-1→R, A→(R)",doc
+35,DATA,,1,(BA)..(BA+I)→(P).. ; reads internal ROM 0000-1FFF too,undoc
+36,?,,,unknown,unknown
+37,RTN,,1,"(R-1,R-2)→PC, R+2→R, PC-H→H",doc
+38,JRZP,n,2,IF z=1 PC+1+n→PC,doc
+39,JRZM,n,2,IF z=1 PC+1-n→PC,doc
+3A,JRCP,n,2,IF c=1 PC+1+n→PC,doc
+3B,JRCM,n,2,IF c=1 PC+1-n→PC,doc
+3C,?,,,unknown,unknown
+3D,?,,,unknown,unknown
+3E,?,,,unknown,unknown
+3F,?,,,unknown,unknown
+40,INCI,,1,"I+1→I, 0→Q",doc
+41,DECI,,1,"I-1→I, 0→Q",doc
+42,INCA,,1,"A+1→A, 2→Q",doc
+43,DECA,,1,"A-1→A, 2→Q",doc
+44,ADM,,1,(P)+A→(P),doc
+45,SBM,,1,(P)-A→(P),doc
+46,ANMA,,1,(P)&A→(P),doc
+47,ORMA,,1,(P)\,doc
+48,INCK,,1,"K+1→K, 8→Q",doc
+49,DECK,,1,"K-1→K, 8→Q",doc
+4A,INCM,,1,"M+1→M, 10→Q",doc
+4B,DECM,,1,"M-1→M, 10→Q",doc
+4C,INA,,1,IA-Port→A,doc
+4D,NOPW,,1,none,doc
+4E,WAIT,n,2,none,doc
+4F,CUP,,1,"I→d, REPT d-1→d, P+1→P UNTIL I=FF\",doc
+50,INCP,,1,P+1→P,doc
+51,DECP,,1,P-1→P,doc
+52,STD,,1,A→(DP),doc
+53,MVDM,,1,(P)→(DP),doc
+54,MVMP,,1,(PC+1)→(P),undoc
+55,MVMD,,1,(DP)→(P),doc
+56,LDPC,,1,(PC+1)→A,undoc
+57,LDD,,1,(DP)→A,doc
+58,SWP,,1,[A>>4\,doc
+59,LDM,,1,(P)→A,doc
+5A,SL,,1,"c→A0, A<<1, A7→c",doc
+5B,POP,,1,"(R)→A, R+1→R",doc
+5C,?,,,unknown,unknown
+5D,OUTA,,1,"(5C)→IA-Port, 5C→Q (?)",doc
+5E,?,,,unknown,unknown
+5F,OUTF,,1,"(5E)→F0-Port, 5E→Q (?)",doc
+60,ANIM,n,2,(P)&n→(P),doc
+61,ORIM,n,2,(P)\,doc
+62,TSIM,n,2,(P)&n,doc
+63,CPIM,n,2,(P)-n,doc
+64,ANIA,n,2,A&n→A,doc
+65,ORIA,n,2,A\,doc
+66,TSIA,n,2,A&n,doc
+67,CPIA,n,2,A-n,doc
+68,NOPT?,,1,no operation (unverified),undoc
+69,CASE2,,4+3d,"FOR i=1 TO d: IF A=n nm→PC: NEXT i, A→H",doc
+6A,NOPT,,1,no operation,undoc
+6B,TEST,n,2,Test-byte&n,doc
+6C,?,,,unknown,unknown
+6D,?,,,unknown,unknown
+6E,?,,,unknown,unknown
+6F,CDN,,1,"I→d, REPEAT d-1→d, P+1→P UNTIL I=FF\",doc
+70,ADIM,n,2,(P)+n→(P),doc
+71,SBIM,n,2,(P)-n→(P),doc
+72,LIIH,n,2,H→I; n→H,undoc
+73,LIIH,n,2,= 72,undoc
+74,ADIA,n,2,A+n→A,doc
+75,SBIA,n,2,A-n→A,doc
+76,LIIH,n,2,= 72,undoc
+77,LIIH,n,2,= 72,undoc
+78,CALL,nm,3,"PC+3→(R-1,R-2), R-2→R, nm→PC",doc
+79,JP,nm,3,nm→PC,doc
+7A,CASE1,,4,"n→d,nm→(R-1,R-2), R-2→R",doc
+7B,HALT?,,1,stops the CPU with side effects (PC-1245: endless memory-read test cycle),undoc
+7C,JPNZ,nm,3,IF z=0 nm→PC,doc
+7D,JPNC,nm,3,IF c=0 nm→PC,doc
+7E,JPZ,nm,3,IF z=1 nm→PC,doc
+7F,JPC,nm,3,IF c=1 nm→PC,doc
+80-BF,LP,l,1,"n→P, 80+n→H",doc
+C0,INCJ,,1,"J+1→J, 1→Q",doc
+C1,DECJ,,1,"J-1→J, 1→Q",doc
+C2,INCB,,1,"B+1→B, 3→Q",doc
+C3,DECB,,1,"B-1→B, 3→Q",doc
+C4,ADCM,,1,(P)+A+c→(P),doc
+C5,SBCM,,1,(P)-A-c→(P),doc
+C6,TSMA,,1,(P) AND A; Z,undoc
+C7,CPMA,,1,(P)-A,doc
+C8,INCL,,1,"L+1→L, 9→Q",doc
+C9,DECL,,1,"L-1→L, 9→Q",doc
+CA,INCN,,1,"N+1→N, 11→Q",doc
+CB,DECN,,1,"N-1→N, 11→Q",doc
+CC,INB,,1,IB-Port→A,doc
+CD,NOPW,,1,no operation,undoc
+CE,NOPT,,1,none,doc
+CF,?,,,unknown,unknown
+D0,SC,,1,"1→c, 1→z",doc
+D1,RC,,1,"0→c, 1→z",doc
+D2,SR,,1,"c→A7, A>>1, A0→c",doc
+D3,NOPW,,1,no operation,undoc
+D4,ANID,n,2,"(DP)&n→(DP), (DP)→(R-1)",doc
+D5,ORID,n,2,(DP)\,doc
+D6,TSID,n,2,"(DP)&n, (DP)→(R-1)",doc
+D7,CPID,n,2,(DP)-n,undoc
+D8,LEAVE,,1,0→(R),doc
+D9,NOPW,,1,no operation,undoc
+DA,EXAB,,1,A↔B,doc
+DB,EXAM,,1,A↔(P),doc
+DC,?,,,unknown,unknown
+DD,OUTB,,1,"(5D)→IB-Port, 5D→Q (?)",doc
+DE,?,,,unknown,unknown
+DF,OUTC,,1,(5F)→C-PORT,doc
+E0-FF,CAL,ln,2,"PC+2→(R-1,R-2), R-2→R, nm→PC",doc
