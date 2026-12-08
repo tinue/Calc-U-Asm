@@ -919,6 +919,9 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the c
 - The cuasm crate builds for `wasm32-unknown-emscripten` inside sharpdx's Web build (so far it is built only for
   `wasm32-unknown-unknown`); cuasm adds that target to its own checks.
 - sharpdx's release builds the five platforms plus `libsharpdx-wasm.a` as today, with `SHA256SUMS`.
+- **Done 2026-12-08:** sharpdx workspace split (`44f10af`), `asm` feature with `cuasm_decode`/`cuasm_version`
+  (`e881ee9`; cuasm from the SHA-1 mirror, §11 M4 note), released v0.4.4; cuasm's `release.yaml` builds for
+  `wasm32-unknown-emscripten` (`d198c26`). sharpdx v0.4.5 follows cuasm 0.6.0 (undocumented `vej 0xF8..0xFE`).
 
 **M6: the consumers switch decoders**
 
@@ -937,6 +940,10 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the c
   `cuasm-gate-z80.py` 15/15, `cuasm-gate-lh5801.py` 8/8, the PC-1403 `cuasm-gate.py` all, the committed sources
   unchanged (a diff is reviewed with the user before committing); then nothing to export to the SDK.
 - **Docs:** the sharp skill's `references/toolchain.md` and `pc1600-disassembly.md` (no z80dasm).
+- **Done 2026-12-08:** Calc-U `main` (`7ea67775`, then `7c6880d9` with libsharpdx 0.4.5): both debuggers decode with
+  cuasm, the old decoders and the parity tests gone, `Sc61860Opcodes.inc`/`gen_opcodes.py` kept as cycle counts only;
+  ROM-Dev PC-1600 (`dc8ea56`, `61b561a`) and PC-1403 (`18f389e`) decode with `cuasm disasm`, committed sources
+  unchanged; the sharp skill updated. Calc-U's product rules beyond cuasm: Z80 DD/FD + non-index opcode as one line.
 
 **M7: `.asm` loads everywhere, and ROM debug files**
 
