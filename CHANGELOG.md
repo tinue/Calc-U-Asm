@@ -1,6 +1,10 @@
 # Changelog
 
 ## [0.9.0] - 2026-12-08
+- **The manual** (`docs/manual.md`): getting started, the command line (assembling, `disasm`, `convert`), the
+  language with examples and diagrams, the CPUs. Every release carries it as a PDF, `cuasm-manual.pdf`, and the
+  platform archives as Markdown. `oracle/manual.py` assembles every example in it. The README is now a short
+  introduction; building and testing moved to `docs/development.md`.
 - **`.usage "TEXT"`** (new): how to start the program once it is loaded, one line per directive, for tools such as
   `sde`, which show it after a `put`. `{expr}` puts in a value in hex, `{expr:d}` in decimal; macro parameters are
   replaced inside the braces. Metadata only (`Assembly::usage`): no output changes.

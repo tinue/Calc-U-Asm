@@ -1,5 +1,7 @@
 # cuasm syntax
 
+The normative rules, terse. The [manual](manual.md) explains them with examples and covers the command line.
+
 One syntax for every CPU; only mnemonics and operand forms differ. Mnemonics, register names, directives, `.bank`
 options (`size=` …) and CPU and machine names are case-insensitive (`.CPU SC61860` is accepted); lower case is the
 convention. Symbols and macro names are case-sensitive.
