@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The tasm converter's proof: Jeff Birt's TASM sources, converted and assembled by
-cuasm with each variant's flags, give the binaries committed in his repositories.
+"""The tasm converter's proof: Jeff Birt's TASM sources, converted and assembled by cuasm with each variant's flags,
+give the binaries committed in his repositories.
 
 The sources come from local clones of github.com/Jeff-Birt/Sharp_CE-158 and Sharp_PC-1500_ROM_Disassembly (no
 licence: they are read where they are, and nothing of them goes into this repository; the converted text and the
@@ -24,7 +24,6 @@ Env:   CUASM_BIRT, the folder holding both clones (default ~/Development/3rdpart
 """
 
 import argparse
-import hashlib
 import os
 import re
 import shutil

@@ -14,11 +14,8 @@ pub struct Machine {
     pub cpu: &'static str,
     /// The loadable file's extension, without the dot.
     pub extension: &'static str,
-    /// Whether the loadable file has a run address (`.entry`); a PC-1403 tape has none, `.entry` is then metadata
-    /// only (`Assembly::entry`).
-    pub runs: bool,
     #[cfg(feature = "loadable")]
-    pub(crate) build: Option<Build>,
+    pub(crate) build: Build,
 }
 
 const MACHINES: &[Machine] = &[
@@ -26,42 +23,37 @@ const MACHINES: &[Machine] = &[
         name: "pc1403",
         cpu: "sc61860",
         extension: "tap",
-        runs: false,
         #[cfg(feature = "loadable")]
-        build: Some(crate::loadable::pc1403_tape),
+        build: crate::loadable::pc1403_tape,
     },
     Machine {
         name: "pc1500",
         cpu: "lh5801",
         extension: "ce158.bin",
-        runs: true,
         #[cfg(feature = "loadable")]
-        build: Some(crate::loadable::ce158),
+        build: crate::loadable::ce158,
     },
     // The PC-1600's PC-1500 side loads through the CE-158, so it gets the CE-158 file.
     Machine {
         name: "pc1600",
         cpu: "lh5803",
         extension: "ce158.bin",
-        runs: true,
         #[cfg(feature = "loadable")]
-        build: Some(crate::loadable::ce158),
+        build: crate::loadable::ce158,
     },
     Machine {
         name: "pc1600",
         cpu: "z80",
         extension: "pc1600.bin",
-        runs: true,
         #[cfg(feature = "loadable")]
-        build: Some(crate::loadable::pc1600),
+        build: crate::loadable::pc1600,
     },
     Machine {
         name: "pc1600",
         cpu: "z80u",
         extension: "pc1600.bin",
-        runs: true,
         #[cfg(feature = "loadable")]
-        build: Some(crate::loadable::pc1600),
+        build: crate::loadable::pc1600,
     },
 ];
 

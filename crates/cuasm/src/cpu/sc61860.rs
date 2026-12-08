@@ -403,9 +403,9 @@ mod tests {
         out
     }
 
-    /// The drift test: every CSV row is a table row with the same opcodes, name and
-    /// size, every unknown row is unknown here, and encoding each row's mnemonic gives its opcode (the canonical
-    /// one for mnemonics with alternates). Skipped when PC-1403-Ref is not checked out.
+    /// The drift test: every CSV row is a table row with the same opcodes, name and size, every unknown row is
+    /// unknown here, and encoding each row's mnemonic gives its opcode (the canonical one for mnemonics with
+    /// alternates). Skipped when PC-1403-Ref is not checked out.
     #[test]
     fn sc61860_table_matches_ref_csv() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");

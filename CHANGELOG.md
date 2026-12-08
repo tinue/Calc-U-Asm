@@ -5,7 +5,8 @@
   `Assembly::entry` for tools such as `sde`'s "To start it, type CALL &XXXX" hint. The tape (`X.tap`) has no run
   address and does not change.
 - **Library:** the unused placeholders for CPUs and machines still to come are gone: `cuasm::cpu::PLANNED`,
-  `cuasm::cpu::planned` and the field `cuasm::machine::Machine::milestone`. Messages and output are unchanged.
+  `cuasm::cpu::planned` and the field `cuasm::machine::Machine::milestone`; with `.entry` allowed everywhere, the
+  field `Machine::runs` goes too. Messages and output are unchanged.
 
 ## [0.7.0] - 2026-12-08
 - **The request/answer API in the library:** `cuasm::request` (feature `request`, off by default, brings serde) assembles

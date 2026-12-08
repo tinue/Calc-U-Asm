@@ -26,7 +26,7 @@ ROM_DEV = SHARP / "PC-1403" / "PC-1403-ROM-Dev"
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cuasm", default=str(REPO / "target" / "release" / "cuasm"))
-    ap.add_argument("--keep", action="store_true", help="keep the sources and outputs in oracle/out/sc61860")
+    ap.add_argument("--keep", action="store_true", help="keep the outputs in oracle/out/sc61860")
     ap.add_argument("names", nargs="*", help="only these images (file stems)")
     args = ap.parse_args()
 
@@ -47,10 +47,8 @@ def main() -> int:
             print(f"{src.stem:16} NO HEADER")
             continue
         size, md5 = int(m.group(2)), m.group(4)
-        conv = out / f"{src.stem}.asm"
         binf = out / f"{src.stem}.bin"
-        conv.write_text(src.read_text())
-        r = subprocess.run([args.cuasm, str(conv), "-o", str(binf), "--debug"], capture_output=True, text=True)
+        r = subprocess.run([args.cuasm, str(src), "-o", str(binf), "--debug"], capture_output=True, text=True)
         if r.returncode != 0:
             print(f"{src.stem:16} ASSEMBLY FAILED\n{r.stderr[-1500:]}")
             continue

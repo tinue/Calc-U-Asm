@@ -163,9 +163,9 @@ fn shapes(r: &Row, shape: fn(&str) -> Result<String, String>) -> Result<(String,
     Ok((ops, shapes))
 }
 
-/// The decoder's index: per prefix page, the 256 opcodes, each 0 (no row), `row + 1`, or
-/// `0x8000 | dup` (a Z80 duplicate). Folded fields are unfolded: every opcode a row covers points at it. Fails on
-/// an opcode two rows claim (`prefix` is the page as the message writes it: `FD `).
+/// The decoder's index: per prefix page, the 256 opcodes, each 0 (no row), `row + 1`, or `0x8000 | dup` (a Z80
+/// duplicate). Folded fields are unfolded: every opcode a row covers points at it. Fails on an opcode two rows claim
+/// (`prefix` is the page as the message writes it: `FD `).
 struct Index {
     pages: Vec<[u16; 256]>,
 }

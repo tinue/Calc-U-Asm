@@ -50,7 +50,7 @@ impl Assembly {
             ));
         };
         let row = self.cpu.as_deref().and_then(|c| machine::find(m, c));
-        match row.and_then(|r| Some((r.extension, r.build?))) {
+        match row.map(|r| (r.extension, r.build)) {
             Some((extension, build)) => {
                 let holds = |a: u32| {
                     a >= o.start
@@ -62,7 +62,7 @@ impl Assembly {
                 let l = build(o, &wanted, run).map_err(|e| Diagnostic::error(o.origin, e))?;
                 Ok(Loadable { extension, ..l })
             }
-            None => Err(Diagnostic::error(o.origin, format!("no loadable file for machine {m} yet"))),
+            None => Err(Diagnostic::error(o.origin, format!("no loadable file for machine {m} with this cpu"))),
         }
     }
 }
@@ -183,7 +183,7 @@ mod tests {
         a
     }
 
-    /// The proof: sharpdx's tape reader gives back the name, the start and the payload.
+    /// The PC-1403 tape: sharpdx's tape reader gives back the name, the start and the payload.
     #[test]
     fn pc1403_tape_round_trip() {
         let a = asm(".cpu sc61860\n.machine pc1403\n.org 0x8030\nSTART: lia 0x41\njrnz START\nrtn", "count.asm");
@@ -242,7 +242,7 @@ mod tests {
         assert!(rom.loadable(0, None).is_ok());
     }
 
-    /// The proof for the CE-158 file: sharpdx's header reader gives back name, start, run and payload.
+    /// The CE-158 file: sharpdx's header reader gives back name, start, run and payload.
     #[test]
     fn ce158_round_trip() {
         let src = ".cpu lh5801\n.machine pc1500\n.entry GO\n.org 0x40C5\n.db 1, 2\nGO: lda (x)\nrtn";
@@ -285,8 +285,8 @@ mod tests {
         assert_eq!((run(0), run(1)), (0xFFFF, 0x7000));
     }
 
-    /// The proof for the PC-1600 file: sharpdx's header reader gives back start, run (24 bits, the bank
-    /// in the top byte) and the payload.
+    /// The PC-1600 file: sharpdx's header reader gives back start, run (24 bits, the bank in the top byte) and the
+    /// payload.
     #[test]
     fn pc1600_round_trip() {
         let find = |l: &super::Loadable| {

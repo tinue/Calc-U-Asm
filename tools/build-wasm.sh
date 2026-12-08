@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds cuasm for the VS Code extension: the library in WebAssembly with its Node.js glue, into
-# target/cuasm-wasm/, and packs it as target/cuasm-wasm.tar.gz, the release asset the SDK's install.sh downloads.
+# Builds cuasm for the VS Code extension: the library in WebAssembly with its Node.js glue, into target/cuasm-wasm/,
+# and packs it as target/cuasm-wasm.tar.gz, the release asset the SDK's install.sh downloads.
 #
 # Needs the wasm32-unknown-unknown target (rustup target add wasm32-unknown-unknown) and the wasm-bindgen CLI of the
 # version crates/cuasm-wasm pins (cargo install wasm-bindgen-cli --version <it> --locked).

@@ -799,8 +799,8 @@ fn zilog(mnem: &str, ops: &mut Vec<(String, String)>) {
     }
 }
 
-/// The generic far call of cuasm's PC-1600 includes, written once into a file whose own far-call
-/// macros become banked constants.
+/// The generic far call of cuasm's PC-1600 includes, written once into a file whose own far-call macros become
+/// banked constants.
 const FARCALL: [&str; 7] = [
     "\t.macro  farcall target",
     "\t.assert hasbank(target), \"farcall needs a constant with a bank: use call\"",

@@ -9,8 +9,8 @@ rust-version.workspace = true
 
 [features]
 default = ["loadable"]
-# Loadable files: the `.tap` of `.machine pc1403`, built by sharpdx. An embedder that has sharpdx
-# already (the emulators) can switch it off.
+# Loadable files: the `.tap` of `.machine pc1403`, built by sharpdx. An embedder that has sharpdx already (the
+# emulators) can switch it off.
 loadable = ["dep:sharpdx"]
 # Assembling by request, JSON in and JSON out (`cuasm::request`): for cuasm-wasm and sharpdx's
 # `cuasm_assemble`. Off by default, so the CLI does not carry serde.

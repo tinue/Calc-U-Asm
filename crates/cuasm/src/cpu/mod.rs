@@ -1,8 +1,7 @@
 //! CPU back-ends. Each one knows its mnemonics, operand shapes and encodings; the core does the rest.
 //!
-//! The contract: `size` sees only the operand *shapes* (registers, parentheses, `#`), never a
-//! value, so pass 1 fixes every address; `encode` runs in pass 2 with every value known and must write
-//! exactly `size` bytes.
+//! The contract: `size` sees only the operand *shapes* (registers, parentheses, `#`), never a value, so pass 1
+//! fixes every address; `encode` runs in pass 2 with every value known and must write exactly `size` bytes.
 
 use crate::diag::Span;
 use crate::disasm::{Insn, Need};

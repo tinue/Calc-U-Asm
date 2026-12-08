@@ -1,6 +1,6 @@
-//! Assembling by request: one function, JSON in and JSON out, for the bindings that cannot
-//! hold the library's types: the WASM build (`cuasm-wasm`, the VS Code extension's) and sharpdx's C ABI
-//! (`cuasm_assemble`). Feature `request`.
+//! Assembling by request: one function, JSON in and JSON out, for the bindings that cannot hold the library's
+//! types: the WASM build (`cuasm-wasm`, the VS Code extension's) and sharpdx's C ABI (`cuasm_assemble`). Feature
+//! `request`.
 //!
 //! The request mirrors the command line; the answer holds the diagnostics and the files the CLI would write, taken
 //! from the same library code ([`Assembly::files`]), so both give the same bytes and debug info. Nothing is
