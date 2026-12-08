@@ -862,7 +862,7 @@ reassembles byte-identically, and Calc-U and ROM-Dev use it. ROM-Dev's `.ann` tr
 bytes[..len]`. Whatever cannot round-trip is written `.db 0x.., 0x.. ; <mnemonic>` and flagged: SC61860 unknown
 opcodes and alternative duplicates (`nopw` 4D and the like, as `sc61860.py`'s `CUASM_ALT`), LH5801 branches whose
 direction does not reassemble (a zero-distance backward branch), LH5801 undocumented rows `.cpu lh5801` cannot
-assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0)`. Every gate below checks it.
+assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the corpus form). Every gate below checks it.
 
 **M4: disassembler (cuasm only; release 0.5.0)**
 
@@ -896,6 +896,12 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0)`. Every ga
   reviewed.
 - **Docs:** README, `docs/syntax.md` (a "Disassembler" section, `.cpu z80u`), CHANGELOG. Release 0.5.0; the SDK
   re-pins.
+- **Done 2026-12-08** (`ce383ec`..`fcb6918`): z80u (244 undocumented rows, 132 duplicates decoded as `.db`);
+  `cuasm::disasm` (`decode`/`decode_case`/`render`, `Names`); `cuasm disasm` (`--names` .sym/.dbg.json/source, a
+  label beats a constant of the same address); gates `oracle/m4_roundtrip.py` (24,320 opcode cases, 152/152 corpus
+  images), `m4_oracles.py` (z80dasm 1136, lh5801.py 2166, Ref CSV 512; answers recorded), `m4_corpus.py` (184,311
+  SDK lines, 0 disagreements; allowed by value: lo/hi, expressions, number→name, two constants of one value). Not
+  covered by gate 3: the sc61860 `.case` lines (no byte comment).
 
 **M5: one Rust library (sharpdx repo)**
 
