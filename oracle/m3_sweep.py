@@ -41,19 +41,24 @@ TRUNC_WHY = "zasm truncates the out-of-range value silently; cuasm refuses (no s
 TRUNC = re.compile(r"(?<![\w$])-129\b")
 
 SPELLING = "zasm also takes this spelling; cuasm takes Zilog's only (UM0080)"
-UNDOC = "undocumented: zasm takes it, cuasm only behind `.cpu z80u` (not built yet; the corpus uses none)"
+UNDOC = "undocumented: zasm takes it, cuasm only behind `.cpu z80u` (this sweep is `.cpu z80`)"
+IN_F = "zasm's spelling of the undocumented `in (c)`; cuasm writes `in (c)`, behind `.cpu z80u`"
 RST_N = "zasm takes `rst 1..7` as `rst 8*n`; cuasm takes the target address only, as Zilog writes it"
 EXTRA = {
     "sub a, b": SPELLING, "and a, b": SPELLING, "xor a, (hl)": SPELLING, "or a, 5": SPELLING, "cp a, c": SPELLING,
     "ex hl, de": SPELLING, "jp (ix + 0)": SPELLING,
-    "ld ixh, 5": UNDOC, "ld a, iyl": UNDOC, "sll b": UNDOC, "in (c)": UNDOC, "in f, (c)": UNDOC,
+    "ld ixh, 5": UNDOC, "ld a, iyl": UNDOC, "sll b": UNDOC, "in (c)": UNDOC, "in f, (c)": IN_F,
     "out (c), 0": UNDOC,
 }
 
 
-def rows():
+def rows(undoc=False):
+    """(prefix, code, mnem, ops) of the table's instruction rows (no duplicates): the documented ones, and with
+    `undoc` the undocumented ones too."""
     out = []
     for r in tomllib.loads(TABLE.read_text())["op"]:
+        if "of" in r or r.get("undoc", False) and not undoc:
+            continue
         ops = [o.strip() for o in r.get("ops", "").split(",") if o.strip()]
         out.append((r["prefix"], r["code"], r["mnem"], ops))
     return out

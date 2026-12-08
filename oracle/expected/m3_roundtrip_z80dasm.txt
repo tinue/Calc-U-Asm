@@ -1,5 +1,6 @@
 # z80dasm's decoding of oracle/m3_roundtrip.py's image (address, TAB, text), one line per case.
-# Written by m3_roundtrip.py --z80dasm PATH --write-expected; frozen at the PC-1600's switch to cuasm (PLAN §8.1).
+# Written by m3_roundtrip.py --z80dasm PATH --write-expected (z80dasm -u); frozen at the PC-1600's switch to cuasm (PLAN §8.1),
+# the undocumented rows added in M4.
 4000	nop
 4001	ld bc,03456h
 4004	inc bc
@@ -696,3 +697,443 @@
 457C	set 5,(iy-012h)
 4580	set 6,(iy-012h)
 4584	set 7,(iy-012h)
+4588	sli b
+458A	sli c
+458C	sli d
+458E	sli e
+4590	sli h
+4592	sli l
+4594	sli (hl)
+4596	sli a
+4598	inc ixh
+459A	dec ixh
+459C	ld ixh,0a5h
+459F	inc ixl
+45A1	dec ixl
+45A3	ld ixl,0a5h
+45A6	ld b,ixh
+45A8	ld b,ixl
+45AA	ld c,ixh
+45AC	ld c,ixl
+45AE	ld d,ixh
+45B0	ld d,ixl
+45B2	ld e,ixh
+45B4	ld e,ixl
+45B6	ld ixh,b
+45B8	ld ixh,c
+45BA	ld ixh,d
+45BC	ld ixh,e
+45BE	ld ixh,ixh
+45C0	ld ixh,ixl
+45C2	ld ixh,a
+45C4	ld ixl,b
+45C6	ld ixl,c
+45C8	ld ixl,d
+45CA	ld ixl,e
+45CC	ld ixl,ixh
+45CE	ld ixl,ixl
+45D0	ld ixl,a
+45D2	ld a,ixh
+45D4	ld a,ixl
+45D6	add a,ixh
+45D8	add a,ixl
+45DA	adc a,ixh
+45DC	adc a,ixl
+45DE	sub ixh
+45E0	sub ixl
+45E2	sbc a,ixh
+45E4	sbc a,ixl
+45E6	and ixh
+45E8	and ixl
+45EA	xor ixh
+45EC	xor ixl
+45EE	or ixh
+45F0	or ixl
+45F2	cp ixh
+45F4	cp ixl
+45F6	inc iyh
+45F8	dec iyh
+45FA	ld iyh,0a5h
+45FD	inc iyl
+45FF	dec iyl
+4601	ld iyl,0a5h
+4604	ld b,iyh
+4606	ld b,iyl
+4608	ld c,iyh
+460A	ld c,iyl
+460C	ld d,iyh
+460E	ld d,iyl
+4610	ld e,iyh
+4612	ld e,iyl
+4614	ld iyh,b
+4616	ld iyh,c
+4618	ld iyh,d
+461A	ld iyh,e
+461C	ld iyh,iyh
+461E	ld iyh,iyl
+4620	ld iyh,a
+4622	ld iyl,b
+4624	ld iyl,c
+4626	ld iyl,d
+4628	ld iyl,e
+462A	ld iyl,iyh
+462C	ld iyl,iyl
+462E	ld iyl,a
+4630	ld a,iyh
+4632	ld a,iyl
+4634	add a,iyh
+4636	add a,iyl
+4638	adc a,iyh
+463A	adc a,iyl
+463C	sub iyh
+463E	sub iyl
+4640	sbc a,iyh
+4642	sbc a,iyl
+4644	and iyh
+4646	and iyl
+4648	xor iyh
+464A	xor iyl
+464C	or iyh
+464E	or iyl
+4650	cp iyh
+4652	cp iyl
+4654	in f,(c)
+4656	out (c),0
+4658	sli (ix+012h)
+465C	rlc (ix+012h) & ld b,(ix+012h)
+4660	rlc (ix+012h) & ld c,(ix+012h)
+4664	rlc (ix+012h) & ld d,(ix+012h)
+4668	rlc (ix+012h) & ld e,(ix+012h)
+466C	rlc (ix+012h) & ld h,(ix+012h)
+4670	rlc (ix+012h) & ld l,(ix+012h)
+4674	rlc (ix+012h) & ld a,(ix+012h)
+4678	rrc (ix+012h) & ld b,(ix+012h)
+467C	rrc (ix+012h) & ld c,(ix+012h)
+4680	rrc (ix+012h) & ld d,(ix+012h)
+4684	rrc (ix+012h) & ld e,(ix+012h)
+4688	rrc (ix+012h) & ld h,(ix+012h)
+468C	rrc (ix+012h) & ld l,(ix+012h)
+4690	rrc (ix+012h) & ld a,(ix+012h)
+4694	rl (ix+012h) & ld b,(ix+012h)
+4698	rl (ix+012h) & ld c,(ix+012h)
+469C	rl (ix+012h) & ld d,(ix+012h)
+46A0	rl (ix+012h) & ld e,(ix+012h)
+46A4	rl (ix+012h) & ld h,(ix+012h)
+46A8	rl (ix+012h) & ld l,(ix+012h)
+46AC	rl (ix+012h) & ld a,(ix+012h)
+46B0	rr (ix+012h) & ld b,(ix+012h)
+46B4	rr (ix+012h) & ld c,(ix+012h)
+46B8	rr (ix+012h) & ld d,(ix+012h)
+46BC	rr (ix+012h) & ld e,(ix+012h)
+46C0	rr (ix+012h) & ld h,(ix+012h)
+46C4	rr (ix+012h) & ld l,(ix+012h)
+46C8	rr (ix+012h) & ld a,(ix+012h)
+46CC	sla (ix+012h) & ld b,(ix+012h)
+46D0	sla (ix+012h) & ld c,(ix+012h)
+46D4	sla (ix+012h) & ld d,(ix+012h)
+46D8	sla (ix+012h) & ld e,(ix+012h)
+46DC	sla (ix+012h) & ld h,(ix+012h)
+46E0	sla (ix+012h) & ld l,(ix+012h)
+46E4	sla (ix+012h) & ld a,(ix+012h)
+46E8	sra (ix+012h) & ld b,(ix+012h)
+46EC	sra (ix+012h) & ld c,(ix+012h)
+46F0	sra (ix+012h) & ld d,(ix+012h)
+46F4	sra (ix+012h) & ld e,(ix+012h)
+46F8	sra (ix+012h) & ld h,(ix+012h)
+46FC	sra (ix+012h) & ld l,(ix+012h)
+4700	sra (ix+012h) & ld a,(ix+012h)
+4704	sli (ix+012h) & ld b,(ix+012h)
+4708	sli (ix+012h) & ld c,(ix+012h)
+470C	sli (ix+012h) & ld d,(ix+012h)
+4710	sli (ix+012h) & ld e,(ix+012h)
+4714	sli (ix+012h) & ld h,(ix+012h)
+4718	sli (ix+012h) & ld l,(ix+012h)
+471C	sli (ix+012h) & ld a,(ix+012h)
+4720	srl (ix+012h) & ld b,(ix+012h)
+4724	srl (ix+012h) & ld c,(ix+012h)
+4728	srl (ix+012h) & ld d,(ix+012h)
+472C	srl (ix+012h) & ld e,(ix+012h)
+4730	srl (ix+012h) & ld h,(ix+012h)
+4734	srl (ix+012h) & ld l,(ix+012h)
+4738	srl (ix+012h) & ld a,(ix+012h)
+473C	res 0,(ix+012h) & ld b,(ix+012h)
+4740	res 1,(ix+012h) & ld b,(ix+012h)
+4744	res 2,(ix+012h) & ld b,(ix+012h)
+4748	res 3,(ix+012h) & ld b,(ix+012h)
+474C	res 4,(ix+012h) & ld b,(ix+012h)
+4750	res 5,(ix+012h) & ld b,(ix+012h)
+4754	res 6,(ix+012h) & ld b,(ix+012h)
+4758	res 7,(ix+012h) & ld b,(ix+012h)
+475C	res 0,(ix+012h) & ld c,(ix+012h)
+4760	res 1,(ix+012h) & ld c,(ix+012h)
+4764	res 2,(ix+012h) & ld c,(ix+012h)
+4768	res 3,(ix+012h) & ld c,(ix+012h)
+476C	res 4,(ix+012h) & ld c,(ix+012h)
+4770	res 5,(ix+012h) & ld c,(ix+012h)
+4774	res 6,(ix+012h) & ld c,(ix+012h)
+4778	res 7,(ix+012h) & ld c,(ix+012h)
+477C	res 0,(ix+012h) & ld d,(ix+012h)
+4780	res 1,(ix+012h) & ld d,(ix+012h)
+4784	res 2,(ix+012h) & ld d,(ix+012h)
+4788	res 3,(ix+012h) & ld d,(ix+012h)
+478C	res 4,(ix+012h) & ld d,(ix+012h)
+4790	res 5,(ix+012h) & ld d,(ix+012h)
+4794	res 6,(ix+012h) & ld d,(ix+012h)
+4798	res 7,(ix+012h) & ld d,(ix+012h)
+479C	res 0,(ix+012h) & ld e,(ix+012h)
+47A0	res 1,(ix+012h) & ld e,(ix+012h)
+47A4	res 2,(ix+012h) & ld e,(ix+012h)
+47A8	res 3,(ix+012h) & ld e,(ix+012h)
+47AC	res 4,(ix+012h) & ld e,(ix+012h)
+47B0	res 5,(ix+012h) & ld e,(ix+012h)
+47B4	res 6,(ix+012h) & ld e,(ix+012h)
+47B8	res 7,(ix+012h) & ld e,(ix+012h)
+47BC	res 0,(ix+012h) & ld h,(ix+012h)
+47C0	res 1,(ix+012h) & ld h,(ix+012h)
+47C4	res 2,(ix+012h) & ld h,(ix+012h)
+47C8	res 3,(ix+012h) & ld h,(ix+012h)
+47CC	res 4,(ix+012h) & ld h,(ix+012h)
+47D0	res 5,(ix+012h) & ld h,(ix+012h)
+47D4	res 6,(ix+012h) & ld h,(ix+012h)
+47D8	res 7,(ix+012h) & ld h,(ix+012h)
+47DC	res 0,(ix+012h) & ld l,(ix+012h)
+47E0	res 1,(ix+012h) & ld l,(ix+012h)
+47E4	res 2,(ix+012h) & ld l,(ix+012h)
+47E8	res 3,(ix+012h) & ld l,(ix+012h)
+47EC	res 4,(ix+012h) & ld l,(ix+012h)
+47F0	res 5,(ix+012h) & ld l,(ix+012h)
+47F4	res 6,(ix+012h) & ld l,(ix+012h)
+47F8	res 7,(ix+012h) & ld l,(ix+012h)
+47FC	res 0,(ix+012h) & ld a,(ix+012h)
+4800	res 1,(ix+012h) & ld a,(ix+012h)
+4804	res 2,(ix+012h) & ld a,(ix+012h)
+4808	res 3,(ix+012h) & ld a,(ix+012h)
+480C	res 4,(ix+012h) & ld a,(ix+012h)
+4810	res 5,(ix+012h) & ld a,(ix+012h)
+4814	res 6,(ix+012h) & ld a,(ix+012h)
+4818	res 7,(ix+012h) & ld a,(ix+012h)
+481C	set 0,(ix+012h) & ld b,(ix+012h)
+4820	set 1,(ix+012h) & ld b,(ix+012h)
+4824	set 2,(ix+012h) & ld b,(ix+012h)
+4828	set 3,(ix+012h) & ld b,(ix+012h)
+482C	set 4,(ix+012h) & ld b,(ix+012h)
+4830	set 5,(ix+012h) & ld b,(ix+012h)
+4834	set 6,(ix+012h) & ld b,(ix+012h)
+4838	set 7,(ix+012h) & ld b,(ix+012h)
+483C	set 0,(ix+012h) & ld c,(ix+012h)
+4840	set 1,(ix+012h) & ld c,(ix+012h)
+4844	set 2,(ix+012h) & ld c,(ix+012h)
+4848	set 3,(ix+012h) & ld c,(ix+012h)
+484C	set 4,(ix+012h) & ld c,(ix+012h)
+4850	set 5,(ix+012h) & ld c,(ix+012h)
+4854	set 6,(ix+012h) & ld c,(ix+012h)
+4858	set 7,(ix+012h) & ld c,(ix+012h)
+485C	set 0,(ix+012h) & ld d,(ix+012h)
+4860	set 1,(ix+012h) & ld d,(ix+012h)
+4864	set 2,(ix+012h) & ld d,(ix+012h)
+4868	set 3,(ix+012h) & ld d,(ix+012h)
+486C	set 4,(ix+012h) & ld d,(ix+012h)
+4870	set 5,(ix+012h) & ld d,(ix+012h)
+4874	set 6,(ix+012h) & ld d,(ix+012h)
+4878	set 7,(ix+012h) & ld d,(ix+012h)
+487C	set 0,(ix+012h) & ld e,(ix+012h)
+4880	set 1,(ix+012h) & ld e,(ix+012h)
+4884	set 2,(ix+012h) & ld e,(ix+012h)
+4888	set 3,(ix+012h) & ld e,(ix+012h)
+488C	set 4,(ix+012h) & ld e,(ix+012h)
+4890	set 5,(ix+012h) & ld e,(ix+012h)
+4894	set 6,(ix+012h) & ld e,(ix+012h)
+4898	set 7,(ix+012h) & ld e,(ix+012h)
+489C	set 0,(ix+012h) & ld h,(ix+012h)
+48A0	set 1,(ix+012h) & ld h,(ix+012h)
+48A4	set 2,(ix+012h) & ld h,(ix+012h)
+48A8	set 3,(ix+012h) & ld h,(ix+012h)
+48AC	set 4,(ix+012h) & ld h,(ix+012h)
+48B0	set 5,(ix+012h) & ld h,(ix+012h)
+48B4	set 6,(ix+012h) & ld h,(ix+012h)
+48B8	set 7,(ix+012h) & ld h,(ix+012h)
+48BC	set 0,(ix+012h) & ld l,(ix+012h)
+48C0	set 1,(ix+012h) & ld l,(ix+012h)
+48C4	set 2,(ix+012h) & ld l,(ix+012h)
+48C8	set 3,(ix+012h) & ld l,(ix+012h)
+48CC	set 4,(ix+012h) & ld l,(ix+012h)
+48D0	set 5,(ix+012h) & ld l,(ix+012h)
+48D4	set 6,(ix+012h) & ld l,(ix+012h)
+48D8	set 7,(ix+012h) & ld l,(ix+012h)
+48DC	set 0,(ix+012h) & ld a,(ix+012h)
+48E0	set 1,(ix+012h) & ld a,(ix+012h)
+48E4	set 2,(ix+012h) & ld a,(ix+012h)
+48E8	set 3,(ix+012h) & ld a,(ix+012h)
+48EC	set 4,(ix+012h) & ld a,(ix+012h)
+48F0	set 5,(ix+012h) & ld a,(ix+012h)
+48F4	set 6,(ix+012h) & ld a,(ix+012h)
+48F8	set 7,(ix+012h) & ld a,(ix+012h)
+48FC	sli (iy-012h)
+4900	rlc (iy-012h) & ld b,(iy-012h)
+4904	rlc (iy-012h) & ld c,(iy-012h)
+4908	rlc (iy-012h) & ld d,(iy-012h)
+490C	rlc (iy-012h) & ld e,(iy-012h)
+4910	rlc (iy-012h) & ld h,(iy-012h)
+4914	rlc (iy-012h) & ld l,(iy-012h)
+4918	rlc (iy-012h) & ld a,(iy-012h)
+491C	rrc (iy-012h) & ld b,(iy-012h)
+4920	rrc (iy-012h) & ld c,(iy-012h)
+4924	rrc (iy-012h) & ld d,(iy-012h)
+4928	rrc (iy-012h) & ld e,(iy-012h)
+492C	rrc (iy-012h) & ld h,(iy-012h)
+4930	rrc (iy-012h) & ld l,(iy-012h)
+4934	rrc (iy-012h) & ld a,(iy-012h)
+4938	rl (iy-012h) & ld b,(iy-012h)
+493C	rl (iy-012h) & ld c,(iy-012h)
+4940	rl (iy-012h) & ld d,(iy-012h)
+4944	rl (iy-012h) & ld e,(iy-012h)
+4948	rl (iy-012h) & ld h,(iy-012h)
+494C	rl (iy-012h) & ld l,(iy-012h)
+4950	rl (iy-012h) & ld a,(iy-012h)
+4954	rr (iy-012h) & ld b,(iy-012h)
+4958	rr (iy-012h) & ld c,(iy-012h)
+495C	rr (iy-012h) & ld d,(iy-012h)
+4960	rr (iy-012h) & ld e,(iy-012h)
+4964	rr (iy-012h) & ld h,(iy-012h)
+4968	rr (iy-012h) & ld l,(iy-012h)
+496C	rr (iy-012h) & ld a,(iy-012h)
+4970	sla (iy-012h) & ld b,(iy-012h)
+4974	sla (iy-012h) & ld c,(iy-012h)
+4978	sla (iy-012h) & ld d,(iy-012h)
+497C	sla (iy-012h) & ld e,(iy-012h)
+4980	sla (iy-012h) & ld h,(iy-012h)
+4984	sla (iy-012h) & ld l,(iy-012h)
+4988	sla (iy-012h) & ld a,(iy-012h)
+498C	sra (iy-012h) & ld b,(iy-012h)
+4990	sra (iy-012h) & ld c,(iy-012h)
+4994	sra (iy-012h) & ld d,(iy-012h)
+4998	sra (iy-012h) & ld e,(iy-012h)
+499C	sra (iy-012h) & ld h,(iy-012h)
+49A0	sra (iy-012h) & ld l,(iy-012h)
+49A4	sra (iy-012h) & ld a,(iy-012h)
+49A8	sli (iy-012h) & ld b,(iy-012h)
+49AC	sli (iy-012h) & ld c,(iy-012h)
+49B0	sli (iy-012h) & ld d,(iy-012h)
+49B4	sli (iy-012h) & ld e,(iy-012h)
+49B8	sli (iy-012h) & ld h,(iy-012h)
+49BC	sli (iy-012h) & ld l,(iy-012h)
+49C0	sli (iy-012h) & ld a,(iy-012h)
+49C4	srl (iy-012h) & ld b,(iy-012h)
+49C8	srl (iy-012h) & ld c,(iy-012h)
+49CC	srl (iy-012h) & ld d,(iy-012h)
+49D0	srl (iy-012h) & ld e,(iy-012h)
+49D4	srl (iy-012h) & ld h,(iy-012h)
+49D8	srl (iy-012h) & ld l,(iy-012h)
+49DC	srl (iy-012h) & ld a,(iy-012h)
+49E0	res 0,(iy-012h) & ld b,(iy-012h)
+49E4	res 1,(iy-012h) & ld b,(iy-012h)
+49E8	res 2,(iy-012h) & ld b,(iy-012h)
+49EC	res 3,(iy-012h) & ld b,(iy-012h)
+49F0	res 4,(iy-012h) & ld b,(iy-012h)
+49F4	res 5,(iy-012h) & ld b,(iy-012h)
+49F8	res 6,(iy-012h) & ld b,(iy-012h)
+49FC	res 7,(iy-012h) & ld b,(iy-012h)
+4A00	res 0,(iy-012h) & ld c,(iy-012h)
+4A04	res 1,(iy-012h) & ld c,(iy-012h)
+4A08	res 2,(iy-012h) & ld c,(iy-012h)
+4A0C	res 3,(iy-012h) & ld c,(iy-012h)
+4A10	res 4,(iy-012h) & ld c,(iy-012h)
+4A14	res 5,(iy-012h) & ld c,(iy-012h)
+4A18	res 6,(iy-012h) & ld c,(iy-012h)
+4A1C	res 7,(iy-012h) & ld c,(iy-012h)
+4A20	res 0,(iy-012h) & ld d,(iy-012h)
+4A24	res 1,(iy-012h) & ld d,(iy-012h)
+4A28	res 2,(iy-012h) & ld d,(iy-012h)
+4A2C	res 3,(iy-012h) & ld d,(iy-012h)
+4A30	res 4,(iy-012h) & ld d,(iy-012h)
+4A34	res 5,(iy-012h) & ld d,(iy-012h)
+4A38	res 6,(iy-012h) & ld d,(iy-012h)
+4A3C	res 7,(iy-012h) & ld d,(iy-012h)
+4A40	res 0,(iy-012h) & ld e,(iy-012h)
+4A44	res 1,(iy-012h) & ld e,(iy-012h)
+4A48	res 2,(iy-012h) & ld e,(iy-012h)
+4A4C	res 3,(iy-012h) & ld e,(iy-012h)
+4A50	res 4,(iy-012h) & ld e,(iy-012h)
+4A54	res 5,(iy-012h) & ld e,(iy-012h)
+4A58	res 6,(iy-012h) & ld e,(iy-012h)
+4A5C	res 7,(iy-012h) & ld e,(iy-012h)
+4A60	res 0,(iy-012h) & ld h,(iy-012h)
+4A64	res 1,(iy-012h) & ld h,(iy-012h)
+4A68	res 2,(iy-012h) & ld h,(iy-012h)
+4A6C	res 3,(iy-012h) & ld h,(iy-012h)
+4A70	res 4,(iy-012h) & ld h,(iy-012h)
+4A74	res 5,(iy-012h) & ld h,(iy-012h)
+4A78	res 6,(iy-012h) & ld h,(iy-012h)
+4A7C	res 7,(iy-012h) & ld h,(iy-012h)
+4A80	res 0,(iy-012h) & ld l,(iy-012h)
+4A84	res 1,(iy-012h) & ld l,(iy-012h)
+4A88	res 2,(iy-012h) & ld l,(iy-012h)
+4A8C	res 3,(iy-012h) & ld l,(iy-012h)
+4A90	res 4,(iy-012h) & ld l,(iy-012h)
+4A94	res 5,(iy-012h) & ld l,(iy-012h)
+4A98	res 6,(iy-012h) & ld l,(iy-012h)
+4A9C	res 7,(iy-012h) & ld l,(iy-012h)
+4AA0	res 0,(iy-012h) & ld a,(iy-012h)
+4AA4	res 1,(iy-012h) & ld a,(iy-012h)
+4AA8	res 2,(iy-012h) & ld a,(iy-012h)
+4AAC	res 3,(iy-012h) & ld a,(iy-012h)
+4AB0	res 4,(iy-012h) & ld a,(iy-012h)
+4AB4	res 5,(iy-012h) & ld a,(iy-012h)
+4AB8	res 6,(iy-012h) & ld a,(iy-012h)
+4ABC	res 7,(iy-012h) & ld a,(iy-012h)
+4AC0	set 0,(iy-012h) & ld b,(iy-012h)
+4AC4	set 1,(iy-012h) & ld b,(iy-012h)
+4AC8	set 2,(iy-012h) & ld b,(iy-012h)
+4ACC	set 3,(iy-012h) & ld b,(iy-012h)
+4AD0	set 4,(iy-012h) & ld b,(iy-012h)
+4AD4	set 5,(iy-012h) & ld b,(iy-012h)
+4AD8	set 6,(iy-012h) & ld b,(iy-012h)
+4ADC	set 7,(iy-012h) & ld b,(iy-012h)
+4AE0	set 0,(iy-012h) & ld c,(iy-012h)
+4AE4	set 1,(iy-012h) & ld c,(iy-012h)
+4AE8	set 2,(iy-012h) & ld c,(iy-012h)
+4AEC	set 3,(iy-012h) & ld c,(iy-012h)
+4AF0	set 4,(iy-012h) & ld c,(iy-012h)
+4AF4	set 5,(iy-012h) & ld c,(iy-012h)
+4AF8	set 6,(iy-012h) & ld c,(iy-012h)
+4AFC	set 7,(iy-012h) & ld c,(iy-012h)
+4B00	set 0,(iy-012h) & ld d,(iy-012h)
+4B04	set 1,(iy-012h) & ld d,(iy-012h)
+4B08	set 2,(iy-012h) & ld d,(iy-012h)
+4B0C	set 3,(iy-012h) & ld d,(iy-012h)
+4B10	set 4,(iy-012h) & ld d,(iy-012h)
+4B14	set 5,(iy-012h) & ld d,(iy-012h)
+4B18	set 6,(iy-012h) & ld d,(iy-012h)
+4B1C	set 7,(iy-012h) & ld d,(iy-012h)
+4B20	set 0,(iy-012h) & ld e,(iy-012h)
+4B24	set 1,(iy-012h) & ld e,(iy-012h)
+4B28	set 2,(iy-012h) & ld e,(iy-012h)
+4B2C	set 3,(iy-012h) & ld e,(iy-012h)
+4B30	set 4,(iy-012h) & ld e,(iy-012h)
+4B34	set 5,(iy-012h) & ld e,(iy-012h)
+4B38	set 6,(iy-012h) & ld e,(iy-012h)
+4B3C	set 7,(iy-012h) & ld e,(iy-012h)
+4B40	set 0,(iy-012h) & ld h,(iy-012h)
+4B44	set 1,(iy-012h) & ld h,(iy-012h)
+4B48	set 2,(iy-012h) & ld h,(iy-012h)
+4B4C	set 3,(iy-012h) & ld h,(iy-012h)
+4B50	set 4,(iy-012h) & ld h,(iy-012h)
+4B54	set 5,(iy-012h) & ld h,(iy-012h)
+4B58	set 6,(iy-012h) & ld h,(iy-012h)
+4B5C	set 7,(iy-012h) & ld h,(iy-012h)
+4B60	set 0,(iy-012h) & ld l,(iy-012h)
+4B64	set 1,(iy-012h) & ld l,(iy-012h)
+4B68	set 2,(iy-012h) & ld l,(iy-012h)
+4B6C	set 3,(iy-012h) & ld l,(iy-012h)
+4B70	set 4,(iy-012h) & ld l,(iy-012h)
+4B74	set 5,(iy-012h) & ld l,(iy-012h)
+4B78	set 6,(iy-012h) & ld l,(iy-012h)
+4B7C	set 7,(iy-012h) & ld l,(iy-012h)
+4B80	set 0,(iy-012h) & ld a,(iy-012h)
+4B84	set 1,(iy-012h) & ld a,(iy-012h)
+4B88	set 2,(iy-012h) & ld a,(iy-012h)
+4B8C	set 3,(iy-012h) & ld a,(iy-012h)
+4B90	set 4,(iy-012h) & ld a,(iy-012h)
+4B94	set 5,(iy-012h) & ld a,(iy-012h)
+4B98	set 6,(iy-012h) & ld a,(iy-012h)
+4B9C	set 7,(iy-012h) & ld a,(iy-012h)

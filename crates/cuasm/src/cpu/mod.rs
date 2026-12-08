@@ -177,7 +177,7 @@ impl Cpu for NoCpu {
 static NONE: NoCpu = NoCpu;
 
 /// The `.cpu` names this build knows (besides the test CPU).
-pub const KNOWN: &[&str] = &["none", "sc61860", "lh5801", "lh5803", "z80"];
+pub const KNOWN: &[&str] = &["none", "sc61860", "lh5801", "lh5803", "z80", "z80u"];
 
 /// The CPUs this build knows, by `.cpu` name.
 pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
@@ -187,6 +187,7 @@ pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
         "lh5801" => Some(&lh5801::LH5801),
         "lh5803" => Some(&lh5801::LH5803),
         "z80" => Some(&z80::Z80),
+        "z80u" => Some(&z80::Z80U),
         #[cfg(test)]
         "test8" => Some(&test8::TEST8),
         _ => None,
@@ -194,7 +195,7 @@ pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
 }
 
 /// CPU names the plan promises for later milestones, with the milestone, for a clearer error until they exist.
-pub const PLANNED: &[(&str, &str)] = &[("z80u", "M3")];
+pub const PLANNED: &[(&str, &str)] = &[];
 
 /// The milestone that brings the planned CPU `name`.
 pub fn planned(name: &str) -> Option<&'static str> {

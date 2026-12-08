@@ -1,6 +1,9 @@
 # Changelog
 
 ## [0.5.0] - work in progress
+- **Undocumented Z80 instructions:** `.cpu z80u` assembles them besides the documented set (`ld a, ixh`, `sll b`,
+  `in (c)`, `out (c), 0`, `rlc (ix + 2), b`, `res 3, (iy - 1), a`); `.cpu z80` refuses them by name, and
+  `.machine pc1600` takes either.
 
 ## [0.4.0] - 2026-12-08
 - **Z80** (the PC-1600): `.cpu z80` with the documented instructions as Zilog writes them (`ld a, (ix + 0x12)`,

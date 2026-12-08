@@ -1,6 +1,7 @@
-//! Z80 (the PC-1600's main CPU). The table is `tables/z80.toml`, the documented set of Zilog's manual; this file
-//! matches operand shapes to its rows and adds what a table cannot say (PLAN §1):
+//! Z80 (the PC-1600's main CPU). The table is `tables/z80.toml`, the documented set of Zilog's manual and the
+//! undocumented rows; this file matches operand shapes to its rows and adds what a table cannot say (PLAN §1):
 //!
+//! - `.cpu z80` assembles the documented rows and refuses an undocumented one by name; `.cpu z80u` assembles both;
 //! - `(ix + d)` / `(iy + d)`: the displacement byte, −128..127, goes after the opcode, or before it in the DD CB /
 //!   FD CB rows (`DD CB d op`). `(ix)` is `(ix + 0)` where the instruction has no `(ix)` form of its own (`jp`);
 //! - a relative jump counts from the next instruction, −128..127;
@@ -38,12 +39,14 @@ pub(crate) enum Shape {
     Rst,
     /// `im`'s mode.
     Im,
+    /// The number 0, nothing encoded (`out (c), 0`).
+    Zero,
 }
 
 impl Shape {
     fn size(self) -> u32 {
         match self {
-            Shape::Reg(_) | Shape::Mem(_) | Shape::Bit | Shape::Rst | Shape::Im => 0,
+            Shape::Reg(_) | Shape::Mem(_) | Shape::Bit | Shape::Rst | Shape::Im | Shape::Zero => 0,
             Shape::Idx(_) | Shape::Imm8 | Shape::Port | Shape::Rel => 1,
             Shape::Imm16 | Shape::Abs => 2,
         }
@@ -62,6 +65,7 @@ impl Shape {
             Shape::Bit => "BIT".into(),
             Shape::Rst => "0x00..0x38".into(),
             Shape::Im => "0..2".into(),
+            Shape::Zero => "0".into(),
         }
     }
 }
@@ -73,6 +77,19 @@ pub(crate) struct Op {
     pub code: u8,
     pub mnem: &'static str,
     pub ops: &'static [Shape],
+    /// Undocumented: only `.cpu z80u` assembles it.
+    pub undoc: bool,
+}
+
+/// A duplicate opcode: the CPU runs `prefix code` exactly as the row's `of_prefix of_code` (same operand bytes).
+/// Nothing assembles to it; the decoder writes it as `.db` (PLAN §11, M4).
+#[derive(Debug)]
+#[cfg_attr(not(test), allow(dead_code))] // read by the decoder (M4)
+pub(crate) struct Dup {
+    pub prefix: u16,
+    pub code: u8,
+    pub of_prefix: u16,
+    pub of_code: u8,
 }
 
 impl Op {
@@ -90,14 +107,19 @@ impl Op {
 }
 
 mod table {
-    use super::{Op, Shape};
+    use super::{Dup, Op, Shape};
     include!(concat!(env!("OUT_DIR"), "/z80_table.rs"));
 }
 /// `REGISTERS`: register and condition names, the operand words that are not symbols (from build.rs).
 pub(crate) use table::{OPS, REGISTERS};
 
-pub struct Z80Cpu;
-pub static Z80: Z80Cpu = Z80Cpu;
+/// `z80` (the documented set) or `z80u` (with the undocumented rows).
+pub struct Z80Cpu {
+    name: &'static str,
+    undoc: bool,
+}
+pub static Z80: Z80Cpu = Z80Cpu { name: "z80", undoc: false };
+pub static Z80U: Z80Cpu = Z80Cpu { name: "z80u", undoc: true };
 
 /// The register `name` (any case) is, in lower case.
 pub(crate) fn register(name: &str) -> Option<&'static str> {
@@ -144,9 +166,10 @@ fn fits(shape: Shape, op: &Operand) -> Option<Option<Cow<'_, Expr>>> {
         (Shape::Reg(r), Operand::Expr(e)) => (reg(e) == Some(r)).then_some(None),
         (Shape::Mem(r), Operand::Indirect(e, _)) => (reg(e) == Some(r)).then_some(None),
         (Shape::Idx(r), Operand::Indirect(e, _)) => (index(e) == Some(r)).then(|| Some(Cow::Owned(displacement(e)))),
-        (Shape::Imm8 | Shape::Imm16 | Shape::Rel | Shape::Bit | Shape::Rst | Shape::Im, Operand::Expr(e)) => {
-            reg(e).is_none().then_some(Some(Cow::Borrowed(e)))
-        }
+        (
+            Shape::Imm8 | Shape::Imm16 | Shape::Rel | Shape::Bit | Shape::Rst | Shape::Im | Shape::Zero,
+            Operand::Expr(e),
+        ) => reg(e).is_none().then_some(Some(Cow::Borrowed(e))),
         (Shape::Abs | Shape::Port, Operand::Indirect(e, _)) => {
             (reg(e).is_none() && index(e).is_none()).then_some(Some(Cow::Borrowed(e)))
         }
@@ -156,8 +179,20 @@ fn fits(shape: Shape, op: &Operand) -> Option<Option<Cow<'_, Expr>>> {
 
 type Vals<'a> = Vec<Option<Cow<'a, Expr>>>;
 
-/// The row of `mnem` whose shapes the operands have, with the operands' values.
-fn row<'a>(mnem: &str, ops: &'a [Operand]) -> Result<(&'static Op, Vals<'a>), InsnError> {
+/// A row's operands as written in a message: `(ix + D), b`.
+fn form(o: &Op) -> String {
+    o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", ")
+}
+
+/// `.cpu z80`'s refusal of an undocumented row.
+fn undocumented(o: &Op) -> InsnError {
+    let text = format!("{} {}", o.mnem, form(o));
+    InsnError::At(None, format!("`{}` is undocumented; `.cpu z80u` assembles it", text.trim_end()))
+}
+
+/// The row of `mnem` whose shapes the operands have, with the operands' values; undocumented rows only when
+/// `undoc` (else refused by name).
+fn row<'a>(mnem: &str, ops: &'a [Operand], undoc: bool) -> Result<(&'static Op, Vals<'a>), InsnError> {
     let mut rows = OPS.iter().filter(|o| o.mnem == mnem).peekable();
     if rows.peek().is_none() {
         return Err(InsnError::Unknown);
@@ -166,15 +201,19 @@ fn row<'a>(mnem: &str, ops: &'a [Operand]) -> Result<(&'static Op, Vals<'a>), In
         if o.ops.len() == ops.len() {
             let vals: Option<Vals<'a>> = o.ops.iter().zip(ops).map(|(&s, op)| fits(s, op)).collect();
             if let Some(vals) = vals {
-                return Ok((o, vals));
+                return if o.undoc && !undoc { Err(undocumented(o)) } else { Ok((o, vals)) };
             }
         }
     }
     if let Some(Operand::Hash(_, s)) = ops.iter().find(|o| matches!(o, Operand::Hash(..))) {
         return Err(InsnError::At(Some(*s), "the z80 has no `#` operands".into()));
     }
-    let forms = OPS.iter().filter(|o| o.mnem == mnem);
-    Err(no_form(mnem, ops, forms.map(|o| o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", "))))
+    let mut forms = OPS.iter().filter(|o| o.mnem == mnem && (undoc || !o.undoc)).peekable();
+    match forms.peek() {
+        Some(_) => Err(no_form(mnem, ops, forms.map(form))),
+        // `sll` under `.cpu z80`.
+        None => Err(InsnError::At(None, format!("`{mnem}` is undocumented; `.cpu z80u` assembles it"))),
+    }
 }
 
 fn at(e: &Expr, m: String) -> InsnError {
@@ -183,7 +222,7 @@ fn at(e: &Expr, m: String) -> InsnError {
 
 impl Cpu for Z80Cpu {
     fn name(&self) -> &'static str {
-        "z80"
+        self.name
     }
     fn endian(&self) -> Endian {
         Endian::Little
@@ -194,17 +233,18 @@ impl Cpu for Z80Cpu {
     fn registers(&self) -> Vec<&'static str> {
         REGISTERS.to_vec()
     }
+    /// Under `.cpu z80` too an undocumented mnemonic (`sll`) is one, so that no macro takes its name.
     fn is_mnemonic(&self, word: &str) -> bool {
         OPS.iter().any(|o| o.mnem.eq_ignore_ascii_case(word))
     }
     fn mnemonics(&self) -> Vec<&'static str> {
-        sorted(OPS.iter().map(|o| o.mnem))
+        sorted(OPS.iter().filter(|o| self.undoc || !o.undoc).map(|o| o.mnem))
     }
     fn size(&self, mnem: &str, ops: &[Operand]) -> Result<u32, InsnError> {
-        row(mnem, ops).map(|(o, _)| o.size())
+        row(mnem, ops, self.undoc).map(|(o, _)| o.size())
     }
     fn encode(&self, mnem: &str, ops: &[Operand], env: &mut dyn Env, out: &mut Vec<u8>) -> Result<(), InsnError> {
-        let (op, vals) = row(mnem, ops)?;
+        let (op, vals) = row(mnem, ops, self.undoc)?;
         // Every value first, so that each bad operand is reported.
         let mut got = eval_all(env, vals.iter().flatten().map(|e| &**e))?.into_iter();
         let start = out.len();
@@ -259,6 +299,11 @@ impl Cpu for Z80Cpu {
                     }
                     code += v as u8;
                 }
+                Shape::Zero => {
+                    if v != 0 {
+                        return Err(at(e, format!("`out (c), 0` writes 0 only, not {v}")));
+                    }
+                }
                 Shape::Im => {
                     code = match v {
                         0 => 0x46,
@@ -288,6 +333,7 @@ impl Cpu for Z80Cpu {
 
 #[cfg(test)]
 mod tests {
+    use super::table::DUPS;
     use super::*;
 
     fn bytes(src: &str) -> Vec<u8> {
@@ -310,7 +356,7 @@ mod tests {
     #[test]
     fn the_documented_set_is_complete() {
         let page = |p: u16| {
-            let mut v: Vec<u8> = OPS.iter().filter(|o| o.prefix == p).flat_map(codes).collect();
+            let mut v: Vec<u8> = OPS.iter().filter(|o| o.prefix == p && !o.undoc).flat_map(codes).collect();
             v.sort_unstable();
             assert!(v.windows(2).all(|w| w[0] != w[1]), "prefix {p:X}: an opcode twice");
             v
@@ -325,6 +371,68 @@ mod tests {
             assert_eq!(page(x).len(), 39);
             assert_eq!(page(xcb).len(), 31);
         }
+    }
+
+    /// Every opcode of every page is a row or a duplicate under `.cpu z80u`, except what the CPU does not decode as
+    /// an instruction: DD/FD before an opcode without h, l, hl or (hl) (the CPU runs the opcode alone), ED outside
+    /// 40..7F and the block instructions, ED 77 and 7F (no-ops).
+    #[test]
+    fn the_undocumented_set_is_complete() {
+        let page = |p: u16| {
+            let rows = OPS.iter().filter(|o| o.prefix == p).flat_map(codes);
+            let mut v: Vec<u8> = rows.chain(DUPS.iter().filter(|d| d.prefix == p).map(|d| d.code)).collect();
+            v.sort_unstable();
+            assert!(v.windows(2).all(|w| w[0] != w[1]), "prefix {p:X}: an opcode twice");
+            v
+        };
+        let all = |keep: &dyn Fn(u8) -> bool| (0..=255u8).filter(|&c| keep(c)).collect::<Vec<_>>();
+        assert_eq!(page(0xCB), all(&|_| true));
+        assert_eq!(page(0xDDCB), all(&|_| true));
+        assert_eq!(page(0xFDCB), all(&|_| true));
+        let block = |c: u8| c & 0xE4 == 0xA0;
+        assert_eq!(page(0xED), all(&|c| (0x40..0x80).contains(&c) && c != 0x77 && c != 0x7F || block(c)));
+        // DD / FD: the unprefixed opcodes with h, l, hl or (hl), but `ex de, hl`.
+        let hl = |s: &Shape| matches!(s, Shape::Reg("h" | "l" | "hl") | Shape::Mem("hl"));
+        let mut with_hl: Vec<u8> =
+            OPS.iter().filter(|o| o.prefix == 0 && o.code != 0xEB && o.ops.iter().any(hl)).map(|o| o.code).collect();
+        with_hl.sort_unstable();
+        assert_eq!(page(0xDD), with_hl);
+        assert_eq!(page(0xFD), with_hl);
+        // A duplicate stands for a row's opcode.
+        for d in DUPS {
+            assert!(OPS.iter().any(|o| o.prefix == d.of_prefix && codes(o).contains(&d.of_code)), "{d:?}");
+        }
+        assert_eq!((OPS.iter().filter(|o| o.undoc).count(), DUPS.len()), (244, 132));
+    }
+
+    #[test]
+    fn undocumented() {
+        let u = |src: &str| crate::tests::bytes(&format!(".cpu z80u\n{src}"));
+        assert_eq!(
+            u("ld ixh, 5\nld a, iyl\nadd a, ixl\nsub iyh\nld ixl, ixh\ninc iyl\nld IXH, b"),
+            vec![0xDD, 0x26, 5, 0xFD, 0x7D, 0xDD, 0x85, 0xFD, 0x94, 0xDD, 0x6C, 0xFD, 0x2C, 0xDD, 0x60]
+        );
+        assert_eq!(
+            u("sll b\nsll (hl)\nsll (ix + 3)\nin (c)\nout (c), 0"),
+            vec![0xCB, 0x30, 0xCB, 0x36, 0xDD, 0xCB, 3, 0x36, 0xED, 0x70, 0xED, 0x71]
+        );
+        assert_eq!(
+            u("rlc (ix + 2), b\nsrl (iy - 1), a\nres 3, (ix), c\nset 7, (iy + 5), l"),
+            vec![0xDD, 0xCB, 2, 0x00, 0xFD, 0xCB, 0xFF, 0x3F, 0xDD, 0xCB, 0, 0x99, 0xFD, 0xCB, 5, 0xFD]
+        );
+        // The documented set as under `.cpu z80`.
+        assert_eq!(u("ld a, (ix + 0x12)\nneg\nim 2"), bytes("ld a, (ix + 0x12)\nneg\nim 2"));
+        assert_eq!(crate::tests::first_error(".cpu z80u\nout (c), 1"), "`out (c), 0` writes 0 only, not 1");
+        // `.cpu z80` names what it refuses.
+        assert_eq!(first_error("ld a, ixh"), "`ld a, ixh` is undocumented; `.cpu z80u` assembles it");
+        assert_eq!(first_error("sll b"), "`sll b` is undocumented; `.cpu z80u` assembles it");
+        assert_eq!(first_error("sll 5"), "`sll` is undocumented; `.cpu z80u` assembles it");
+        assert_eq!(first_error("in (c)"), "`in (c)` is undocumented; `.cpu z80u` assembles it");
+        assert_eq!(first_error("out (c), 0"), "`out (c), 0` is undocumented; `.cpu z80u` assembles it");
+        assert_eq!(first_error("rlc (ix + 2), b"), "`rlc (ix + D), b` is undocumented; `.cpu z80u` assembles it");
+        assert_eq!(first_error("X = 1\nixh: ret"), "`ixh` is a register of cpu z80; it cannot be a symbol");
+        assert!(!Z80.mnemonics().contains(&"sll") && Z80U.mnemonics().contains(&"sll"));
+        assert_eq!(crate::machine::check("pc1600", Some("z80u")), None);
     }
 
     #[test]

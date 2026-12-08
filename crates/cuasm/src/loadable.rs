@@ -358,7 +358,7 @@ mod tests {
         let errs = |src: &str| crate::tests::asm(src).diagnostics.into_iter().map(|d| d.message).collect::<Vec<_>>();
         assert_eq!(errs(".cpu none\n.machine pc1403"), ["`.machine pc1403` needs cpu sc61860"]);
         assert_eq!(errs(".machine pc1500"), ["`.machine pc1500` needs cpu lh5801"]);
-        assert_eq!(errs(".cpu lh5801\n.machine pc1600"), ["`.machine pc1600` needs cpu lh5803 or z80"]);
+        assert_eq!(errs(".cpu lh5801\n.machine pc1600"), ["`.machine pc1600` needs cpu lh5803 or z80 or z80u"]);
         assert_eq!(errs(".machine pdp"), ["unknown machine `pdp`; known: pc1403, pc1500, pc1600"]);
         assert_eq!(errs(".cpu sc61860\n.machine pc1403\n.machine pc1403"), ["`.machine` is given twice"]);
     }
