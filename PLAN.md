@@ -969,6 +969,15 @@ assemble, Z80 ED duplicates. Z80 `(ix+0)` is always printed `(ix + 0x00)` (the c
   by); write `programs` and remove the two old lines (`IniDocument` gets a remove, touching only those lines).
   A settings test covers each case (none, one, both last-used, one fixed, both fixed).
 - `.dbg.json` beside each ROM source in `disasm/`, read by `RomSource.cpp` when present, else the comments (decided).
+- **Mini-assembler (decided 2026-12-08):** in VS Code's Debug Console (DAP `evaluate`, context `repl`; the harness has
+  the same command): `asm ADDR insn[; insn…]` writes at once and prints `ADDR BYTES insn` per instruction; `asm ADDR`
+  alone starts a block, one source line per REPL line, each written as entered, until an empty line or `.`; a line
+  that fails is reported and the lines before it stay (`asm undo` takes them back). `ADDR` is an expression with
+  `poke`'s qualifiers. The CPU is the stopped thread's (`cpu=z80u` optional). The source is built in memory: `.cpu`,
+  the session's symbols as `NAME = 0x…`, `.org ADDR`, the lines; `cuasm_assemble` with `formats: "bin"`; a block's
+  labels become session symbols. Written through `DapTargets::poke` only when stopped and every cell is writable;
+  then a `memory` event. `asm undo` / `asm undo all`, records dropped on launch/reset; a written listing line goes
+  stale. `docs/DAP.md` gains "Debug Console commands".
 
 ---
 
