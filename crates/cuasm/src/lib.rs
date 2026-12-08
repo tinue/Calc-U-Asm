@@ -360,7 +360,8 @@ pub struct Assembly {
     pub cpu: Option<String>,
     /// The `.machine`, which chooses the loadable file format.
     pub machine: Option<String>,
-    /// `.entry`: the run address written into the loadable file's header, and the directive.
+    /// `.entry`: the run address written into the loadable file's header, and the directive. With `.machine pc1403`
+    /// metadata only (the tape has no run address): the program's start address for tools such as sde's CALL hint.
     pub entry: Option<(u32, Span)>,
     /// `bank()` of the `.entry` symbol, when `.entry` names a symbol with a bank (the PC-1600 file's run bank).
     pub entry_bank: Option<i64>,

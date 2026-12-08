@@ -1,7 +1,7 @@
 //! Loadable files: an output wrapped in the header the machine loads, built by sharpdx.
 //!
 //! - `.machine pc1403`: a `CSAVE M` tape image (`X.tap`), which carries a name (7 characters) and the start
-//!   address, and no run address.
+//!   address, and no run address (`.entry` is metadata only there: `Assembly::entry`).
 //! - `.machine pc1500`, and `pc1600` with `.cpu lh5803`: the CE-158 file (`X.ce158.bin`), a 27-byte header (name of
 //!   16 characters, start, length, run address from `.entry` or `0xFFFF`) in front of the unchanged bytes.
 //! - `.machine pc1600` with `.cpu z80`: the PC-1600 file (`X.pc1600.bin`), a 16-byte header (length, start and run
@@ -337,10 +337,6 @@ mod tests {
         };
         let err = |m: &str| vec![(crate::Severity::Error, m.to_string())];
         assert_eq!(
-            diags(".cpu sc61860\n.machine pc1403\n.entry 0x8000\n.org 0x8000\nrtn"),
-            err("`.entry`: a .machine pc1403 file has no run address")
-        );
-        assert_eq!(
             diags(".cpu lh5801\n.machine pc1500\n.entry 0x10000\n.org 0x8000\nrtn"),
             err("`.entry` 0x10000 is not a 16-bit address")
         );
@@ -351,6 +347,19 @@ mod tests {
             diags(".cpu lh5801\n.entry 0x8000\n.org 0x8000\nrtn"),
             [(crate::Severity::Warning, "`.entry` without `.machine`: there is no loadable file to hold it".into())]
         );
+    }
+
+    /// `.machine pc1403`: `.entry` is metadata only (`Assembly::entry`, for tools such as sde's CALL hint); the
+    /// tape has no run address, so its bytes are the same as without.
+    #[test]
+    fn pc1403_entry_is_metadata_only() {
+        let body = ".org 0x8030\nlia 1\nGO: rtn";
+        let with = asm(&format!(".cpu sc61860\n.machine pc1403\n.entry GO\n{body}"), "t.asm");
+        let without = asm(&format!(".cpu sc61860\n.machine pc1403\n{body}"), "t.asm");
+        assert_eq!(with.diagnostics, []);
+        assert_eq!(with.entry.map(|(a, s)| (a, s.line)), Some((0x8032, 3)));
+        assert_eq!(without.entry, None);
+        assert_eq!(with.loadable(0, None).unwrap().bytes, without.loadable(0, None).unwrap().bytes);
     }
 
     #[test]

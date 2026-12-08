@@ -14,7 +14,8 @@ pub struct Machine {
     pub cpu: &'static str,
     /// The loadable file's extension, without the dot.
     pub extension: &'static str,
-    /// Whether the loadable file has a run address (`.entry`); a PC-1403 tape has none.
+    /// Whether the loadable file has a run address (`.entry`); a PC-1403 tape has none, `.entry` is then metadata
+    /// only (`Assembly::entry`).
     pub runs: bool,
     #[cfg(feature = "loadable")]
     pub(crate) build: Option<Build>,

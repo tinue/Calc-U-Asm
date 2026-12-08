@@ -202,7 +202,8 @@ impl Asm<'_> {
         }
     }
 
-    /// `.entry EXPR`: once, a 16-bit address, and only where the loadable file has a run address.
+    /// `.entry EXPR`: once, a 16-bit address. Where the loadable file has no run address (the PC-1403 tape) it is
+    /// metadata only, `Assembly::entry`, for tools such as sde's "CALL &XXXX" hint.
     pub(super) fn pass2_entry(&mut self, e: &Expr, span: Span, cx: Ctx) {
         if let Some((_, prev)) = self.entry {
             self.diags.push(
@@ -217,15 +218,8 @@ impl Asm<'_> {
         let Ok(v) = u16::try_from(v) else {
             return self.diags.error(e.span, format!("`.entry` {v:#X} is not a 16-bit address"));
         };
-        let machine = self.machine.as_ref().map(|(m, _)| m.as_str());
-        let row = machine.and_then(|m| machine::find(m, self.cpu?.name()));
-        match (machine, row) {
-            (None, _) => self.diags.warning(span, "`.entry` without `.machine`: there is no loadable file to hold it"),
-            (Some(m), Some(r)) if !r.runs => {
-                self.diags.error(span, format!("`.entry`: a .machine {m} file has no run address"));
-                return;
-            }
-            _ => {}
+        if self.machine.is_none() {
+            self.diags.warning(span, "`.entry` without `.machine`: there is no loadable file to hold it");
         }
         self.entry = Some((v as u32, self.place(span)));
         // A bare symbol with a bank gives the run address its bank (the PC-1600 file); a label in a bank

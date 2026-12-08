@@ -177,6 +177,19 @@ fn machine_pc1403_writes_a_tape() {
     assert!(err.starts_with("cuasm: error: -f load: the source has no `.machine`"), "{err}");
 }
 
+#[test]
+fn machine_pc1403_entry_leaves_the_tape_unchanged() {
+    let d = workdir("tape-entry");
+    let body = ".org 0x8030\nlia 1\nGO: rtn\n";
+    std::fs::write(d.join("a.asm"), format!(".cpu sc61860\n.machine pc1403\n{body}")).unwrap();
+    std::fs::write(d.join("b.asm"), format!(".cpu sc61860\n.machine pc1403\n.entry GO\n{body}")).unwrap();
+    for f in ["a.asm", "b.asm"] {
+        let (code, err) = cuasm(&d, &["--name", "x", f]);
+        assert_eq!((code, err.as_str()), (0, ""), "{f}");
+    }
+    assert_eq!(std::fs::read(d.join("a.tap")).unwrap(), std::fs::read(d.join("b.tap")).unwrap());
+}
+
 // ---------------------------------------------------------------- cuasm disasm
 
 /// Runs cuasm in `dir`: exit code, stdout, stderr.

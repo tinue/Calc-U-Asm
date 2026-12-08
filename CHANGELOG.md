@@ -1,6 +1,9 @@
 # Changelog
 
 ## [0.9.0] - work in progress
+- **`.entry` under `.machine pc1403`** is accepted (it was an error): metadata only, the program's start address in
+  `Assembly::entry` for tools such as `sde`'s "To start it, type CALL &XXXX" hint. The tape (`X.tap`) has no run
+  address and does not change.
 - **Library:** the unused placeholders for CPUs and machines still to come are gone: `cuasm::cpu::PLANNED`,
   `cuasm::cpu::planned` and the field `cuasm::machine::Machine::milestone`. Messages and output are unchanged.
 
