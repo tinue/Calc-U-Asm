@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.9.2] - work in progress
+
 ## [0.9.1] - 2026-12-09
 - **Built-in includes:** cuasm holds the machines' include files (`PC1403.inc`, `PC1500.inc`, `PC1600.inc` and
   the rest of the SDK's `machines/*/include/`), so `.include "PC1600.inc"` assembles without `-I` and without the
