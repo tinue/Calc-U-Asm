@@ -46,6 +46,25 @@ needs node.
 The oracle scripts run the release build. They read the ROM-Dev and SDK checkouts (`CUASM_SHARP`, default
 `~/Development/sharp`; `CUASM_SDK`, default `../Calc-U-SDK`).
 
+## Trying a change in the consumers
+
+The consumers take cuasm only through releases (see *Releases*). To see a change in them before a release, run
+ReleaseIt's `release train local` in `../Calc-U` (its `release-train.yaml`). It builds, from the checkouts as they
+are and in pin order:
+
+1. cuasm: the binary and `target/cuasm-wasm` (`local_build` in `release.yaml`).
+2. sde: against this checkout, through a cargo patch in its `target/train-local/` (`tools/pin-cuasm.sh --local`,
+   `tools/build-local.sh`).
+3. Calc-U-SDK: its `toolchain/` takes this binary and WASM build (`CUASM_DIR`, `CUASM_WASM_DIR`).
+4. The Calc-U-1600 and Calc-U-1403 apps: against that libsharpdx, in `build/local-<n>`
+   (`tools/sharpdx/refresh.sh --local`, `tools/run_qt.sh <n> --local`).
+
+It doesn't use git or GitHub. Every override lives in a git-ignored place: no pin, manifest, lock file or vendored
+library changes, so a local build can't reach a release. `--check` first requires every checkout to be clean.
+`--strict` also requires each one to be pushed, as `release train run` does before it starts. `--only`, `--skip`
+and `--from` select members. A changed built-in include still needs the real re-pin of the SDK, and its
+`tools/check` says so.
+
 ## The built-in includes
 
 The machines' include files are generated in the ROM-Dev projects, from their annotated ROMs: PC-1403-ROM-Dev
