@@ -15,7 +15,8 @@ target/release/cuasm --help
 | Path | |
 |---|---|
 | `crates/cuasm` | the library: lexer, parser, passes, CPUs (`src/cpu/`), listing, JSON, converters (`src/convert/`), the decoder (`src/disasm.rs`), the JSON request/answer API (`src/request.rs`, feature `request`; its doc comment is the spec); no file I/O |
-| `crates/cuasm-cli` | the `cuasm` binary: a file-system resolver, the options, `convert` and `disasm` (`src/disasm.rs`) |
+| `crates/cuasm-cli` | the `cuasm` binary: a file-system resolver, the options, `convert`, `disasm` (`src/disasm.rs`) and `include` |
+| `crates/cuasm/include` | the built-in includes (`src/builtin.rs`), exported from the ROM-Dev projects: never edit them here |
 | `crates/cuasm-wasm` | the library in WebAssembly for the SDK's VS Code extension: a thin wrapper: `assemble` calls `cuasm::request` |
 | `tools/build-wasm.sh` | builds it into `target/cuasm-wasm/` and `target/cuasm-wasm.tar.gz`, the release asset |
 | `tables/` | the instruction tables of each CPU, read by `crates/cuasm/build.rs` |
@@ -44,6 +45,19 @@ needs node.
 
 The oracle scripts run the release build. They read the ROM-Dev and SDK checkouts (`CUASM_SHARP`, default
 `~/Development/sharp`; `CUASM_SDK`, default `../Calc-U-SDK`).
+
+## The built-in includes
+
+The machines' include files are generated in the ROM-Dev projects, from their annotated ROMs: PC-1403-ROM-Dev
+(`disasm/tools/export-inc.py`, `PC1403.inc`) and PC-1600-ROM-Dev (`tools/export-inc-lh5801.py`,
+`tools/export-inc-pc1600.py`: the PC-1500's, CE-150's, CE-158's and PC-1600's). Their `--export` writes them into
+`crates/cuasm/include/<machine>/` here; `oracle/includes.py` (in `release.yaml`) checks that the copies are
+current and that the SDK's templates assemble without `-I`. A new or removed file needs its line in
+`src/builtin.rs`.
+
+They travel one way, along the pins of the release train: ROM-Dev → cuasm → Calc-U-SDK (its pin `update` runs
+`cuasm include --export machines`, and its `tools/check` compares `machines/*/include/` with the pinned cuasm),
+sde → Calc-U. The SDK never sends them back here, so the train has no cycle.
 
 ## The manual
 

@@ -123,8 +123,8 @@ debugger reads, with `count.bin`, to step through the source. The SDK's VS Code 
 cuasm --list --sym count.asm
 ```
 
-**Use a machine's ROM routines by name.** The SDK has an include file per machine with the names of the ROM's
-routines, system RAM and I/O. Include it and tell cuasm where it is:
+**Use a machine's ROM routines by name.** cuasm holds an include file per machine with the names of the ROM's
+routines, system RAM and I/O (the SDK's `machines/*/include/`). Include it; cuasm finds it without `-I`:
 
 <!-- check: skip -->
 ```asm
@@ -133,7 +133,9 @@ routines, system RAM and I/O. Include it and tell cuasm where it is:
 ```
 
 ```sh
-cuasm -I ~/Calc-U-SDK/machines/pc1600/include hello.asm
+cuasm hello.asm
+cuasm include                                   # the built-in include files
+cuasm include PC1600.inc > PC1600.inc           # a copy to read, or to change for this program
 ```
 
 **Build variants from one source.** A constant written with `?=` has a default that `-D` replaces; `-D` also
@@ -225,7 +227,7 @@ says otherwise.
 | Option | Meaning |
 |---|---|
 | `--cpu NAME` | The CPU, when the source has no `.cpu`: `sc61860`, `lh5801`, `lh5803`, `z80`, `z80u`, `none`. When both are given they must agree. |
-| `-I DIR` | Look for `.include` and `.incbin` files in DIR as well, after the including file's own directory. Repeatable; searched in order. |
+| `-I DIR` | Look for `.include` and `.incbin` files in DIR as well, after the including file's own directory and before the built-in includes (§11.7). Repeatable; searched in order. |
 | `-D NAME=VALUE` | Give `NAME ?= default` the value VALUE, and NAME to `.if`/`.ifdef`. `-D NAME` is `NAME=1`. Repeatable. |
 | `-o FILE` | The main output's file (default: `SOURCE.bin`, beside the source). |
 | `-o BANK=FILE` | The file of the output of `.bank BANK` (default: `SOURCE-BANK.bin`). |
@@ -275,8 +277,8 @@ the `.usage` lines, how to start the program. `-I` reaches the assembler as with
 same into a file, to send later or keep:
 
 ```sh
-sde put -I ~/Calc-U-SDK/machines/pc1600/include hello.asm        # assembled, then sent
-sde convert -I ~/Calc-U-SDK/machines/pc1403/include game.asm     # game.tap
+sde put hello.asm               # assembled, then sent
+sde convert game.asm            # game.tap
 ```
 
 **Send the binary.** For a `.bin`, give sde the machine (`-d`), the load address and, for a program that should
@@ -795,7 +797,13 @@ are errors. The bytes `.ds` writes count as written (a later `.org` cannot put o
 ### 11.7 `.include` and `.incbin`
 
 `.include "file"` reads another source in place of the line. It is looked for beside the including file, then in
-the `-I` folders in order. Includes nest; a file included twice is read twice (its constants may repeat with
+the `-I` folders in order, then among the **built-in includes**: cuasm holds each machine's include file
+(`PC1403.inc`; `PC1500.inc`, `PC1500-A01/-A03/-A04.inc`, `CE150.inc`, `CE158.inc`; `PC1600.inc`,
+`PC1600-NEW/-OLD.inc`, `PC1600-LH5803.inc`, `PC1600-LH5803-NEW/-OLD.inc`), so a program that includes one assembles
+wherever cuasm runs, in sde and in Calc-U too. A file of the same name beside the source or in a `-I` folder wins. A
+built-in file is named `<cuasm>/PC1600.inc` in messages and the debug info. `cuasm include` lists them, `cuasm
+include NAME` writes one to stdout, `cuasm include --export DIR` writes all as `DIR/MACHINE/include/NAME` (the SDK's
+layout). Includes nest; a file included twice is read twice (its constants may repeat with
 the same value, its macros with the same text); a file that includes itself is an error.
 
 `.incbin "file" [, offset [, length]]` writes a file's bytes, all of them or a part:

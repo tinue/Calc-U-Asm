@@ -16,10 +16,13 @@ usage: cuasm [options] SOURCE.asm
        cuasm convert --from sc61|sdas|tasm|zasm IN.asm [-o OUT.asm]   (default output: stdout)
        cuasm disasm --cpu CPU IN.bin [--org A] [--from A] [--to B] [--names FILE]… [--data A-B]…
                     [--json [--at A,B,…]] [-o OUT.asm]                  (default output: stdout)
+       cuasm include [NAME | --export DIR]    the built-in includes: list them, write one to stdout, or
+                                              write all as DIR/MACHINE/include/NAME
 
 options:
   --cpu NAME          the CPU when the source has no .cpu (none)
-  -I DIR              look for includes in DIR as well (after the including file's directory)
+  -I DIR              look for includes in DIR as well (after the including file's directory, before
+                      the built-in includes: `cuasm include` lists them)
   -D NAME=VALUE       set a `NAME ?= default` constant, and NAME for .if/.ifdef; -D NAME is NAME=1
   -o FILE             the main output's file (default: SOURCE.bin, beside the source)
   -o BANK=FILE        the file of bank BANK (default: SOURCE-BANK.bin)
@@ -70,7 +73,10 @@ impl FsResolver {
 
 impl Resolver for FsResolver {
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
-        let found = self.find(from, path)?;
+        let found = match self.find(from, path) {
+            Ok(found) => found,
+            Err(e) => return from.and_then(|_| cuasm::builtin_include(path)).ok_or(e),
+        };
         let bytes = std::fs::read(&found).map_err(|e| e.to_string())?;
         let text = String::from_utf8(bytes).map_err(|_| format!("{found} is not UTF-8 text"))?;
         Ok(SourceText { path: found, text })
@@ -171,6 +177,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
     match argv.first().map(String::as_str) {
         Some("convert") => return convert(&argv[1..]),
         Some("disasm") => return disasm::run(&argv[1..]),
+        Some("include") => return include(&argv[1..]),
         _ => {}
     }
     let Some(a) = parse_args(argv)? else { return Ok(ExitCode::SUCCESS) };
@@ -189,6 +196,31 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
     };
     for f in &files.files {
         write(Path::new(&f.path), &f.bytes)?;
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// `cuasm include [NAME | --export DIR]`: the built-in includes.
+fn include(argv: &[String]) -> Result<ExitCode, String> {
+    match argv {
+        [] => {
+            for b in cuasm::builtin_includes() {
+                println!("{:<8} {:<22} {:>7} bytes", b.machine, b.name, b.text.len());
+            }
+        }
+        [flag, dir] if flag == "--export" => {
+            for b in cuasm::builtin_includes() {
+                let folder = Path::new(dir).join(b.machine).join("include");
+                std::fs::create_dir_all(&folder).map_err(|e| format!("cannot create {}: {e}", folder.display()))?;
+                write(&folder.join(b.name), b.text.as_bytes())?;
+            }
+        }
+        [flag] if flag == "--export" => return Err("--export needs a value".into()),
+        [name] if !name.starts_with('-') => match cuasm::builtin_include(name) {
+            Some(s) => print!("{}", s.text),
+            None => return Err(format!("{name} is no built-in include (`cuasm include` lists them)")),
+        },
+        _ => return Err("usage: cuasm include [NAME | --export DIR]".into()),
     }
     Ok(ExitCode::SUCCESS)
 }

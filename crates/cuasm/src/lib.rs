@@ -7,6 +7,7 @@
 //! `docs/syntax.md` (the disassembler's rules in its §12).
 
 mod asm;
+mod builtin;
 pub mod convert;
 pub mod cpu;
 mod diag;
@@ -27,6 +28,7 @@ mod tests;
 
 use std::collections::HashMap;
 
+pub use builtin::{BUILTIN_DIR, BuiltinInclude, builtin_include, builtin_includes, is_builtin_path};
 pub use diag::{Diagnostic, Note, Severity, SourceId, Span};
 pub use disasm::{Flow, Insn, Names, Need, NoNames, decode, render};
 pub use expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
@@ -57,7 +59,8 @@ pub trait Resolver {
     fn load_binary(&mut self, from: Option<&str>, path: &str) -> Result<(String, Vec<u8>), String>;
 }
 
-/// Files held in memory, looked up relative to the including file's directory first, then as given.
+/// Files held in memory, looked up relative to the including file's directory first, then as given, then among
+/// the built-in includes ([`builtin_include`]).
 #[derive(Default, Clone, Debug)]
 pub struct MemResolver {
     pub files: HashMap<String, Vec<u8>>,
@@ -92,7 +95,10 @@ impl MemResolver {
 
 impl Resolver for MemResolver {
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
-        let (p, bytes) = self.find(from, path)?;
+        let (p, bytes) = match self.find(from, path) {
+            Ok(found) => found,
+            Err(e) => return from.and_then(|_| builtin_include(path)).ok_or(e),
+        };
         let text = String::from_utf8(bytes.clone()).map_err(|_| format!("{path} is not UTF-8 text"))?;
         Ok(SourceText { path: p, text })
     }
@@ -121,6 +127,7 @@ pub fn dir_of(p: &str) -> &str {
 
 /// Where a file-system resolver looks for `path`, in order (the CLI's and the WASM build's search): as given when
 /// absolute or for the main source (`from` None), else beside the including file, then in each `-I` directory.
+/// When none holds it, an `.include` takes the built-in file of that name ([`builtin_include`]).
 /// Paths use `/`; a relative one is relative to the working directory.
 pub fn search_paths(from: Option<&str>, path: &str, include_dirs: &[String]) -> Vec<String> {
     let path = path.replace('\\', "/");
