@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.9.1] - work in progress
+- **`cuasm convert --from zasm`** converts `#define NAME value` (to `NAME ?= value`), a `#code` in each branch of
+  an `#if`, and a segment name with a `.` (`#code M.BIN, A`), as the Zasm online assembler's PC-1600 programs write.
 
 ## [0.9.0] - 2026-12-08
 - **Plain binaries only:** cuasm writes each output as its bytes, without a header or tape; `sde` makes the file the

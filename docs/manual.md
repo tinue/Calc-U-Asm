@@ -497,8 +497,9 @@ What changed: `equ` became `=`, `0050H` became `0x0050`, labels got their colon,
   body become macros or are inlined, as TASM does; `a \ b` statements one per line; `.TEXT`, `.FILL`, `.MSFIRST`/
   `.LSFIRST`; TASM's `VEJ (C4)` becomes `vej 0xC4`. An expression that TASM groups left to right but C would not
   (`a + b * c`) is refused: add parentheses in the TASM source. TASM's `SCF` is refused.
-- **zasm:** `equ`/`defl` become `=`; `defb`/`defm`/`defw`/`defs` become `.db`/`.dw`/`.ds`; `#target`/`#code`
-  become `.cpu`/`.org`/`.bank`; zasm's fill byte (0x00 under `#target bin|ram`) is written out; a far-call macro
+- **zasm:** `equ`/`defl` become `=`, `#define NAME value` becomes `NAME ?= value` (so `-D` picks it);
+  `defb`/`defm`/`defw`/`defs` become `.db`/`.dw`/`.ds`; `#target`/`#code` become `.cpu`/`.org`/`.bank` (a `#code`
+  in each branch of an `#if` too); zasm's fill byte (0x00 under `#target bin|ram`) is written out; a far-call macro
   of the PC-1600 includes becomes a banked constant and its calls `farcall NAME` (§13). zasm's own operator
   precedence differs from C's: an ambiguous chain is refused.
 
