@@ -17,7 +17,9 @@
 //! - **`#` directives.** `#target bin|rom|ram` gives `.cpu z80`; `#code NAME, A` becomes `.org A`, and
 //!   `#code NAME, A, S` becomes `.bank NAME, base=A, size=S` (with `fill=0x00` under bin/ram); a second `#code` is
 //!   refused (cuasm writes each bank to its own file). `#include`, `#insert`, `#assert`, `#if`, `#elif`, `#else`,
-//!   `#endif` and `#end` become `.include`, `.incbin`, `.assert`, `.if` … and the end.
+//!   `#endif` and `#end` become `.include`, `.incbin`, `.assert`, `.if` … and the end; a `#code` in each branch
+//!   of an `#if` is a first one. `#define NAME value` (zasm's `NAME:: equ value`) becomes `NAME ?= value`, which
+//!   `-D` may set. A segment name may hold `.` (`#code M.BIN, A`) where only `.org` is written.
 //! - **Data.** As zasm reads a `defb` item: a string of one character is a number (`'A'+1`), a longer one bytes,
 //!   with zasm's `"AB"+0x80` on the last byte; a word `$hhhh` (more than two digits) or `hhhhH` (more than three
 //!   characters) is a run of hex bytes (`defb 1234H` writes 12 34). zasm strings have no escapes.
@@ -37,7 +39,7 @@
 //!   `*`, `&&` with `||`), so an unparenthesised chain that the two would group differently is refused: add the
 //!   parentheses in the zasm source first.
 //!
-//! Everything else (`#data`, `#local`, `#define`, `#charset`, `?:`, `min()`, `defined()`, `$$`, reusable labels
+//! Everything else (`#data`, `#local`, `#define` without a value or with arguments, `#charset`, `?:`, `min()`, `defined()`, `$$`, reusable labels
 //! `1$`, names with `.` …) is refused with its place.
 
 use std::collections::HashMap;
@@ -526,6 +528,9 @@ struct State {
     fill: Fill,
     /// The first `org` or `#code` seen: a later `org` leaves a gap.
     placed: bool,
+    /// The open `if`s: `placed` at the `if`, and whether a branch so far placed code. Each branch starts from the
+    /// first, so a `#code` in each of `#if` … `#else` is a first one.
+    conds: Vec<(bool, bool)>,
     /// `end` seen: the rest is ignored.
     ended: bool,
     /// Inside a macro: its tag character and parameters.
@@ -561,6 +566,24 @@ const BYTES: [&str; 8] = ["defb", "db", "byte", "defm", "dm", "text", "ascii", "
 impl State {
     fn fill_byte(&self) -> &'static str {
         if self.fill == Fill::Zero { "0x00" } else { "0xFF" }
+    }
+
+    /// Keeps `placed` per branch of an `if` (`w` is `if`, `elif`, `else` or `endif`).
+    fn branch(&mut self, w: &str) {
+        match w {
+            "if" => self.conds.push((self.placed, false)),
+            "elif" | "else" => {
+                if let Some((at_if, any)) = self.conds.last_mut() {
+                    *any |= self.placed;
+                    self.placed = *at_if;
+                }
+            }
+            _ => {
+                if let Some((_, any)) = self.conds.pop() {
+                    self.placed |= any;
+                }
+            }
+        }
     }
 
     /// `.cpu z80` before the statement that places code, when not yet written.
@@ -639,9 +662,14 @@ impl State {
                 };
                 Stmt::new(".ds", if parts.len() == 1 && self.fill == Fill::Ff { n } else { format!("{n}, {f}") }, col)
             }
-            "if" | "elif" => Stmt::new(format!(".{d}"), one(b, s, e, op)?, col),
+            "if" | "elif" => {
+                let c = one(b, s, e, op)?;
+                self.branch(d);
+                Stmt::new(format!(".{d}"), c, col)
+            }
             "else" | "endif" => {
                 none()?;
+                self.branch(d);
                 Stmt::new(format!(".{d}"), "", col)
             }
             "endm" => {
@@ -723,7 +751,7 @@ impl State {
                 }
                 let parts = split(b, col, e, ',');
                 let name = text(b, parts[0].0, parts[0].1).trim().to_string();
-                if !is_name(&name) {
+                if name.is_empty() || !name.chars().all(is_word) {
                     return Err((col, "`#code` needs a segment name".into()));
                 }
                 let mut args = Vec::new();
@@ -737,6 +765,14 @@ impl State {
                 self.cpu_line();
                 match &args[..] {
                     [a] => Stmt::new(".org", a.clone(), 0),
+                    [_, _] if !is_name(&name) => {
+                        return Err((
+                            col,
+                            format!(
+                                "`{name}` is not converted as a bank name: cuasm names hold letters, digits and `_`"
+                            ),
+                        ));
+                    }
                     [a, size] => {
                         let fill = if self.fill == Fill::Zero { ", fill=0x00" } else { "" };
                         Stmt::new(".bank", format!("{name}, base={a}, size={size}{fill}"), 0)
@@ -753,11 +789,16 @@ impl State {
                 Stmt::new(if w == "include" { ".include" } else { ".incbin" }, format!("\"{f}\""), col)
             }
             "assert" => Stmt::new(".assert", one(b, col, e, "#assert")?, col),
-            "if" | "elif" => Stmt::new(format!(".{w}"), one(b, col, e, &format!("#{w}"))?, col),
+            "if" | "elif" => {
+                let c = one(b, col, e, &format!("#{w}"))?;
+                self.branch(&w);
+                Stmt::new(format!(".{w}"), c, col)
+            }
             "else" | "endif" => {
                 if col < e {
                     return Err((col, format!("`#{w}` takes no operand")));
                 }
+                self.branch(&w);
                 Stmt::new(format!(".{w}"), "", col)
             }
             "end" => {
@@ -955,6 +996,7 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
         target: false,
         fill: Fill::Ff,
         placed: false,
+        conds: Vec::new(),
         ended: false,
         mac: None,
         macros: HashMap::new(),
@@ -1107,6 +1149,10 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
         return Ok(false);
     }
     if b[i0] == '#' {
+        if let Some(line) = define(b, i0, c)? {
+            out.push(line);
+            return Ok(false);
+        }
         let r = st.directive(b, i0, c, ln)?;
         let cpu_first = cpu_due(st, out);
         out.push(match r {
@@ -1235,6 +1281,33 @@ fn line(st: &mut State, raw: &[char], out: &mut Vec<String>, ln: &mut Line) -> R
         out.push(layout(&head, "", "", "", 0, b, c));
     }
     Ok(cpu_first)
+}
+
+/// `#define NAME value` (zasm's `NAME:: equ value`) as `NAME ?= value`, which `-D` may set, `b[i]` the `#`; `None` for another `#` line.
+fn define(b: &[char], i: usize, c: usize) -> Res<Option<String>> {
+    let ws = skip_ws(b, i + 1, c);
+    let we = word_end(b, ws, c);
+    if !text(b, ws, we).eq_ignore_ascii_case("define") {
+        return Ok(None);
+    }
+    let ns = skip_ws(b, we, c);
+    let ne = word_end(b, ns, c);
+    let name = text(b, ns, ne);
+    if !is_name(&name) {
+        return Err((ns, "`#define` needs a name: cuasm names hold letters, digits and `_`".into()));
+    }
+    if Z80.is_register(&name) {
+        return Err((ns, format!("`{name}` is a register or condition name in cuasm: rename the constant")));
+    }
+    if b.get(ne) == Some(&'(') {
+        return Err((ne, "a `#define` with arguments is not converted".into()));
+    }
+    let vs = skip_ws(b, ne, c);
+    if vs == c {
+        return Err((ne, "a `#define` without a value is not converted".into()));
+    }
+    let value = one(b, vs, c, "#define")?;
+    Ok(Some(layout(&format!("{}{name}", text(b, 0, i)), " ", "?=", &value, 0, b, c)))
 }
 
 /// zasm's pseudo-instruction names (without the `.`), which zasm takes as a label in column 1.
@@ -1429,6 +1502,37 @@ mod tests {
         assert_eq!(
             refused("#code A, 0\n#code B, 0"),
             "2:1: a second code segment is not converted (cuasm writes each `.bank` to a file of its own)"
+        );
+        assert_eq!(
+            refused(
+                "#if 1
+#code A, 0
+#endif
+#code B, 0"
+            ),
+            "4:1: a second code segment is not converted (cuasm writes each `.bank` to a file of its own)"
+        );
+        assert_eq!(refused("#define X"), "1:10: a `#define` without a value is not converted");
+        assert_eq!(refused("#define F(a) a"), "1:10: a `#define` with arguments is not converted");
+        assert_eq!(
+            refused("#code M.BIN, 0, 100H"),
+            "1:7: `M.BIN` is not converted as a bank name: cuasm names hold letters, digits and `_`"
+        );
+    }
+
+    /// As the Zasm online assembler's PC-1600 programs write a header that a switch takes away.
+    #[test]
+    fn define_and_code_per_branch() {
+        let src = concat!(
+            "#target bin\n#define START $80C5 ; s\n#define HEADER 1\n#if HEADER = 1\n#code M.BIN,START-16\n",
+            "\tdefb $FF\n#else\n#code M.BIN,START\n#endif\n\tret\n\torg START+10H\n",
+        );
+        assert_eq!(
+            conv(src),
+            concat!(
+                ".cpu z80\nSTART ?= 0x80C5     ; s\nHEADER ?= 1\n.if HEADER == 1\n.org START-16\n\t.db  0xFF\n",
+                ".else\n.org START\n.endif\n\tret\n\t.ds (START+0x10) - $, 0x00\n",
+            )
         );
     }
 }

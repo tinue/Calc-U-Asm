@@ -16,7 +16,7 @@ sends a program to a real machine, as a tape or with the header the machine load
 
 ## An example
 
-A PC-1600 program, `hello.asm`. The names of the ROM routines come from the SDK's `PC1600.inc`:
+A PC-1600 program, `hello.asm`. The names of the ROM routines come from `PC1600.inc`, built into cuasm:
 
 ```asm
 ; HELLO, WORLD! on the PC-1600's display, until a key is pressed.
@@ -41,7 +41,7 @@ hello:  .db  "HELLO, WORLD!", 0
 ```
 
 ```sh
-cuasm --list -I <SDK>/machines/pc1600/include hello.asm
+cuasm --list hello.asm
 ```
 
 ```mermaid
@@ -55,7 +55,7 @@ flowchart LR
 `hello.bin` holds the program's 34 bytes and nothing else. To run it on a PC-1600, sde sends the source:
 
 ```sh
-sde put -I <SDK>/machines/pc1600/include hello.asm
+sde put hello.asm
 ```
 
 sde assembles it with the cuasm library and sends it as a PC-1600 file, load address C0C5 from `.org`, run address

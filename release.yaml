@@ -16,7 +16,7 @@ version:
   preset: cargo
 
 next:
-  bump: minor
+  bump: patch
   after_bump: ["cargo check --quiet"]   # refreshes Cargo.lock
   extra_files: [Cargo.lock]
 
@@ -65,6 +65,10 @@ checks:
   # .dbg.json files are current, and nothing in the checkout changes
   - export CUASM=$PWD/target/release/cuasm && cd "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1403/PC-1403-ROM-Dev" && python3 disasm/tools/sc61860.py all --verify && python3 disasm/tools/export-inc.py --check && git diff --exit-code
   - export CUASM=$PWD/target/release/cuasm && cd "${CUASM_SHARP:-$HOME/Development/sharp}/PC-1600/PC-1600-ROM-Dev" && tools/regenerate-disasm.sh && tools/export-inc-lh5801.py --check && tools/check-inc-lh5801.py --sources disasm/rom disasm/rom/*/*LH5803*.inc disasm/rom/pc1500/*.inc disasm/rom/ce15*/*.inc && git diff --exit-code
+
+  # The built-in includes (crates/cuasm/include/) are the ROM-Dev includes just checked, and the SDK's templates
+  # assemble without -I
+  - python3 oracle/includes.py
 
 release:
   # The SHA-1 mirror sharpdx builds from follows every release and pre-release: a moved -pre tag

@@ -63,7 +63,10 @@ impl Assembly {
         // Side files go beside the main binary when -o names it, else beside the source.
         let side_base = strip_extension(opts.main_out.as_deref().unwrap_or(&source)).to_string();
         let debug_dir = absolute(dir_of(&side_base));
-        let debug_path = |p: &str| relative_path(&absolute(p), &debug_dir);
+        // A built-in include (`<cuasm>/NAME.inc`) is named as it is: it is in no directory.
+        let debug_path = |p: &str| {
+            if crate::is_builtin_path(p) { p.to_string() } else { relative_path(&absolute(p), &debug_dir) }
+        };
         let source_dir = dir_of(&source);
 
         let mut out = Files::default();

@@ -424,3 +424,31 @@ fn disasm_round_trips_real_images() {
         disasm_round_trip(&d, cpu, org, &image, &[]);
     }
 }
+
+#[test]
+fn builtin_includes() {
+    let d = workdir("builtin");
+    // Assembles without the SDK; the debug info names the built-in file as it is.
+    std::fs::write(d.join("p.asm"), ".cpu z80\n.machine pc1600\n.include \"PC1600.inc\"\n.org 0xC0C5\ncall CLS\n")
+        .unwrap();
+    let (code, err) = cuasm(&d, &["--debug", "p.asm"]);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(std::fs::read(d.join("p.bin")).unwrap(), [0xCD, 0x12, 0x01]);
+    let dbg = std::fs::read_to_string(d.join("p.dbg.json")).unwrap();
+    assert!(dbg.contains("\"path\": \"<cuasm>/PC1600.inc\""), "{dbg}");
+    // `cuasm include` lists them, writes one, exports all in the SDK's layout.
+    let (code, list, _) = cuasm_out(&d, &["include"]);
+    assert_eq!((code, list.lines().count()), (0, 13), "{list}");
+    assert!(list.lines().any(|l| l.starts_with("pc1600   PC1600.inc ")), "{list}");
+    let (code, text, _) = cuasm_out(&d, &["include", "PC1403.inc"]);
+    assert_eq!(code, 0);
+    assert_eq!(text, cuasm::builtin_include("PC1403.inc").unwrap().text);
+    let (code, _, err) = cuasm_out(&d, &["include", "--export", "sdk"]);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(
+        std::fs::read_to_string(d.join("sdk/pc1600/include/PC1600-NEW.inc")).unwrap(),
+        cuasm::builtin_include("PC1600-NEW.inc").unwrap().text
+    );
+    let (code, _, err) = cuasm_out(&d, &["include", "PC9999.inc"]);
+    assert_eq!(code, 2, "{err}");
+}

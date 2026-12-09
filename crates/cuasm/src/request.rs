@@ -8,7 +8,9 @@
 //!
 //! Sources come through a callback `read(path)` with an absolute path. It returns the file's bytes, or nothing when
 //! there is no such file; the extension answers from an open editor first, then from the disk. The search order is
-//! the CLI's ([`crate::search_paths`]).
+//! the CLI's ([`crate::search_paths`]). An `.include` that no file answers takes cuasm's built-in file of that name
+//! (`PC1600.inc` …, [`crate::builtin_include`]): its path is `<cuasm>/NAME.inc` wherever a path is answered
+//! (`file`, `sources`, `includes[].path`, the debug info), not absolute, and not for the host to read.
 //!
 //! Request: `{"source": "/abs/main.asm", "cwd": "/abs", "cpu": null, "defines": ["NAME=1"], "include_dirs": [],
 //! "max_errors": 100, "warn_size": false, "warn_cross_bank": true, "out": null, "bank_outs": [["B", "b.bin"]],
@@ -116,7 +118,10 @@ impl CallbackResolver<'_> {
 
 impl Resolver for CallbackResolver<'_> {
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
-        let (found, bytes) = self.find(from, path)?;
+        let (found, bytes) = match self.find(from, path) {
+            Ok(found) => found,
+            Err(e) => return from.and_then(|_| crate::builtin_include(path)).ok_or(e),
+        };
         let text = String::from_utf8(bytes).map_err(|_| format!("{found} is not UTF-8 text"))?;
         Ok(SourceText { path: found, text })
     }
@@ -159,7 +164,10 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     let asm = crate::assemble(&source, &mut resolver, &opts);
     let diags: Vec<Diagnostic> = asm.diagnostics.clone();
     let mut rendered = asm.render_diagnostics();
-    let absolute = |id: u32| asm.sources.get(id as usize).map(|s| normalize_path(&join_path(&cwd, &s.path)));
+    // A path from cwd; a built-in include's (`<cuasm>/…`) as it is.
+    let host_path =
+        |p: &str| if crate::is_builtin_path(p) { p.to_string() } else { normalize_path(&join_path(&cwd, p)) };
+    let absolute = |id: u32| asm.sources.get(id as usize).map(|s| host_path(&s.path));
     let place = |s: Option<Span>| match s {
         Some(s) => json!({"file": absolute(s.source), "line": s.line, "col": s.col, "len": s.len}),
         None => json!({"file": null, "line": null, "col": null, "len": null}),
@@ -223,7 +231,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
         .iter()
         .map(|i| {
             let mut v = editor_place(i.span);
-            v["path"] = json!(normalize_path(&join_path(&cwd, &i.path)));
+            v["path"] = json!(host_path(&i.path));
             v["binary"] = json!(i.binary);
             v
         })
@@ -380,6 +388,30 @@ mod tests {
             (file(i), i["line"].as_i64(), i["col"].as_i64(), i["len"].as_i64(), i["path"].as_str()),
             ("/w/main.asm".to_string(), Some(2), Some(10), Some(7), Some("/w/x.inc"))
         );
+    }
+
+    fn decode64(s: &str) -> Vec<u8> {
+        const A: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let bits: Vec<u8> =
+            s.bytes().filter(|&c| c != b'=').map(|c| A.iter().position(|&a| a == c).unwrap() as u8).collect();
+        bits.chunks(4)
+            .flat_map(|c| {
+                let n = c.iter().enumerate().fold(0u32, |n, (i, &v)| n | (v as u32) << (18 - 6 * i));
+                n.to_be_bytes()[1..c.len()].to_vec()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn builtin_include_through_the_callback() {
+        let src = ".cpu z80\n.machine pc1600\n.include \"PC1600.inc\"\n.org 0xC0C5\ncall CLS\n";
+        let a = call(json!({"source": "/w/p.asm", "debug": true}), &[("/w/p.asm", src)]);
+        assert_eq!(a["exit"], 0, "{a}");
+        assert_eq!(a["sources"][1], "<cuasm>/PC1600.inc");
+        assert_eq!(a["includes"][0]["path"], "<cuasm>/PC1600.inc");
+        let dbg = a["files"].as_array().unwrap().iter().find(|f| f["path"].as_str().unwrap().ends_with(".dbg.json"));
+        let dbg = String::from_utf8(decode64(dbg.unwrap()["base64"].as_str().unwrap())).unwrap();
+        assert!(dbg.contains("\"path\": \"<cuasm>/PC1600.inc\""), "{dbg}");
     }
 
     #[test]

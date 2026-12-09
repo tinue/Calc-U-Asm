@@ -100,7 +100,7 @@ defined: `LEN = $ - TEXT`.
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
 | `.bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]` | Starts or continues an output with its own address space (§6). |
 | `.phase ADDR` / `.dephase` | Assemble for run address ADDR while the bytes continue at the load position. No `.org` or `.bank` inside. |
-| `.include "file"` | Text include, nested. A file included again is read and assembled again (its constants may repeat, §5); a file that includes itself, directly or through others still open, is an error. Looked up beside the including file, then in `-I` folders. |
+| `.include "file"` | Text include, nested. A file included again is read and assembled again (its constants may repeat, §5); a file that includes itself, directly or through others still open, is an error. Looked up beside the including file, then in `-I` folders, then among the built-in includes (below). |
 | `.incbin "file" [, offset [, len]]` | The file's bytes. |
 | `.db` (`.byte`) | Bytes: a comma-separated list of at least one item; each an expression (a byte field) or a string. |
 | `.dw` (`.word`) | 16-bit words in the CPU's byte order: a comma-separated list of at least one expression. |
@@ -116,6 +116,13 @@ defined: `LEN = $ - TEXT`.
 A constant may be defined again with the same value (an include read twice); another value is an error. Values are
 compared once evaluated, so `A = B + 1` twice is fine wherever `B` is defined, and so is `A = 3` after `A = 1 + 2`.
 `-D NAME=…` for a constant defined with `=` is an error; a `-D` no `?=` uses is a warning.
+
+**Built-in includes.** cuasm holds the machines' include files: `PC1403.inc`; `PC1500.inc`, `PC1500-A01.inc`,
+`PC1500-A03.inc`, `PC1500-A04.inc`, `CE150.inc`, `CE158.inc`; `PC1600.inc`, `PC1600-NEW.inc`, `PC1600-OLD.inc`,
+`PC1600-LH5803.inc`, `PC1600-LH5803-NEW.inc`, `PC1600-LH5803-OLD.inc` (the ROMs' names, as Calc-U-SDK has them in
+`machines/*/include/`). An `.include` of a bare file name that neither the including file's folder nor a `-I`
+folder holds takes the built-in file of that name, the name compared without case. Its path, in messages and the
+debug info, is `<cuasm>/NAME.inc`: no file system's. `.incbin` takes no built-in file.
 
 Not in the language: macro loops (`.rept`, `.irp`), `.area`, `.globl`, relocation, `.end`, `.list`/`.nolist`, `.align`.
 

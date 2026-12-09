@@ -984,3 +984,35 @@ fn relative_paths() {
     assert_eq!(relative_path("src/x.asm", "src"), "x.asm");
     assert_eq!(relative_path("x.asm", "/a"), "x.asm"); // no shared root: as it is
 }
+
+#[test]
+fn builtin_includes_come_last() {
+    // Nothing on disk: the built-in file, named `<cuasm>/…`, in any case.
+    for name in ["PC1600.inc", "pc1600.INC"] {
+        let a = asm(&format!(".cpu z80\n.include \"{name}\"\n.org 0\n.dw CLS\n"));
+        assert!(a.ok(), "{}", a.render_diagnostics());
+        assert_eq!(a.outputs[0].bytes, [0x12, 0x01]);
+        assert_eq!(a.sources[1].path, "<cuasm>/PC1600.inc");
+    }
+    // A file of that name beside the source wins.
+    let a = asm_with(
+        &[("main.asm", ".cpu z80\n.include \"PC1600.inc\"\n.org 0\n.dw CLS\n"), ("PC1600.inc", "CLS = 0x1234\n")],
+        &Options::default(),
+    );
+    assert_eq!((a.outputs[0].bytes.as_slice(), a.sources[1].path.as_str()), ([0x34, 0x12].as_slice(), "PC1600.inc"));
+    // Not for .incbin, nor for a path, nor for a name that is no built-in.
+    for src in [".incbin \"PC1600.inc\"\n", ".include \"x/PC1600.inc\"\n", ".include \"PC9999.inc\"\n"] {
+        let a = asm(&format!(".cpu z80\n.org 0\n{src}"));
+        assert!(!a.ok(), "{src}");
+    }
+    // Every built-in assembles on its own under its machine's CPU.
+    for b in crate::builtin_includes() {
+        let cpu = match b.machine {
+            "pc1403" => "sc61860",
+            "pc1600" if !b.name.contains("LH5803") => "z80",
+            _ => "lh5801",
+        };
+        let a = asm(&format!(".cpu {cpu}\n.include \"{}\"\n", b.name));
+        assert!(a.ok(), "{}: {}", b.name, a.render_diagnostics());
+    }
+}
