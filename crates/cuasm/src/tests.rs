@@ -429,7 +429,7 @@ fn cross_bank_warning() {
         "bank B09 refers to B08:P directly, and the two banks share addresses; use the slot or stub"
     );
     assert_eq!(w[0].span.unwrap().line, 7);
-    let opts = Options { warnings: crate::Warnings { cross_bank: false, ..Default::default() }, ..Default::default() };
+    let opts = Options { warnings: crate::Warnings { cross_bank: false }, ..Default::default() };
     let src = ".cpu test8\n.bank B08\n.org 0x4000\nP: nop\n.bank B09\n.org 0x4000\njp P";
     assert!(asm_with(&[("m.asm", src)], &opts).diagnostics.is_empty());
     // Banks at different addresses do not warn.

@@ -13,7 +13,7 @@
 //! (`file`, `sources`, `includes[].path`, the debug info), not absolute, and not for the host to read.
 //!
 //! Request: `{"source": "/abs/main.asm", "cwd": "/abs", "cpu": null, "defines": ["NAME=1"], "include_dirs": [],
-//! "max_errors": 100, "warn_size": false, "warn_cross_bank": true, "out": null, "bank_outs": [["B", "b.bin"]],
+//! "max_errors": 100, "warn_cross_bank": true, "out": null, "bank_outs": [["B", "b.bin"]],
 //! "list": false, "sym": false, "debug": true, "files": true}`; only `source` is required, `cwd` takes relative paths
 //! (default: the source's directory). `"machine"`, `"mem"`, `"mem1"`, `"mem2"` (comma lists, `"none"` for no
 //! module) stand in for the source's `.machine` and slot directives, as `--machine` and `--mem…` do.
@@ -64,7 +64,6 @@ struct Request {
     defines: Vec<String>,
     include_dirs: Vec<String>,
     max_errors: Option<usize>,
-    warn_size: Option<bool>,
     warn_cross_bank: Option<bool>,
     out: Option<String>,
     bank_outs: Vec<(String, String)>,
@@ -163,7 +162,6 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     if let Some(m) = req.max_errors {
         opts.max_errors = m;
     }
-    opts.warnings.size = req.warn_size.unwrap_or(opts.warnings.size);
     opts.warnings.cross_bank = req.warn_cross_bank.unwrap_or(opts.warnings.cross_bank);
     let want_files = req.files.unwrap_or(true);
     if let Some(f) = &req.formats {

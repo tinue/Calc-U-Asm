@@ -46,7 +46,6 @@ options:
   --list              also write SOURCE.lst
   --sym               also write SOURCE.sym (`.SYMBOLS:` table)
   --debug             also write SOURCE.dbg.json (calcu-asm-debug)
-  -W size             notes where a shorter instruction would do
   -Wno-cross-bank     no warning for references between banks that share addresses
   --max-errors N      stop reporting after N errors (100)
   -h, --help          this text
@@ -181,11 +180,9 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             _ if arg.starts_with("-W") => {
                 let w = value(&mut i, "-W", &arg[2..])?;
                 match w.as_str() {
-                    "size" => a.opts.warnings.size = true,
-                    "no-size" => a.opts.warnings.size = false,
                     "cross-bank" => a.opts.warnings.cross_bank = true,
                     "no-cross-bank" => a.opts.warnings.cross_bank = false,
-                    _ => return Err(format!("unknown warning -W{w}; known: size, cross-bank (and no-…)")),
+                    _ => return Err(format!("unknown warning -W{w}; known: cross-bank, no-cross-bank")),
                 }
             }
             _ if arg.starts_with('-') && arg.len() > 1 => return Err(format!("unknown option {arg}")),

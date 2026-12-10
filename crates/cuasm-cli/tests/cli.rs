@@ -85,6 +85,9 @@ fn usage_errors_exit_2() {
     assert_eq!(cuasm(&d, &[]).0, 2);
     assert_eq!(cuasm(&d, &["-D", "X=)", "a.asm"]).0, 2);
     assert_eq!(cuasm(&d, &["--version"]).0, 0);
+    let (code, err) = cuasm(&d, &["-W", "size", "a.asm"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("unknown warning -Wsize; known: cross-bank, no-cross-bank"), "{err}");
     let (code, err) = cuasm(&d, &["missing.asm"]);
     assert_eq!(code, 1);
     assert!(err.contains("cannot read missing.asm"), "{err}");

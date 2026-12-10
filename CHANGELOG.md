@@ -22,6 +22,8 @@
   makes its file for (they spoke of a loadable file, which cuasm no longer writes).
 - **"no form of `ld` takes these operands"** lists only the forms that take the first operand as written, when
   there are any, and at most 12 forms, then how many more (`ld (hl), (hl)` listed all 132 forms of `ld`).
+- **`-W size` and the request's `warn_size` are gone:** no check ever gave the notes they promised. `-W size` is now
+  an unknown warning, and a request with `warn_size` is refused.
 
 ## [0.9.1] - 2026-12-09
 - **Built-in includes:** cuasm holds the machines' include files (`PC1403.inc`, `PC1500.inc`, `PC1600.inc` and

@@ -31,9 +31,6 @@ Open items of cuasm. Items of the apps are in Calc-U's TODO files, the SDK's in 
 - **`.entry` and `.usage` in the JSON answer and `.dbg.json`:** neither carries them yet; add if a tool needs them.
 - **`release.yaml`** lost the ROM-Devs' cuasm checks when their `cuasm-gate*.py` went: add each ROM-Dev's cuasm
   verification (`CUASM=$PWD/target/release/cuasm …`).
-- **`-W size` does nothing:** the option is parsed (`Warnings::size`, the request's `warn_size`) but no check reads it,
-  so it never gives a note. Implement the notes (`call X` could be `cal`, `jp` could be `jr`, …) or drop the option;
-  the manual says it gives none.
 - **`cuasm disasm --help` and `cuasm convert --help`** answer "unknown option"; each should print the usage.
 - **`cuasm convert --from tasm` refuses TASM's `SCF`** (`tasm5801.tab` defines it as FB, `sec`); `CALL`/`RET` convert.
 

@@ -171,15 +171,13 @@ pub fn relative_path(path: &str, dir: &str) -> String {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Warnings {
-    /// "`call X` could be `cal`" and the like (`-W size`). Off by default.
-    pub size: bool,
     /// Code in one bank naming a label of another bank with an overlapping range (`-Wno-cross-bank`). On by default.
     pub cross_bank: bool,
 }
 
 impl Default for Warnings {
     fn default() -> Warnings {
-        Warnings { size: false, cross_bank: true }
+        Warnings { cross_bank: true }
     }
 }
 
