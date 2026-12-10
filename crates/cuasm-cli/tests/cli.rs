@@ -91,6 +91,26 @@ fn usage_errors_exit_2() {
 }
 
 #[test]
+fn an_input_not_read_exits_1() {
+    let d = workdir("input");
+    std::fs::write(d.join("x.bin"), [0u8; 4]).unwrap();
+    std::fs::write(d.join("empty.bin"), []).unwrap();
+    for (args, msg) in [
+        (&["disasm", "--cpu", "z80", "missing.bin"][..], "cannot read missing.bin"),
+        (&["disasm", "--cpu", "z80", "empty.bin"], "empty.bin is empty"),
+        (&["disasm", "--cpu", "z80", "--names", "missing.sym", "x.bin"], "cannot read missing.sym"),
+        (&["convert", "--from", "tasm", "missing.asm"], "cannot read missing.asm"),
+    ] {
+        let (code, err) = cuasm(&d, args);
+        assert_eq!(code, 1, "{args:?}");
+        assert!(err.contains(msg) && err.ends_with("cuasm: nothing written\n"), "{args:?}: {err}");
+    }
+    // A wrong command line stays 2.
+    assert_eq!(cuasm(&d, &["include", "a", "b"]).0, 2);
+    assert_eq!(cuasm(&d, &["include", "NOPE.inc"]).0, 2);
+}
+
+#[test]
 fn convert_from_sc61_then_assemble() {
     let d = workdir("convert");
     std::fs::write(

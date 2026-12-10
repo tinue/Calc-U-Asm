@@ -14,6 +14,8 @@ use cuasm::cpu::Cpu;
 use cuasm::disasm::{self, Flow, Insn, Need};
 use cuasm::json_str;
 
+use crate::Fail;
+
 /// Bytes per `.db` line.
 const DB_LINE: usize = 8;
 
@@ -533,15 +535,15 @@ fn text_out(a: &Args, image: &[u8], from: u32, to: u32, items: &[Item], names: &
 }
 
 /// `cuasm disasm --cpu C IN.bin …`
-pub fn run(argv: &[String]) -> Result<ExitCode, String> {
+pub fn run(argv: &[String]) -> Result<ExitCode, Fail> {
     let a = parse(argv)?;
-    let image = std::fs::read(&a.input).map_err(|e| format!("cannot read {}: {e}", a.input))?;
+    let image = std::fs::read(&a.input).map_err(|e| Fail::Input(format!("cannot read {}: {e}", a.input)))?;
     if image.is_empty() {
-        return Err(format!("disasm: {} is empty", a.input));
+        return Err(Fail::Input(format!("disasm: {} is empty", a.input)));
     }
     let last = a.org + image.len() as u32 - 1;
     if last > 0xFFFF {
-        return Err(format!("disasm: {} bytes at --org 0x{:04X} run past 0xFFFF", image.len(), a.org));
+        return Err(format!("disasm: {} bytes at --org 0x{:04X} run past 0xFFFF", image.len(), a.org).into());
     }
     let inside = |flag: &str, v: u32| {
         if v < a.org || v > last {
@@ -557,7 +559,7 @@ pub fn run(argv: &[String]) -> Result<ExitCode, String> {
     }
     let mut names = NameTable::default();
     for f in &a.names {
-        read_names(f, a.cpu, &mut names)?;
+        read_names(f, a.cpu, &mut names).map_err(Fail::Input)?;
     }
     let lookup = Lookup { table: &names, used: None };
     let text = if !a.at.is_empty() {

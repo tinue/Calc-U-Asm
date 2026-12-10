@@ -7,6 +7,25 @@ use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_pa
 
 mod disasm;
 
+/// Why a command failed, and so its exit code: an input it cannot read or use (1, as a source with errors), or the
+/// command line and everything else (2). A plain message is the second.
+enum Fail {
+    Input(String),
+    Usage(String),
+}
+
+impl From<String> for Fail {
+    fn from(e: String) -> Fail {
+        Fail::Usage(e)
+    }
+}
+
+impl From<&str> for Fail {
+    fn from(e: &str) -> Fail {
+        Fail::Usage(e.to_string())
+    }
+}
+
 const USAGE: &str = "\
 usage: cuasm [options] SOURCE.asm
        cuasm convert --from sc61|sdas|tasm|zasm IN.asm [-o OUT.asm]   (default output: stdout)
@@ -50,7 +69,9 @@ disasm (a linear sweep; the text reassembles to the image's bytes under the same
   Addresses are written as for -D: 0x4000, 16384. The text has `label:` lines, `insn ; AAAA  bytes` lines,
   and `NAME = 0x…` constants for names it uses outside the range or that fall inside an instruction.
 
-Diagnostics go to stderr as file:line:col: error|warning|note: message. Exit code 1 on any error.";
+Diagnostics go to stderr as file:line:col: error|warning|note: message.
+Exit code 0: done; 1: the input has errors or cannot be read, nothing written; 2: the command line is wrong, or
+a file cannot be written.";
 
 struct FsResolver {
     include_dirs: Vec<String>,
@@ -185,7 +206,7 @@ fn write(path: &Path, data: &[u8]) -> Result<(), String> {
     std::fs::write(path, data).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
-fn run(argv: &[String]) -> Result<ExitCode, String> {
+fn run(argv: &[String]) -> Result<ExitCode, Fail> {
     match argv.first().map(String::as_str) {
         Some("convert") => return convert(&argv[1..]),
         Some("disasm") => return disasm::run(&argv[1..]),
@@ -204,7 +225,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
     // The library decides every file (the WASM build gets the same), the CLI only writes them.
     let files = match asm.files(&a.source, &slashes(&cwd), &a.files) {
         Ok(f) => f,
-        Err(FilesError::Usage(e)) => return Err(e),
+        Err(FilesError::Usage(e)) => return Err(e.into()),
     };
     for f in &files.files {
         write(Path::new(&f.path), &f.bytes)?;
@@ -213,7 +234,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
 }
 
 /// `cuasm include [NAME | --export DIR]`: the built-in includes.
-fn include(argv: &[String]) -> Result<ExitCode, String> {
+fn include(argv: &[String]) -> Result<ExitCode, Fail> {
     match argv {
         [] => {
             for b in cuasm::builtin_includes() {
@@ -230,15 +251,15 @@ fn include(argv: &[String]) -> Result<ExitCode, String> {
         [flag] if flag == "--export" => return Err("--export needs a value".into()),
         [name] if !name.starts_with('-') => match cuasm::builtin_include(name) {
             Some(s) => print!("{}", s.text),
-            None => return Err(format!("{name} is no built-in include (`cuasm include` lists them)")),
+            None => return Err(format!("{name} is no built-in include (`cuasm include` lists them)").into()),
         },
-        _ => return Err("usage: cuasm include [NAME | --export DIR]".into()),
+        _ => return Err("include: write `cuasm include`, `cuasm include NAME` or `cuasm include --export DIR`".into()),
     }
     Ok(ExitCode::SUCCESS)
 }
 
 /// `cuasm convert --from DIALECT IN.asm [-o OUT.asm]`
-fn convert(argv: &[String]) -> Result<ExitCode, String> {
+fn convert(argv: &[String]) -> Result<ExitCode, Fail> {
     let (mut from, mut input, mut output) = (None, None, None);
     let mut i = 0;
     while i < argv.len() {
@@ -251,7 +272,7 @@ fn convert(argv: &[String]) -> Result<ExitCode, String> {
             "--from" => from = Some(next("--from")?),
             "-o" => output = Some(next("-o")?),
             _ if arg.starts_with("--from=") => from = Some(arg["--from=".len()..].to_string()),
-            _ if arg.starts_with('-') && arg.len() > 1 => return Err(format!("unknown option {arg}")),
+            _ if arg.starts_with('-') && arg.len() > 1 => return Err(format!("unknown option {arg}").into()),
             _ if input.is_some() => return Err("convert: one source file only".into()),
             _ => input = Some(arg.to_string()),
         }
@@ -260,8 +281,8 @@ fn convert(argv: &[String]) -> Result<ExitCode, String> {
     let from =
         from.ok_or_else(|| format!("convert: --from DIALECT is needed ({})", cuasm::convert::DIALECTS.join(", ")))?;
     let input = input.ok_or("no source file given")?;
-    let bytes = std::fs::read(&input).map_err(|e| format!("cannot read {input}: {e}"))?;
-    let text = String::from_utf8(bytes).map_err(|_| format!("{input} is not UTF-8 text"))?;
+    let bytes = std::fs::read(&input).map_err(|e| Fail::Input(format!("cannot read {input}: {e}")))?;
+    let text = String::from_utf8(bytes).map_err(|_| Fail::Input(format!("{input} is not UTF-8 text")))?;
     // Included files are looked up beside the source (TASM looks in the folder it runs in, the source's).
     let dir = Path::new(&input).parent().map(Path::to_path_buf).unwrap_or_default();
     let read = |name: &str| std::fs::read(dir.join(name)).ok().and_then(|b| String::from_utf8(b).ok());
@@ -296,7 +317,11 @@ fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     match run(&argv) {
         Ok(c) => c,
-        Err(e) => {
+        Err(Fail::Input(e)) => {
+            eprintln!("cuasm: error: {e}\ncuasm: nothing written");
+            ExitCode::FAILURE
+        }
+        Err(Fail::Usage(e)) => {
             eprintln!("cuasm: error: {e}");
             if e.contains("needs a value")
                 || e.starts_with("unknown option")
