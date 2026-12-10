@@ -7,10 +7,6 @@ use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_pa
 
 mod disasm;
 
-fn usage() -> &'static str {
-    USAGE
-}
-
 const USAGE: &str = "\
 usage: cuasm [options] SOURCE.asm
        cuasm convert --from sc61|sdas|tasm|zasm IN.asm [-o OUT.asm]   (default output: stdout)
@@ -73,10 +69,7 @@ impl FsResolver {
 
 impl Resolver for FsResolver {
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
-        let found = match self.find(from, path) {
-            Ok(found) => found,
-            Err(e) => return from.and_then(|_| cuasm::builtin_include(path)).ok_or(e),
-        };
+        let found = self.find(from, path)?;
         let bytes = std::fs::read(&found).map_err(|e| e.to_string())?;
         let text = String::from_utf8(bytes).map_err(|_| format!("{found} is not UTF-8 text"))?;
         Ok(SourceText { path: found, text })
@@ -113,7 +106,7 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
         let arg = argv[i].as_str();
         match arg {
             "-h" | "--help" => {
-                println!("{}", usage());
+                println!("{}", USAGE);
                 return Ok(None);
             }
             "-V" | "--version" => {
@@ -291,7 +284,7 @@ fn main() -> ExitCode {
                 || e.starts_with("no source")
                 || e.starts_with("no image")
             {
-                eprintln!("{}", usage());
+                eprintln!("{}", USAGE);
             }
             ExitCode::from(2)
         }

@@ -1,28 +1,24 @@
 #!/usr/bin/env python3
 """The manual's examples: every ```asm block of docs/manual.md and README.md assembles, without a warning.
 
-A block is assembled on its own, as `example.asm` in a scratch folder, with `-I` the SDK's include folders of every
-machine (`PC1600.inc` and the like). An HTML comment on the line before the block's fence changes that:
+A block is assembled on its own, as `example.asm` in a scratch folder; `PC1600.inc` and the like are cuasm's
+built-in includes. An HTML comment on the line before the block's fence changes that:
 
     <!-- check: skip -->           not a cuasm source (another assembler's), or a fragment that cannot stand alone
     <!-- check: cpu z80 -->        a fragment without `.cpu`: assembled with `--cpu z80`
     <!-- check: error "text" -->   must fail with a message that contains "text"
 
 Usage: oracle/manual.py [--cuasm PATH] [-v]
-Env:   CUASM_SDK (default ../Calc-U-SDK beside this repo)
 """
 
 import argparse
 import re
 import shlex
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "oracle"))
-from common import CUASM, SDK  # noqa: E402
+from common import CUASM, REPO, run
 
 FILES = [REPO / "docs" / "manual.md", REPO / "README.md"]
 CHECK = re.compile(r"^<!--\s*check:\s*(.*?)\s*-->\s*$")
@@ -49,12 +45,6 @@ def main() -> int:
     ap.add_argument("--cuasm", default=CUASM)
     ap.add_argument("-v", action="store_true", help="print every block's result")
     args = ap.parse_args()
-    includes = []
-    for d in sorted((SDK / "machines").glob("*/include")):
-        includes += ["-I", str(d)]
-    if not includes:
-        print(f"manual: no SDK include folders under {SDK}/machines (set CUASM_SDK)")
-        return 1
 
     bad = total = skipped = 0
     for path in FILES:
@@ -76,8 +66,7 @@ def main() -> int:
                 continue
             with tempfile.TemporaryDirectory() as d:
                 (Path(d) / "example.asm").write_text(text, encoding="utf-8")
-                r = subprocess.run([args.cuasm, *includes, *opts, "--list", "example.asm"], cwd=d,
-                                   capture_output=True, text=True)
+                r = run([args.cuasm, *opts, "--list", "example.asm"], cwd=Path(d))
             msg = r.stderr.strip()
             if expect is not None:
                 ok = r.returncode == 1 and expect in msg

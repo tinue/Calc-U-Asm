@@ -118,10 +118,7 @@ impl CallbackResolver<'_> {
 
 impl Resolver for CallbackResolver<'_> {
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
-        let (found, bytes) = match self.find(from, path) {
-            Ok(found) => found,
-            Err(e) => return from.and_then(|_| crate::builtin_include(path)).ok_or(e),
-        };
+        let (found, bytes) = self.find(from, path)?;
         let text = String::from_utf8(bytes).map_err(|_| format!("{found} is not UTF-8 text"))?;
         Ok(SourceText { path: found, text })
     }
@@ -162,7 +159,6 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
 
     let mut resolver = CallbackResolver { cwd: cwd.clone(), include_dirs: req.include_dirs, read };
     let asm = crate::assemble(&source, &mut resolver, &opts);
-    let diags: Vec<Diagnostic> = asm.diagnostics.clone();
     let mut rendered = asm.render_diagnostics();
     // A path from cwd; a built-in include's (`<cuasm>/…`) as it is.
     let host_path =
@@ -187,25 +183,21 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
             .collect();
         v
     };
-    let nothing_written = |n: usize| crate::nothing_written(n) + "\n";
     let mut files = Vec::new();
     let mut program = Value::Null;
-    let mut exit = 0;
+    let exit = if asm.ok() { 0 } else { 1 };
     if !asm.ok() {
-        rendered.push_str(&nothing_written(asm.error_count()));
-        exit = 1;
+        rendered.push_str(&(crate::nothing_written(asm.error_count()) + "\n"));
     } else if want_files {
         match asm.files(&source, &cwd, &file_opts) {
             Ok(f) => {
+                let paths: Vec<String> = f.files.iter().map(|o| normalize_path(&join_path(&cwd, &o.path))).collect();
                 // The files start with one per output, in order (Assembly::files).
                 let outputs: Vec<Value> = asm
                     .outputs
                     .iter()
-                    .zip(&f.files)
-                    .map(|(o, file)| {
-                        json!({"path": normalize_path(&join_path(&cwd, &file.path)), "start": o.start,
-                               "number": o.number, "sized": o.sized})
-                    })
+                    .zip(&paths)
+                    .map(|(o, path)| json!({"path": path, "start": o.start, "number": o.number, "sized": o.sized}))
                     .collect();
                 program = json!({
                     "machine": asm.machine,
@@ -219,7 +211,8 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
                 files = f
                     .files
                     .iter()
-                    .map(|o| json!({"path": normalize_path(&join_path(&cwd, &o.path)), "base64": base64(&o.bytes)}))
+                    .zip(paths)
+                    .map(|(o, path)| json!({"path": path, "base64": base64(&o.bytes)}))
                     .collect();
             }
             Err(FilesError::Usage(e)) => return Err(bad_request(e)),
@@ -240,7 +233,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
         "ok": exit == 0,
         "exit": exit,
         "error": null,
-        "diagnostics": diags.iter().map(to_json).collect::<Vec<_>>(),
+        "diagnostics": asm.diagnostics.iter().map(to_json).collect::<Vec<_>>(),
         "sources": (0..asm.sources.len() as u32).filter_map(absolute).collect::<Vec<_>>(),
         "rendered": rendered,
         "files": files,

@@ -51,7 +51,8 @@ pub struct SourceText {
     pub text: String,
 }
 
-/// The virtual file system: the library itself never touches the disk.
+/// The virtual file system: the library itself never touches the disk. An `.include` that the resolver cannot
+/// load takes the built-in file of that name ([`builtin_include`]); a resolver need not offer them.
 pub trait Resolver {
     /// `from` is the path of the including file (None for the main source).
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String>;
@@ -95,10 +96,7 @@ impl MemResolver {
 
 impl Resolver for MemResolver {
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
-        let (p, bytes) = match self.find(from, path) {
-            Ok(found) => found,
-            Err(e) => return from.and_then(|_| builtin_include(path)).ok_or(e),
-        };
+        let (p, bytes) = self.find(from, path)?;
         let text = String::from_utf8(bytes.clone()).map_err(|_| format!("{path} is not UTF-8 text"))?;
         Ok(SourceText { path: p, text })
     }
