@@ -18,6 +18,8 @@
 - **Exit codes alike in every command:** an input that cannot be read (`disasm`'s image or `--names` file,
   `convert`'s source) or an empty image exits with 1, as the assembler's missing source does; 2 stays for a wrong
   command line and a file that cannot be written. `--help` lists the three codes.
+- **The warnings for `.entry` and `.usage` without `.machine`** say what is missing: the machine a loader such as sde
+  makes its file for (they spoke of a loadable file, which cuasm no longer writes).
 
 ## [0.9.1] - 2026-12-09
 - **Built-in includes:** cuasm holds the machines' include files (`PC1403.inc`, `PC1500.inc`, `PC1600.inc` and

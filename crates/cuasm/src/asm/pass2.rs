@@ -215,7 +215,7 @@ impl Asm<'_> {
         }
         let Some((v, bank)) = self.address16(e, "entry", cx) else { return };
         if self.machines.is_empty() {
-            self.diags.warning(span, "`.entry` without `.machine`: there is no loadable file to hold it");
+            self.diags.warning(span, "`.entry` without `.machine`: the run address is for the file a loader (sde) makes for a machine, and none is named");
         }
         self.entry = Some((v, self.place(span)));
         self.entry_bank = bank;
@@ -268,7 +268,7 @@ impl Asm<'_> {
             }
         }
         if self.usage.is_empty() && self.machines.is_empty() {
-            self.diags.warning(span, "`.usage` without `.machine`: there is no loadable file to start");
+            self.diags.warning(span, "`.usage` without `.machine`: the text is for the file a loader (sde) makes for a machine, and none is named");
         }
         self.usage.push((line, self.place(span)));
     }

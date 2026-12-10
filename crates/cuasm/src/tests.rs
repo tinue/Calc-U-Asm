@@ -397,6 +397,23 @@ fn instructions_through_a_cpu() {
 }
 
 #[test]
+fn entry_and_usage_want_a_machine() {
+    let warnings = |src: &str| -> Vec<String> {
+        let a = asm(src);
+        assert!(a.ok(), "{}", a.render_diagnostics());
+        a.diagnostics.iter().filter(|d| d.severity == Severity::Warning).map(|d| d.message.clone()).collect()
+    };
+    assert_eq!(
+        warnings(".cpu test8\n.entry S\n.usage \"CALL &{S}\"\n.usage \"again\"\nS: nop"),
+        [
+            "`.entry` without `.machine`: the run address is for the file a loader (sde) makes for a machine, and none is named",
+            "`.usage` without `.machine`: the text is for the file a loader (sde) makes for a machine, and none is named",
+        ]
+    );
+    assert!(warnings(".cpu z80\n.machine pc1600\n.entry S\n.usage \"CALL &{S}\"\nS: nop").is_empty());
+}
+
+#[test]
 fn cross_bank_warning() {
     let src =
         ".cpu test8\n.bank B08, number=8\n.org 0x4000\nP: nop\n.bank B09\n.org 0x4000\n.db lo(P)\n.dw bank(P) + 0 * P";
