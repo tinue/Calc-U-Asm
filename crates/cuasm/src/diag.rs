@@ -134,10 +134,13 @@ impl Diags {
             if self.errors >= self.max_errors {
                 if !self.truncated {
                     self.truncated = true;
-                    self.list.push(Diagnostic::error(
-                        None,
-                        format!("too many errors; stopped reporting after {}", self.max_errors),
-                    ));
+                    // A note: the summary's count is the errors shown.
+                    self.list.push(Diagnostic {
+                        severity: Severity::Note,
+                        span: None,
+                        message: format!("too many errors; stopped reporting after {}", self.max_errors),
+                        notes: Vec::new(),
+                    });
                 }
                 return;
             }

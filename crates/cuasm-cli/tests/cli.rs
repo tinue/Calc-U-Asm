@@ -71,7 +71,8 @@ fn long_options_take_an_attached_value() {
     std::fs::write(d.join("e.asm"), "\tfoo\n\tbar\n\tbaz\n").unwrap();
     let (code, err) = cuasm(&d, &["--cpu=z80", "--machine=pc1600", "--max-errors=1", "e.asm"]);
     assert_eq!(code, 1);
-    assert!(err.contains("stopped reporting after 1"), "{err}");
+    assert!(err.contains("cuasm: note: too many errors; stopped reporting after 1\n"), "{err}");
+    assert!(err.ends_with("cuasm: 1 error; nothing written\n"), "{err}");
     let (code, err) = cuasm(&d, &["--max-errors=x", "e.asm"]);
     assert_eq!(code, 2);
     assert!(err.contains("--max-errors: `x` is not a number"), "{err}");

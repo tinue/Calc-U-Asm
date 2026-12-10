@@ -438,8 +438,13 @@ fn errors_continue_and_stop_at_the_limit() {
     let src: String = (0..150).map(|i| format!(".db {}\n", 1000 + i)).collect();
     let opts = Options { max_errors: 100, ..Default::default() };
     let a = asm_with(&[("m.asm", &src)], &opts);
-    assert_eq!(a.error_count(), 101); // 100 and "too many errors"
-    assert_eq!(a.diagnostics.last().unwrap().message, "too many errors; stopped reporting after 100");
+    assert_eq!(a.error_count(), 100); // the ones shown; "too many errors" is a note
+    let last = a.diagnostics.last().unwrap();
+    assert_eq!(
+        (last.severity, last.message.as_str()),
+        (Severity::Note, "too many errors; stopped reporting after 100")
+    );
+    assert!(!a.ok());
 }
 
 #[test]

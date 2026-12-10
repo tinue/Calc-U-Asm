@@ -13,6 +13,8 @@
 - **`.breakpoint ADDR [, ADDR…]`:** where a debugger stops, each once; metadata in the debug info (`breakpoints`) and
   the request answer's `program`, no bytes. Calc-U's debugger sets them when it loads the program.
 - **`--max-errors=N`** works like `--max-errors N`, as `--cpu=`, `--machine=` and `--mem…=` already did.
+- **"too many errors; stopped reporting after N"** is a note, no longer an error: the summary counts the errors shown
+  (`--max-errors 2` gave "3 errors" after two).
 
 ## [0.9.1] - 2026-12-09
 - **Built-in includes:** cuasm holds the machines' include files (`PC1403.inc`, `PC1500.inc`, `PC1600.inc` and
