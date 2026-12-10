@@ -152,7 +152,9 @@ fn row<'a>(mnem: &str, ops: &'a [Operand]) -> Result<(&'static Op, Vec<Option<&'
         return Err(InsnError::At(Some(*s), "`#` is written before parentheses: `#(x)`, `#(ADDR)`".into()));
     }
     let forms = OPS.iter().filter(|o| o.mnem == mnem);
-    Err(no_form(mnem, ops, forms.map(|o| o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", "))))
+    let form = |o: &Op| o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", ");
+    let first = |o: &Op| matches!((o.ops.first(), ops.first()), (Some(&s), Some(op)) if fits(s, op).is_some());
+    Err(no_form(mnem, ops, forms.map(|o| (form(o), first(o)))))
 }
 
 /// What a row does to the program counter.

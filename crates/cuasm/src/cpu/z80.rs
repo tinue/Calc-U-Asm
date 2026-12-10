@@ -221,6 +221,11 @@ fn form(o: &Op) -> String {
     o.ops.iter().map(|s| s.text()).collect::<Vec<_>>().join(", ")
 }
 
+/// Whether row `o` takes the first of `ops` as written (for [`no_form`]).
+fn takes_first(o: &Op, ops: &[Operand]) -> bool {
+    matches!((o.ops.first(), ops.first()), (Some(&s), Some(op)) if fits(s, op).is_some())
+}
+
 /// `.cpu z80`'s refusal of an undocumented row.
 fn undocumented(o: &Op) -> InsnError {
     let text = format!("{} {}", o.mnem, form(o));
@@ -247,7 +252,7 @@ fn row<'a>(mnem: &str, ops: &'a [Operand], undoc: bool) -> Result<(&'static Op, 
     }
     let mut forms = OPS.iter().filter(|o| o.mnem == mnem && (undoc || !o.undoc)).peekable();
     match forms.peek() {
-        Some(_) => Err(no_form(mnem, ops, forms.map(form))),
+        Some(_) => Err(no_form(mnem, ops, forms.map(|o| (form(o), takes_first(o, ops))))),
         // `sll` under `.cpu z80`.
         None => Err(InsnError::At(None, format!("`{mnem}` is undocumented; `.cpu z80u` assembles it"))),
     }
@@ -613,6 +618,15 @@ mod tests {
             "no form of `ex` takes these operands; its forms: `ex af, af'`, `ex (sp), hl`, `ex de, hl`, `ex (sp), ix`, \
              `ex (sp), iy`"
         );
+        // Only the rows that take the first operand as written; at most 12 forms, then a count.
+        assert_eq!(
+            first_error("ld (hl), (hl)"),
+            "no form of `ld` takes these operands; the forms with this first operand: `ld (hl), BYTE`, `ld (hl), b`, \
+             `ld (hl), c`, `ld (hl), d`, `ld (hl), e`, `ld (hl), h`, `ld (hl), l`, `ld (hl), a`"
+        );
+        let all = first_error("ld 1, 2");
+        assert!(all.starts_with("no form of `ld` takes these operands; its forms: `ld bc, WORD`, "), "{all}");
+        assert!(all.ends_with("`ld a, (ADDR)` and 120 more"), "{all}");
         assert_eq!(first_error("X = 1\nhl: ret"), "`hl` is a register of cpu z80; it cannot be a symbol");
     }
 }
