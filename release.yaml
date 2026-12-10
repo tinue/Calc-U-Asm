@@ -71,10 +71,12 @@ checks:
   - python3 oracle/includes.py
 
 # `release train local` (from Calc-U): the binary and the WASM build its downstreams take from this checkout
-# (sde through a path patch of crates/cuasm, the SDK through CUASM_DIR and CUASM_WASM_DIR).
+# (sde through a path patch of crates/cuasm, the SDK through CUASM_DIR and CUASM_WASM_DIR); the binary also
+# goes into ~/.local/bin, where `release` / `--rc` put the published one (release.install).
 local_build:
   - cargo build --release --locked --bin cuasm
   - tools/build-wasm.sh
+  - mkdir -p ~/.local/bin && install -m 755 target/release/cuasm ~/.local/bin/cuasm && echo "Installed ~/.local/bin/cuasm"
 
 release:
   # The SHA-1 mirror sharpdx builds from follows every release and pre-release: a moved -pre tag
