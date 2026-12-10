@@ -219,7 +219,7 @@ impl Asm<'_> {
         let Ok(v) = u16::try_from(v) else {
             return self.diags.error(e.span, format!("`.entry` {v:#X} is not a 16-bit address"));
         };
-        if self.machine.is_none() {
+        if self.machines.is_empty() {
             self.diags.warning(span, "`.entry` without `.machine`: there is no loadable file to hold it");
         }
         self.entry = Some((v as u32, self.place(span)));
@@ -251,7 +251,7 @@ impl Asm<'_> {
                 }
             }
         }
-        if self.usage.is_empty() && self.machine.is_none() {
+        if self.usage.is_empty() && self.machines.is_empty() {
             self.diags.warning(span, "`.usage` without `.machine`: there is no loadable file to start");
         }
         self.usage.push((line, self.place(span)));
@@ -427,7 +427,8 @@ impl Asm<'_> {
         references.dedup();
         Assembly {
             cpu: self.cpu.map(|c| c.name().to_string()),
-            machine: self.machine.as_ref().map(|(m, _)| m.clone()),
+            machines: self.machines.iter().map(|(m, _)| m.clone()).collect(),
+            mems: self.mems.each_ref().map(|l| l.iter().map(|(m, _)| m.clone()).collect()),
             entry: self.entry,
             entry_bank: self.entry_bank,
             usage: std::mem::take(&mut self.usage),

@@ -6,8 +6,8 @@ disassembles machine code back into that syntax and converts sources written for
 
 | CPU (`.cpu`) | Machines (`.machine`) |
 |---|---|
-| `sc61860` | PC-1403, PC-1403H (`pc1403`) |
-| `lh5801` (`lh5803`) | PC-1500, PC-1500A (`pc1500`); the PC-1600's second CPU (`pc1600`) |
+| `sc61860` | PC-1401 (`pc1401`), PC-1402 (`pc1402`), PC-1403 (`pc1403`), PC-1403H (`pc1403h`), PC-1421 (`pc1421`) |
+| `lh5801` (`lh5803`) | PC-1500 (`pc1500`), PC-1500A (`pc1500a`); the PC-1600's second CPU (`pc1600`) |
 | `z80`, `z80u` (with the undocumented instructions) | PC-1600 (`pc1600`) |
 
 cuasm is part of the [Calc-U-SDK](https://github.com/tinue/Calc-U-SDK), which brings it with the machines' include

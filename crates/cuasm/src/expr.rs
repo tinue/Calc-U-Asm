@@ -41,11 +41,25 @@ pub enum Func {
     HasBank,
     /// `defined(NAME)`: only in conditions (syntax §10).
     Defined,
+    /// `machine(NAME)`: 1 when `.machine` names NAME; only in conditions.
+    Machine,
+    /// `mem(MODULE)`, `mem1(…)`, `mem2(…)`: 1 when that slot's directive names MODULE; only in conditions.
+    Mem(crate::machine::Slot),
 }
 
 impl Func {
     /// Every function (an editor highlights their names).
-    pub const ALL: [Func; 5] = [Func::Lo, Func::Hi, Func::Bank, Func::HasBank, Func::Defined];
+    pub const ALL: [Func; 9] = [
+        Func::Lo,
+        Func::Hi,
+        Func::Bank,
+        Func::HasBank,
+        Func::Defined,
+        Func::Machine,
+        Func::Mem(crate::machine::Slot::Mem),
+        Func::Mem(crate::machine::Slot::Mem1),
+        Func::Mem(crate::machine::Slot::Mem2),
+    ];
 
     pub fn from_name(name: &str) -> Option<Func> {
         Func::ALL.into_iter().find(|f| f.name() == name)
@@ -58,12 +72,14 @@ impl Func {
             Func::Bank => "bank",
             Func::HasBank => "hasbank",
             Func::Defined => "defined",
+            Func::Machine => "machine",
+            Func::Mem(slot) => slot.name(),
         }
     }
 
     /// Whether the argument is a name the function looks at, not a value it uses.
     pub fn takes_name(self) -> bool {
-        matches!(self, Func::Bank | Func::HasBank | Func::Defined)
+        matches!(self, Func::Bank | Func::HasBank | Func::Defined | Func::Machine | Func::Mem(_))
     }
 }
 

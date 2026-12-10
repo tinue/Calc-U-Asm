@@ -1,6 +1,13 @@
 # Changelog
 
 ## [0.9.2] - work in progress
+- **Each machine by name:** `.machine` names one model each (`pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`,
+  `pc1500`, `pc1500a`, `pc1600`) and takes a list. `pc1500` no longer includes the PC-1500A, nor `pc1403` the
+  PC-1403H: name each machine the program runs on.
+- **`.mem`, `.mem1`, `.mem2`** name the memory module a slot needs (`.mem ce161`); `machine(NAME)` and
+  `mem(MODULE)` ask for them in a condition, so `.org` can follow from the machine and the module.
+- **The program's metadata for the loaders:** the request answer's `program` gives `machines` (for `machine`) and
+  `mem`; the debug info (`.dbg.json`) gives `machines`, `mem`, `entry`, `entry_bank` and `usage`.
 
 ## [0.9.1] - 2026-12-09
 - **Built-in includes:** cuasm holds the machines' include files (`PC1403.inc`, `PC1500.inc`, `PC1600.inc` and

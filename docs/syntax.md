@@ -70,7 +70,7 @@ A string is a `.db` item of its own: `.db "AB", 0` is fine; `"A" + 1`, `.dw "AB"
 Functions: `lo(x)` = `x & 0xFF`, `hi(x)` = `(x >> 8) & 0xFF`, `bank(sym)` (§7); `hasbank(sym)` is 1 when
 `bank(sym)` has a value and 0 when the symbol has none (an undefined symbol is still an error; like `bank()` it may
 name a symbol defined later, except in a value needed in pass 1, §6); `defined(NAME)`,
-only in conditions (§10).
+`machine(NAME)`, `mem(MODULE)`, `mem1(MODULE)` and `mem2(MODULE)`, only in conditions (§10).
 
 **No silent truncation.** A byte field takes −128..255, a word field −32768..65535; anything else is an error that
 names the value and the field. Byte fields are `.db` items, the `.ds` fill, a CPU's byte operands and the key of
@@ -94,7 +94,8 @@ defined: `LEN = $ - TEXT`.
 | Directive | Meaning |
 |---|---|
 | `.cpu NAME` | Once, before the first written byte (§6: `.org`, `.bank` and `.phase` may come before it). `--cpu` can stand in; when both are given they must agree. This build: `none` (data only, little-endian), `sc61860` (big-endian), `lh5801` and its alias `lh5803` (big-endian), `z80` (little-endian; the documented instructions in Zilog's spelling: `ld a, (ix + 0x12)`, `ex af, af'`, `jr nz, .loop`, `in a, (0x40)`; `(ix)` is `(ix + 0)`), `z80u` (the same and the undocumented instructions: `ld a, ixh`, `sll b`, `in (c)`, `out (c), 0`, `rlc (ix + 2), b`, `res 3, (iy - 1), a`; `.cpu z80` refuses them by name, and `ixh`, `ixl`, `iyh`, `iyl` are registers under both. Of an instruction the CPU runs from several opcodes (ED 44 and ED 4C are both `neg`) only one assembles; §12). |
-| `.machine NAME` | The target machine, once; it needs its CPU. Metadata for tools such as `sde`, which choose the form the machine loads by it; cuasm checks that machine and CPU go together and writes the plain bytes (choosing the loadable file, §9, is not supported at present). This build: `pc1403` (with `.cpu sc61860`), `pc1500` (with `.cpu lh5801`), `pc1600` with `.cpu z80` or `z80u`, and with `.cpu lh5803` (the PC-1600's PC-1500 side, which loads through the CE-158). |
+| `.machine NAME [, NAME…]` | The machines the program is for, each one model: `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421` (with `.cpu sc61860`), `pc1500`, `pc1500a` (with `.cpu lh5801`), `pc1600` (with `.cpu z80` or `z80u`, and with `.cpu lh5801` or `lh5803` for its PC-1500 side; `lh5803` says the program needs the PC-1600). A list, on one line or on several; a name given twice is an error, and every name needs the `.cpu`. Metadata for the tools that load the program (sde chooses the form the machine loads by it; an emulator may check its model), which decide what to do with it; cuasm writes the plain bytes (choosing the loadable file, §9, is not supported at present). Known at once: a condition below it can ask `machine(NAME)` (§10). |
+| `.mem MODULE [, MODULE…]`, `.mem1 …`, `.mem2 …` | The memory module the program needs in a slot: `.mem` the PC-1500's and PC-1500A's slot, `.mem1` and `.mem2` the PC-1600's slots 1 and 2. Several modules mean any of them; no directive, no module needed. A module is named without its dash: `.mem` takes `ce151`, `ce155`, `ce161`, `ce1638`, `ce163f`; `.mem1` those and `ce1600m`; `.mem2` `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4` (the modules the emulators know). A slot directive needs a `.machine` that has the slot. Metadata only, like `.machine`: cuasm checks the names and passes them on. Known at once: `mem(MODULE)`, `mem1(…)`, `mem2(…)` (§10). |
 | `.entry ADDR` | Once: metadata, the program's start address for tools such as `sde`, which put it into the header they make (cuasm writes no header at present; what follows describes the loadable files of §9). The run address the loadable file's header carries, so the machine starts the program after loading it (CE-158 and PC-1600 file). 0..0xFFFF. Without it the header says no auto-start (`0xFFFF`; in the PC-1600 file the load bank's `FFFF`). With `.machine pc1403` it is metadata only, the program's start address for tools such as `sde`'s "CALL &XXXX" hint: the tape has no run address, so its bytes do not change. A warning without `.machine`. With several outputs it goes into the one that holds the address (and, when ADDR is a symbol with a bank, whose `number=` is that bank). |
 | `.usage "TEXT"` | One line of how to start the program once it is loaded, for tools such as `sde`, which show it after a `put`: `.usage "X=[number of passes]: CALL &{ENTRY},X"`. Metadata only: no output holds it, under any `.machine`. It may repeat: each is one line, in source order. `{expr}` is a value, any expression, evaluated in pass 2 (forward references allowed) and written in upper-case hex with at least 4 digits and no prefix (the text writes the `&`); `{expr:d}` writes it in decimal; `{{` and `}}` are braces. A negative value in hex is an error. A warning without `.machine`. |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
@@ -184,8 +185,8 @@ call. Notes it has anyway ("first defined here") are placed the same way. It sor
 | File | Option | Content |
 |---|---|---|
 | `X.bin`, `X-BANK.bin` | always | the bytes of each output, gaps filled |
-| `X.tap`, `X-BANK.tap` | with `.machine pc1403`, `-f load` | *Not supported at present.* the loadable file: a `CSAVE M` tape image (name, start address, the bytes with their checksums), built by sharpdx |
-| `X.ce158.bin`, `X-BANK.ce158.bin` | with `.machine pc1500` (or `pc1600` and `.cpu lh5803`), `-f load` | *Not supported at present.* the loadable file: the CE-158's 27-byte header (name, start address, length, run address from `.entry`) and the bytes, built by sharpdx; what `sde put` sends |
+| `X.tap`, `X-BANK.tap` | with `.machine pc1401` … `pc1421`, `-f load` | *Not supported at present.* the loadable file: a `CSAVE M` tape image (name, start address, the bytes with their checksums), built by sharpdx |
+| `X.ce158.bin`, `X-BANK.ce158.bin` | with `.machine pc1500`, `pc1500a` (or `pc1600` and `.cpu lh5801`/`lh5803`), `-f load` | *Not supported at present.* the loadable file: the CE-158's 27-byte header (name, start address, length, run address from `.entry`) and the bytes, built by sharpdx; what `sde put` sends |
 | `X.pc1600.bin`, `X-BANK.pc1600.bin` | with `.machine pc1600` and `.cpu z80` or `z80u`, `-f load` | *Not supported at present.* the loadable file: the PC-1600's 16-byte header (length, start and run address of 24 bits with the bank in the top byte; no name) and the bytes, built by sharpdx; what `sde put` sends. The load bank is the output's `number=` (0 without one, at most 255); the run bank is `bank()` of the `.entry` symbol, else the load bank |
 | `X.lst` | `--list` | every source line with address and bytes (4 per row), includes and banks marked, skipped lines and macro expansions shown (§10, §11), symbols by name and by value |
 | `X.sym` | `--sym` | `.SYMBOLS:` then `HHHH name` per symbol in 0..FFFF, by address (the format Calc-U reads); see below |
@@ -207,6 +208,7 @@ with a warning, any other character is an error. The PC-1600 file's header has n
 ```json
 {
   "format": "calcu-asm-debug", "version": 1, "tool": "cuasm 0.1.0", "cpu": "none",
+  "machines": ["pc1500", "pc1500a"], "mem": {"mem": ["ce161"]}, "entry": null, "entry_bank": null, "usage": [],
   "sources": [{"id": 0, "path": "COUNT.asm", "md5": "…"}],
   "outputs": [{"bank": null, "number": null, "file": "COUNT.bin", "start": 32816, "size": 52, "md5": "…"}],
   "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
@@ -216,6 +218,10 @@ with a warning, any other character is an error. The PC-1600 file's header has n
 }
 ```
 
+- `machines`, `mem`, `entry`, `entry_bank` and `usage` are the program's metadata (§5), for a reader that has only
+  this record: the `.machine` names in order (`[]` without one), the modules of each slot directive given
+  (`mem`, `mem1`, `mem2`), `.entry` and `bank()` of its symbol (or `null`), the `.usage` lines with their values.
+  They came after version 1's first readers: a record without them says nothing about them.
 - `lines` has one entry per source line that produced bytes; `line` and `col` are 1-based, `col` is the column of
   the mnemonic or directive. A macro call's expansion maps to the call line (the outermost call, `col` of the
   macro name): one entry per run of adjacent bytes in one output, normally one per call, so a debugger steps over a
@@ -265,6 +271,20 @@ the same address each get their line, and the bank is in the debug info.
 - **`.ifdef NAME` / `.ifndef NAME`** test whether NAME is a symbol (label, constant, or `.x` in the current scope)
   defined above, or given with `-D`. `defined(NAME)` is the same test as a value, so conditions combine:
   `.if defined(A) && !defined(B)`. Macro names are not symbols.
+- **`machine(NAME)`** is 1 when a `.machine` above names NAME, **`mem(MODULE)`**, `mem1(MODULE)` and
+  `mem2(MODULE)` when the slot's directive above names MODULE (§5); a name that is no machine, or no module of the
+  slot, is an error. So the placement can follow from the setting the source names:
+  ```asm
+          .machine pc1500             ; or pc1500a
+          .mem     ce161              ; none without a module; or ce155, ce163f
+          .if      machine(pc1500a)
+          .org     0x7C01             ; the PC-1500A's machine-code area
+          .elif    mem(ce161)
+          .org     0x00C5
+          .else
+          .org     0x40C5
+          .endif
+  ```
 - **`.elif`** is evaluated only when no branch before it was taken; in a skipped block nothing is evaluated. When a
   condition has an error, no branch of its `.if` is taken.
 - **Form.** A condition directive stands alone: no label on its line. Nesting has no limit.

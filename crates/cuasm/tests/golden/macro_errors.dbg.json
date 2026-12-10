@@ -3,6 +3,11 @@
   "version": 1,
   "tool": "cuasm {VERSION}",
   "cpu": "sc61860",
+  "machines": [],
+  "mem": {},
+  "entry": null,
+  "entry_bank": null,
+  "usage": [],
   "sources": [
     {"id": 0, "path": "macro_errors.asm", "md5": "e1c690d5ed7d6c4b384bac7b871633d2"}
   ],

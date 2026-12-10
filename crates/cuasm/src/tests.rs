@@ -270,7 +270,73 @@ fn cpu_selection() {
         "`.cpu none` disagrees with --cpu test8"
     );
     assert_eq!(first_error(".cpu none\n.case 1, 2"), "`.case` is for cpu sc61860 only");
-    assert_eq!(first_error(".machine pc1600"), "`.machine pc1600` needs cpu lh5803 or z80 or z80u");
+    assert_eq!(first_error(".machine pc1600"), "`.machine pc1600` needs cpu lh5801 or lh5803 or z80 or z80u");
+}
+
+#[test]
+fn machines_and_modules() {
+    let a = asm(".cpu lh5801\n.machine pc1500, PC1500A\n.machine pc1600\n.mem ce161, CE163F\n.mem2 ce1601m");
+    assert!(a.ok(), "{}", a.render_diagnostics());
+    assert_eq!(a.machines, ["pc1500", "pc1500a", "pc1600"]);
+    assert_eq!(a.mems, [vec!["ce161".to_string(), "ce163f".into()], vec![], vec!["ce1601m".into()]]);
+    assert!(a.debug_json().contains("  \"machines\": [\"pc1500\", \"pc1500a\", \"pc1600\"],\n"));
+    assert!(a.debug_json().contains("  \"mem\": {\"mem\": [\"ce161\", \"ce163f\"], \"mem2\": [\"ce1601m\"]},\n"));
+    assert!(asm(".cpu sc61860\n.machine pc1401, pc1402, pc1403, pc1403h, pc1421").ok());
+
+    let e = |src: &str| first_error(&format!(".cpu lh5801\n{src}"));
+    assert_eq!(e(".machine pc1401"), "`.machine pc1401` needs cpu sc61860");
+    assert_eq!(e(".machine pc1500, pc1500"), "`.machine` names `pc1500` twice");
+    assert_eq!(e(".machine pc1500\n.machine pc1500"), "`.machine` names `pc1500` twice");
+    assert!(e(".machine pc1350").starts_with("unknown machine `pc1350`; known: pc1401, pc1402,"));
+    assert_eq!(
+        first_error(".cpu lh5803\n.machine pc1500"),
+        "`.machine pc1500` needs cpu lh5801",
+        "the LH5803 is the PC-1600's"
+    );
+    assert_eq!(
+        e(".machine pc1500\n.mem ce1600m"),
+        "unknown module `ce1600m` for `.mem`; known: ce151, ce155, ce161, ce1638, ce163f"
+    );
+    assert_eq!(e(".machine pc1500\n.mem ce161, ce161"), "`.mem` names `ce161` twice");
+    assert_eq!(e(".machine pc1600\n.mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
+    assert_eq!(e(".machine pc1500\n.mem1 ce161"), "`.mem1` needs `.machine` `pc1600`");
+    assert_eq!(e(".mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
+    assert!(e(".machine pc1600\n.mem1 superramr4").starts_with("unknown module `superramr4` for `.mem1`"));
+    assert_eq!(e(".machine"), "expected a machine name");
+    // The PC-1401's ROM sources have a local label `.mem`: it stays one.
+    let a = asm(".cpu lh5801\nL: nop\nbch .mem\n.mem: nop\n.mem1: .dw .mem1");
+    assert!(a.ok(), "{}", a.render_diagnostics());
+}
+
+#[test]
+fn conditions_ask_for_machine_and_modules() {
+    // memtest's placement, derived from the machine and the module.
+    let pick = "\n.if machine(pc1500a)\n.org 0x7C01\n.elif mem(ce163f)\n.org 0x0112\n.elif mem(ce161)\n.org 0x00C5\n\
+                .elif mem(ce155)\n.org 0x38C5\n.else\n.org 0x40C5\n.endif\nnop";
+    for (setting, start) in [
+        (".machine pc1500a\n.mem ce161", 0x7C01),
+        (".machine pc1500\n.mem ce163f", 0x0112),
+        (".machine pc1500\n.mem ce161", 0x00C5),
+        (".machine pc1500\n.mem ce155", 0x38C5),
+        (".machine pc1500", 0x40C5),
+    ] {
+        let a = asm(&format!(".cpu lh5801\n{setting}{pick}"));
+        assert!(a.ok(), "{setting}: {}", a.render_diagnostics());
+        assert_eq!(a.outputs[0].start, start, "{setting}");
+    }
+    // Only what is given above the condition counts; a name must exist.
+    assert!(asm(".cpu lh5801\n.if machine(pc1500)\n.assert 0\n.endif\n.machine pc1500").ok());
+    assert!(asm(".cpu lh5801\n.machine pc1600\n.mem2 ce161\n.if mem2(CE161) && !mem1(ce161)\nnop\n.endif").ok());
+    assert_eq!(
+        first_error(".cpu none\n.if machine(pc1350)\n.endif").split(';').next(),
+        Some("unknown machine `pc1350`")
+    );
+    assert!(first_error(".cpu none\n.if mem(ce1600m)\n.endif").starts_with("unknown module `ce1600m` for `.mem`"));
+    assert_eq!(first_error(".cpu none\n.if machine(0x10)\n.endif"), "`machine()` takes a machine name");
+    assert_eq!(
+        first_error(".cpu none\nX = machine(pc1500)"),
+        "`machine()` can only be used in a condition (`.if`, `.elif`)"
+    );
 }
 
 #[test]

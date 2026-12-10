@@ -26,7 +26,10 @@ pub struct BankOpt {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Dir {
     Cpu(String, Span),
-    Machine(String, Span),
+    /// `.machine NAME, …`: each name (lower case) and where it stands.
+    Machine(Vec<(String, Span)>),
+    /// `.mem`, `.mem1`, `.mem2` `MODULE, …`: the slot, each module (lower case) and where it stands.
+    Mem(crate::machine::Slot, Vec<(String, Span)>),
     Case(Expr, Expr),
     Org(Expr),
     Bank {
@@ -119,7 +122,7 @@ impl Line {
                         f(expr)
                     }
                 }),
-                Dir::Cpu(..) | Dir::Machine(..) | Dir::Dephase | Dir::Include(..) => {}
+                Dir::Cpu(..) | Dir::Machine(..) | Dir::Mem(..) | Dir::Dephase | Dir::Include(..) => {}
             },
         }
     }
@@ -138,14 +141,23 @@ impl From<ParseError> for Diagnostic {
 }
 
 pub const DIRECTIVES: &[&str] = &[
-    ".cpu", ".machine", ".case", ".org", ".bank", ".phase", ".dephase", ".include", ".incbin", ".db", ".byte", ".dw",
-    ".word", ".ds", ".assert", ".entry", ".usage", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro",
-    ".endm",
+    ".cpu", ".machine", ".mem", ".mem1", ".mem2", ".case", ".org", ".bank", ".phase", ".dephase", ".include",
+    ".incbin", ".db", ".byte", ".dw", ".word", ".ds", ".assert", ".entry", ".usage", ".if", ".elif", ".else", ".endif",
+    ".ifdef", ".ifndef", ".macro", ".endm",
 ];
 
 /// Whether `name` (any case) is one of [`DIRECTIVES`].
 pub fn is_directive(name: &str) -> bool {
     DIRECTIVES.iter().any(|d| d.eq_ignore_ascii_case(name))
+}
+
+/// Directives whose names ROM sources already use as local labels (`.mem:`, `jrzp .mem` in the PC-1401's): only a
+/// statement's first word is the directive, so as a label or a value they stay names.
+const ALSO_LOCAL_NAMES: &[&str] = &[".mem", ".mem1", ".mem2"];
+
+/// Whether `name` (any case) is a directive that cannot be a label or a value.
+pub fn is_reserved_directive(name: &str) -> bool {
+    is_directive(name) && !ALSO_LOCAL_NAMES.iter().any(|d| d.eq_ignore_ascii_case(name))
 }
 
 /// The condition directives (syntax §10), which the loader handles.
@@ -335,7 +347,7 @@ impl<'a> Cursor<'a> {
                     let span = here.to(self.prev_span());
                     return Ok(Expr { kind: ExprKind::Call(f, Box::new(arg)), span });
                 }
-                if name.starts_with('.') && is_directive(name) {
+                if name.starts_with('.') && is_reserved_directive(name) {
                     return self.error(here, format!("`{name}` is a directive, not a value"));
                 }
                 ExprKind::Sym(name.clone())
@@ -465,9 +477,19 @@ impl<'a> Cursor<'a> {
                 let (n, s) = self.name("a CPU name")?;
                 Dir::Cpu(n.to_ascii_lowercase(), s)
             }
-            ".machine" => {
-                let (n, s) = self.name("a machine name")?;
-                Dir::Machine(n.to_ascii_lowercase(), s)
+            ".machine" => Dir::Machine(self.list(|c| {
+                let (n, s) = c.name("a machine name")?;
+                Ok((n.to_ascii_lowercase(), s))
+            })?),
+            ".mem" | ".mem1" | ".mem2" => {
+                let slot = crate::machine::Slot::ALL.into_iter().find(|s| word[1..] == *s.name()).expect("matched");
+                Dir::Mem(
+                    slot,
+                    self.list(|c| {
+                        let (n, s) = c.name("a module name, e.g. ce161")?;
+                        Ok((n.to_ascii_lowercase(), s))
+                    })?,
+                )
             }
             ".case" => {
                 let k = self.expr()?;
@@ -571,7 +593,7 @@ pub fn parse_line_ext(text: &str, source: SourceId, line: u32, internal: bool) -
     let mut labels = Vec::new();
     while let (Some(Tok::Ident(name)), Some(Tok::Punct(P::Colon))) = (c.peek(), c.peek_at(1)) {
         let span = c.here();
-        if is_directive(name) {
+        if is_reserved_directive(name) {
             return c.error(span, format!("`{name}` is a directive, not a label"));
         }
         labels.push(Label { name: name.clone(), span });

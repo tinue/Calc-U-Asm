@@ -12,7 +12,7 @@ impl Asm<'_> {
     }
 
     pub(super) fn eval1(&mut self, e: &Expr, stmt: usize) -> Option<i64> {
-        let cx = Ctx { dollar: self.run_now() as i64, limit: Some(stmt), load: None };
+        let cx = Ctx { dollar: self.run_now() as i64, limit: Some(stmt), load: None, selection: None };
         self.diags.take(self.syms.eval(e, cx))
     }
 
@@ -187,9 +187,24 @@ impl Asm<'_> {
                 }
                 (true, 0, false)
             }
-            Dir::Machine(name, name_span) => {
-                if let Some(e) = machine::check(name, self.cpu.map(|c| c.name())) {
-                    self.diags.error(*name_span, e);
+            Dir::Machine(names) => {
+                let mut ok = true;
+                for (name, name_span) in names {
+                    if let Some(e) = machine::check(name, self.cpu.map(|c| c.name())) {
+                        self.diags.error(*name_span, e);
+                        ok = false;
+                    }
+                }
+                if !ok {
+                    return fail;
+                }
+                (true, 0, false)
+            }
+            Dir::Mem(slot, _) => {
+                let hosts = machine::with_slot(*slot);
+                if !self.machines.iter().any(|(m, _)| hosts.contains(&m.as_str())) {
+                    let hosts: Vec<String> = hosts.iter().map(|h| format!("`{h}`")).collect();
+                    self.diags.error(span, format!("`.{}` needs `.machine` {}", slot.name(), hosts.join(" or ")));
                     return fail;
                 }
                 (true, 0, false)

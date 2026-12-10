@@ -232,7 +232,7 @@ impl Asm<'_> {
         let span = *span;
         // Only these act at load; cloning just them spares copying every `.db` and its expressions.
         let dir = match dir {
-            Dir::Include(..) | Dir::Incbin { .. } | Dir::Cpu(..) | Dir::Machine(..) => dir.clone(),
+            Dir::Include(..) | Dir::Incbin { .. } | Dir::Cpu(..) | Dir::Machine(..) | Dir::Mem(..) => dir.clone(),
             _ => return,
         };
         match dir {
@@ -278,17 +278,37 @@ impl Asm<'_> {
                 }
             }
             Dir::Cpu(name, name_span) => self.set_cpu(&name, name_span, span),
-            Dir::Machine(name, _) => match &self.machine {
-                Some((_, prev)) => {
-                    let prev = *prev;
-                    self.diags.push(
-                        Diagnostic::error(Some(span), "`.machine` is given twice")
-                            .with_note(Some(prev), "first given here"),
-                    )
+            // Known at once, so that the conditions below can ask for them (`machine()`, `mem()`).
+            Dir::Machine(names) => {
+                for (name, name_span) in names {
+                    if let Some(e) = machine::check_name(&name) {
+                        self.diags.error(name_span, e);
+                    } else {
+                        Self::add_name(&mut self.diags, &mut self.machines, "machine", name, name_span);
+                    }
                 }
-                None => self.machine = Some((name, span)),
-            },
+            }
+            Dir::Mem(slot, modules) => {
+                for (module, module_span) in modules {
+                    if let Some(e) = machine::check_module(slot, &module) {
+                        self.diags.error(module_span, e);
+                    } else {
+                        Self::add_name(&mut self.diags, &mut self.mems[slot.index()], slot.name(), module, module_span);
+                    }
+                }
+            }
             _ => {}
+        }
+    }
+
+    /// Adds a `.machine` or `.mem` name, unless the directive gave it before.
+    fn add_name(diags: &mut Diags, list: &mut Vec<(String, Span)>, dir: &str, name: String, span: Span) {
+        match list.iter().find(|(n, _)| *n == name) {
+            Some((_, prev)) => diags.push(
+                Diagnostic::error(Some(span), format!("`.{dir}` names `{name}` twice"))
+                    .with_note(Some(*prev), "first named here"),
+            ),
+            None => list.push((name, span)),
         }
     }
 
@@ -385,7 +405,13 @@ impl Asm<'_> {
                     return None;
                 }
                 e.for_each_name(&mut |name, span| self.cond_ref(name, span));
-                let cx = Ctx { dollar: 0, limit: Some(idx), load: Some(opts.defines.as_slice()) };
+                let selection = Selection { machines: &self.machines, mems: &self.mems };
+                let cx = Ctx {
+                    dollar: 0,
+                    limit: Some(idx),
+                    load: Some(opts.defines.as_slice()),
+                    selection: Some(selection),
+                };
                 self.diags.take(self.syms.eval(&e, cx)).map(|v| v != 0)
             }
             Cond::Ifdef(not, mut name, span) => {
@@ -604,7 +630,7 @@ impl Asm<'_> {
                 let (a, b) = (t.col as usize - 1, (t.col + t.len) as usize - 1);
                 text.push_str(&raw[at..a]);
                 match &t.tok {
-                    Tok::Ident(n) if !is_directive(n) => {
+                    Tok::Ident(n) if !is_reserved_directive(n) => {
                         let mut n = n.clone();
                         if let Err(m) = qualify(scope, &mut n, "name") {
                             self.diags.error(Span::new(src, line_no, t.col, t.len), m);
@@ -753,7 +779,7 @@ impl Asm<'_> {
                         q(n);
                         fill.iter_mut().for_each(q);
                     }
-                    Dir::Cpu(..) | Dir::Machine(..) | Dir::Dephase | Dir::Include(..) => {}
+                    Dir::Cpu(..) | Dir::Machine(..) | Dir::Mem(..) | Dir::Dephase | Dir::Include(..) => {}
                 }
             }
         }

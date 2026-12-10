@@ -37,12 +37,21 @@ pub(super) struct Ctx<'d> {
     pub(super) dollar: i64,
     pub(super) limit: Option<usize>,
     pub(super) load: Option<&'d [(String, i64)]>,
+    /// In a condition: the `.machine` and `.mem` names given so far, for `machine()` and `mem()`.
+    pub(super) selection: Option<Selection<'d>>,
+}
+
+/// The `.machine` names and the `.mem`, `.mem1`, `.mem2` modules (by `Slot::index`), each with where it stands.
+#[derive(Clone, Copy)]
+pub(super) struct Selection<'d> {
+    pub(super) machines: &'d [(String, Span)],
+    pub(super) mems: &'d [Vec<(String, Span)>; 3],
 }
 
 impl Ctx<'_> {
     /// Pass 2 (and after): every symbol is known.
     pub(super) fn at(dollar: i64) -> Self {
-        Ctx { dollar, limit: None, load: None }
+        Ctx { dollar, limit: None, load: None, selection: None }
     }
 }
 
@@ -126,6 +135,27 @@ impl Symbols {
                         ));
                     }
                     self.is_defined(name, cx.load) as i64
+                }
+                Func::Machine | Func::Mem(_) => {
+                    let what = if *f == Func::Machine { "a machine name" } else { "a module name" };
+                    let Some(name) = a.as_sym() else {
+                        return Err(Diagnostic::error(Some(a.span), format!("`{}()` takes {what}", f.name())));
+                    };
+                    let Some(sel) = cx.selection else {
+                        return Err(Diagnostic::error(
+                            Some(span),
+                            format!("`{}()` can only be used in a condition (`.if`, `.elif`)", f.name()),
+                        ));
+                    };
+                    let name = name.to_ascii_lowercase();
+                    let (known, given) = match f {
+                        Func::Mem(slot) => (machine::check_module(*slot, &name), &sel.mems[slot.index()]),
+                        _ => (machine::check_name(&name), &sel.machines.to_vec()),
+                    };
+                    if let Some(e) = known {
+                        return Err(Diagnostic::error(Some(a.span), e));
+                    }
+                    given.iter().any(|(n, _)| *n == name) as i64
                 }
             },
         })

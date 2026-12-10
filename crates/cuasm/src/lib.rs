@@ -349,8 +349,11 @@ pub(crate) struct Row {
 #[derive(Clone, Debug)]
 pub struct Assembly {
     pub cpu: Option<String>,
-    /// The `.machine`: metadata for tools such as sde, which choose the form the machine loads by it.
-    pub machine: Option<String>,
+    /// The `.machine` names, in source order: metadata for the tools that load the program (sde chooses the form
+    /// the machine loads by them; an emulator can check its model against them).
+    pub machines: Vec<String>,
+    /// The `.mem`, `.mem1` and `.mem2` modules (by [`machine::Slot::index`]), in source order: metadata only.
+    pub mems: [Vec<String>; 3],
     /// `.entry`: the run address, and the directive. Metadata only, for tools such as sde (the run address of the
     /// header it adds; with `.machine pc1403`, whose tape has none, the address of its CALL hint).
     pub entry: Option<(u32, Span)>,

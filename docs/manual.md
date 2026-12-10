@@ -293,8 +293,8 @@ sde convert -d pc1403 --start-address 8030 prog.bin                    # prog.ta
 | `.machine` | sde makes | The machine loads it |
 |---|---|---|
 | `pc1403` | a `CSAVE M` tape, played through the audio output (`.tap` as a file) | `CLOAD M` |
-| `pc1500` | a CE-158 file (`.ce158.bin`): name, load and run address | through the CE-158 |
-| `pc1600`, `.cpu lh5803` | a CE-158 file | on the PC-1600's PC-1500 side |
+| `pc1500`, `pc1500a` | a CE-158 file (`.ce158.bin`): name, load and run address | through the CE-158 |
+| `pc1600`, `.cpu lh5801` or `lh5803` | a CE-158 file | on the PC-1600's PC-1500 side |
 | `pc1600`, `.cpu z80` | a PC-1600 file (`.pc1600.bin`): load and run address of 24 bits, the bank in the top byte | over the serial port |
 
 A PC-1600 address names its bank in the top byte: `--start-address 1C000` is bank 1, C000. Ports, emulators and
@@ -667,6 +667,8 @@ Values are 64-bit signed integers. The operators are C's, with C's precedence, f
 | `bank(sym)` | the bank of a symbol (§13) |
 | `hasbank(sym)` | 1 when the symbol has a bank, else 0 |
 | `defined(NAME)` | 1 when NAME is defined above or given with `-D`; only in conditions (§14) |
+| `machine(NAME)` | 1 when a `.machine` above names NAME; only in conditions (§11.2) |
+| `mem(MODULE)`, `mem1(…)`, `mem2(…)` | 1 when the slot's directive above names MODULE; only in conditions (§11.2) |
 
 <!-- check: cpu lh5801 -->
 ```asm
@@ -700,7 +702,8 @@ errors too. *Syntax §4.*
 | Directive | | § |
 |---|---|---|
 | `.cpu NAME` | the CPU | 11.1 |
-| `.machine NAME` | the target machine, for sde | 11.2 |
+| `.machine NAME [, NAME…]` | the target machines, for the tools that load it | 11.2 |
+| `.mem`, `.mem1`, `.mem2 MODULE [, …]` | the memory module a slot needs, for those tools | 11.2 |
 | `.entry ADDR` | the run address, for sde | 11.3 |
 | `.usage "TEXT"` | how to start the program, for tools | 11.4 |
 | `.org ADDR` | the location counter | 11.5 |
@@ -733,12 +736,50 @@ given they must agree.
 | `z80u` | Z80 with the undocumented instructions (`ld a, ixh`, `sll b`, …) | little-endian |
 | `none` | no instructions: data only | little-endian |
 
-### 11.2 `.machine`
+### 11.2 `.machine` and `.mem`
 
-`.machine NAME` names the target machine; it needs its `.cpu` and comes once: `pc1403` (with `sc61860`), `pc1500`
-(with `lh5801`), `pc1600` (with `z80`, `z80u`, or `lh5803` for the PC-1600's PC-1500 side). cuasm checks that
-machine and CPU go together and writes the plain bytes as always; sde reads `.machine` when it sends the source,
-to choose the form the machine loads (§5.3).
+`.machine` names the machines the program is for, each one model, in a list on one line or on several:
+
+| `.machine` | `.cpu` |
+|---|---|
+| `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421` | `sc61860` |
+| `pc1500`, `pc1500a` | `lh5801` |
+| `pc1600` | `z80`, `z80u`; `lh5801` or `lh5803` for its PC-1500 side (`lh5803`: the program needs the PC-1600) |
+
+```asm
+        .cpu     sc61860
+        .machine pc1401, pc1402     ; the same code, at the same place, on both
+        rtn
+```
+
+`.mem`, `.mem1` and `.mem2` name the memory module the program needs: `.mem` in the PC-1500's or PC-1500A's slot,
+`.mem1` and `.mem2` in the PC-1600's slots. A module is written without its dash, in any case; several mean any
+of them; no directive, no module needed.
+
+| Directive | Modules |
+|---|---|
+| `.mem` | `ce151`, `ce155`, `ce161`, `ce1638`, `ce163f` |
+| `.mem1` | the same and `ce1600m` |
+| `.mem2` | `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4` |
+
+cuasm checks only that the names exist and go together, and writes the plain bytes as always. It passes them on:
+sde reads `.machine` to choose the form the machine loads (§5.3); an emulator or a debugger may check its model and
+modules against them. A condition can ask for them, so the program's place follows from the setting the source
+names (§14):
+
+```asm
+        .cpu     lh5801
+        .machine pc1500             ; or pc1500a
+        .mem     ce161              ; leave out without a module
+        .if      machine(pc1500a)
+        .org     0x7C01
+        .elif    mem(ce161)
+        .org     0x00C5
+        .else
+        .org     0x40C5
+        .endif
+        rtn
+```
 
 ### 11.3 `.entry`
 
@@ -1250,7 +1291,7 @@ DO_B:   rtn
 
 - **One opcode per mnemonic.** Where the CPU runs a mnemonic from several opcodes (`nopw`, `nopt`, `liih`), cuasm
   writes the documented one; the others can only be written as `.db`.
-- Machine: `.machine pc1403`: sde sends the program as a `CSAVE M` tape (§5.3).
+- Machines: `.machine pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`: sde sends the program as a `CSAVE M` tape (§5.3).
 
 ## 20 LH5801 and LH5803
 
@@ -1288,7 +1329,7 @@ START:  ldi     a, 0x41         ; a byte
   target. The distance is one byte.
 - **Vector calls:** `vej 0xC0` … `vej 0xFE` (even; the opcode is the vector itself, through FFC0 … FFFE;
   `0xF8` … `0xFE` are undocumented), `vmj N` and the conditional `vcr`, … through FFxx.
-- Machines: `.machine pc1500` (`.cpu lh5801`) and `.machine pc1600` (`.cpu lh5803`): sde sends the program as a
+- Machines: `.machine pc1500`, `pc1500a` (`.cpu lh5801`) and `.machine pc1600` (`.cpu lh5803`): sde sends the program as a
   CE-158 file, whose header carries `.entry` (§5.3).
 
 ## 21 Z80

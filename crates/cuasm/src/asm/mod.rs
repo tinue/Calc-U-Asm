@@ -14,8 +14,8 @@ use crate::diag::{Diagnostic, Diags, Note, SourceId, Span};
 use crate::expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 use crate::lexer::Tok;
 use crate::parser::{
-    Body, COND_DIRECTIVES, Cond, DataItem, Dir, Head, Line, MacroHead, UsagePart, is_directive, macro_args, parse_cond,
-    parse_endm, parse_line_ext, parse_macro_head,
+    Body, COND_DIRECTIVES, Cond, DataItem, Dir, Head, Line, MacroHead, UsagePart, is_reserved_directive, macro_args,
+    parse_cond, parse_endm, parse_line_ext, parse_macro_head,
 };
 use crate::{
     ADDRESS_LIMIT, Assembly, Include, LineRecord, MacroInfo, Options, Output, Phase, Reference, Resolver, Row,
@@ -111,8 +111,10 @@ struct Asm<'a> {
     diags: Diags,
     cpu: Option<&'static dyn Cpu>,
     cpu_span: Option<Span>,
-    /// `.machine`: the name and the directive.
-    machine: Option<(String, Span)>,
+    /// `.machine`: each name and where it stands, in source order.
+    machines: Vec<(String, Span)>,
+    /// `.mem`, `.mem1`, `.mem2` (by `Slot::index`): each module and where it stands, in source order.
+    mems: [Vec<(String, Span)>; 3],
     /// `.entry`: the run address and the directive, set in pass 2.
     entry: Option<(u32, Span)>,
     /// `bank()` of the `.entry` symbol, when it has one.
@@ -156,7 +158,8 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         diags: Diags::new(opts.max_errors),
         cpu: None,
         cpu_span: None,
-        machine: None,
+        machines: Vec::new(),
+        mems: Default::default(),
         entry: None,
         entry_bank: None,
         usage: Vec::new(),
