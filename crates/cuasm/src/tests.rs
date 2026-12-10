@@ -309,6 +309,43 @@ fn machines_and_modules() {
 }
 
 #[test]
+fn given_machine_and_modules_replace_the_directives() {
+    use crate::machine::parse_names;
+    let src = ".cpu lh5801\n.machine pc1500\n.mem ce163f\n.if machine(pc1500a)\n.org 0x7C01\n\
+               .elif mem(ce163f) || mem(ce1638)\n.org 0x0112\n.elif mem(ce155)\n.org 0x38C5\n.else\n.org 0x40C5\n.endif\nnop";
+    let with = |machine: Option<&str>, mem: Option<&str>| {
+        let opts = Options {
+            machines: machine.map(parse_names),
+            mems: [mem.map(parse_names), None, None],
+            ..Default::default()
+        };
+        asm_with(&[("m.asm", src)], &opts)
+    };
+    let a = with(None, None);
+    assert_eq!((a.outputs[0].start, a.machines.clone()), (0x0112, vec!["pc1500".to_string()]));
+    let a = with(Some("pc1500a"), None);
+    assert!(a.ok(), "{}", a.render_diagnostics());
+    assert_eq!(
+        (a.outputs[0].start, a.machines.clone(), a.mems[0].clone()),
+        (0x7C01, vec!["pc1500a".into()], vec!["ce163f".into()])
+    );
+    let a = with(None, Some("ce155"));
+    assert_eq!((a.outputs[0].start, a.mems[0].clone()), (0x38C5, vec!["ce155".to_string()]));
+    let a = with(None, Some("none"));
+    assert_eq!((a.outputs[0].start, a.mems[0].len()), (0x40C5, 0));
+    assert_eq!(with(Some("PC1500, pc1500a"), Some("CE1638")).machines, ["pc1500", "pc1500a"]);
+    // Checked where they are given: known, with the CPU, the slot with a machine that has it.
+    let says = |m: Option<&str>, mem: Option<&str>, text: &str| {
+        let a = with(m, mem);
+        assert!(a.diagnostics.iter().any(|d| d.message.starts_with(text)), "{text}: {}", a.render_diagnostics());
+    };
+    says(Some("pc1350"), None, "--machine: unknown machine `pc1350`");
+    says(Some("pc1403"), None, "--machine: `.machine pc1403` needs cpu sc61860");
+    says(None, Some("ce1601m"), "--mem: unknown module `ce1601m` for `.mem`");
+    says(Some("pc1600"), Some("ce161"), "--mem: `.mem` needs `.machine` `pc1500` or `pc1500a`");
+}
+
+#[test]
 fn conditions_ask_for_machine_and_modules() {
     // memtest's placement, derived from the machine and the module.
     let pick = "\n.if machine(pc1500a)\n.org 0x7C01\n.elif mem(ce163f)\n.org 0x0112\n.elif mem(ce161)\n.org 0x00C5\n\

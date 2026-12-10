@@ -187,6 +187,9 @@ impl Asm<'_> {
                 }
                 (true, 0, false)
             }
+            // Replaced by --machine, --mem…: checked where they are given.
+            Dir::Machine(_) if self.opts.machines.is_some() => (true, 0, false),
+            Dir::Mem(slot, _) if self.opts.mems[slot.index()].is_some() => (true, 0, false),
             Dir::Machine(names) => {
                 let mut ok = true;
                 for (name, name_span) in names {
@@ -201,10 +204,8 @@ impl Asm<'_> {
                 (true, 0, false)
             }
             Dir::Mem(slot, _) => {
-                let hosts = machine::with_slot(*slot);
-                if !self.machines.iter().any(|(m, _)| hosts.contains(&m.as_str())) {
-                    let hosts: Vec<String> = hosts.iter().map(|h| format!("`{h}`")).collect();
-                    self.diags.error(span, format!("`.{}` needs `.machine` {}", slot.name(), hosts.join(" or ")));
+                if let Some(e) = self.slot_without_machine(*slot) {
+                    self.diags.error(span, e);
                     return fail;
                 }
                 (true, 0, false)

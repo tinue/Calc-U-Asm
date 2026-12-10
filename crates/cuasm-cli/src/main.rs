@@ -17,6 +17,8 @@ usage: cuasm [options] SOURCE.asm
 
 options:
   --cpu NAME          the CPU when the source has no .cpu (none)
+  --machine LIST      the machines in place of the source's .machine (pc1500,pc1500a)
+  --mem LIST          the module in place of .mem (ce161; none: no module); --mem1, --mem2 likewise
   -I DIR              look for includes in DIR as well (after the including file's directory, before
                       the built-in includes: `cuasm include` lists them)
   -D NAME=VALUE       set a `NAME ?= default` constant, and NAME for .if/.ifdef; -D NAME is NAME=1
@@ -121,6 +123,22 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             _ if arg.starts_with("-f") => cuasm::check_formats(&value(&mut i, "-f", &arg[2..])?)?,
             _ if arg == "--name" || arg.starts_with("--name=") => return Err(format!("{arg}: {}", cuasm::NO_LOADABLE)),
             "--cpu" => a.opts.cpu = Some(value(&mut i, "--cpu", "")?),
+            "--machine" => a.opts.machines = Some(cuasm::machine::parse_names(&value(&mut i, "--machine", "")?)),
+            _ if arg.starts_with("--machine=") => {
+                a.opts.machines = Some(cuasm::machine::parse_names(&arg["--machine=".len()..]))
+            }
+            _ if cuasm::machine::Slot::ALL
+                .iter()
+                .any(|s| arg == format!("--{}", s.name()) || arg.starts_with(&format!("--{}=", s.name()))) =>
+            {
+                let (flag, attached) = arg.split_once('=').map_or((arg, None), |(f, v)| (f, Some(v.to_string())));
+                let slot = cuasm::machine::Slot::ALL.into_iter().find(|s| flag[2..] == *s.name()).expect("matched");
+                let list = match attached {
+                    Some(v) => v,
+                    None => value(&mut i, flag, "")?,
+                };
+                a.opts.mems[slot.index()] = Some(cuasm::machine::parse_names(&list));
+            }
             "--max-errors" => {
                 let v = value(&mut i, "--max-errors", "")?;
                 a.opts.max_errors = v.parse().map_err(|_| format!("--max-errors: `{v}` is not a number"))?;

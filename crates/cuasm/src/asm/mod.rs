@@ -187,12 +187,14 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
             None => a.diags.push(Diagnostic::error(None, unknown_cpu(name))),
         }
     }
+    a.given_names();
     match a.resolver.load(None, main) {
         Ok(text) => {
             let id = a.add_source(text);
             let mut scope = None;
             a.include_stack.push(a.sources[id as usize].path.clone());
             a.load_file(id, &mut scope);
+            a.check_given_names();
             a.pass1();
             let (outputs, rows, records) = a.pass2();
             a.finish(outputs, rows, records)
@@ -209,6 +211,62 @@ fn unknown_cpu(name: &str) -> String {
 }
 
 impl<'a> Asm<'a> {
+    /// `--machine` and `--mem…` in place of the source's directives: known before its first line, so that its
+    /// conditions see them; the directives they replace are left aside (asm/load.rs).
+    fn given_names(&mut self) {
+        // Given, not written: no place in a source.
+        let nowhere = Span::new(0, 0, 0, 0);
+        if let Some(names) = &self.opts.machines {
+            for n in names {
+                match machine::check_name(n) {
+                    Some(e) => self.diags.push(Diagnostic::error(None, format!("--machine: {e}"))),
+                    None if !self.machines.iter().any(|(m, _)| m == n) => self.machines.push((n.clone(), nowhere)),
+                    None => {}
+                }
+            }
+        }
+        for slot in machine::Slot::ALL {
+            let Some(names) = &self.opts.mems[slot.index()] else { continue };
+            for n in names {
+                match machine::check_module(slot, n) {
+                    Some(e) => self.diags.push(Diagnostic::error(None, format!("--{}: {e}", slot.name()))),
+                    None if !self.mems[slot.index()].iter().any(|(m, _)| m == n) => {
+                        self.mems[slot.index()].push((n.clone(), nowhere))
+                    }
+                    None => {}
+                }
+            }
+        }
+    }
+
+    /// After loading, when the CPU is known: the given machines go with it, the given modules with the machines.
+    fn check_given_names(&mut self) {
+        if self.opts.machines.is_some() {
+            for (n, _) in &self.machines {
+                if let Some(e) = machine::check(n, self.cpu.map(|c| c.name())) {
+                    self.diags.push(Diagnostic::error(None, format!("--machine: {e}")));
+                }
+            }
+        }
+        for slot in machine::Slot::ALL {
+            if self.opts.mems[slot.index()].as_ref().is_some_and(|m| !m.is_empty())
+                && let Some(e) = self.slot_without_machine(slot)
+            {
+                self.diags.push(Diagnostic::error(None, format!("--{}: {e}", slot.name())));
+            }
+        }
+    }
+
+    /// Why no machine named has `slot`, or None.
+    pub(super) fn slot_without_machine(&self, slot: machine::Slot) -> Option<String> {
+        let hosts = machine::with_slot(slot);
+        if self.machines.iter().any(|(m, _)| hosts.contains(&m.as_str())) {
+            return None;
+        }
+        let hosts: Vec<String> = hosts.iter().map(|h| format!("`{h}`")).collect();
+        Some(format!("`.{}` needs `.machine` {}", slot.name(), hosts.join(" or ")))
+    }
+
     fn add_source(&mut self, t: crate::SourceText) -> SourceId {
         if let Some(&id) = self.source_index.get(&t.path) {
             return id;

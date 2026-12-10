@@ -44,7 +44,8 @@ impl Slot {
         match self {
             Slot::Mem => &["ce151", "ce155", "ce161", "ce1638", "ce163f"],
             Slot::Mem1 => &["ce151", "ce155", "ce161", "ce1638", "ce163f", "ce1600m"],
-            Slot::Mem2 => &["ce161", "ce1638", "ce163f", "ce1600m", "ce1601m", "superramr4"],
+            // cus256: the "256K custom" module, of no particular make.
+            Slot::Mem2 => &["ce161", "ce1638", "ce163f", "ce1600m", "ce1601m", "superramr4", "cus256"],
         }
     }
 }
@@ -97,6 +98,11 @@ pub(crate) fn check_module(slot: Slot, module: &str) -> Option<String> {
         return None;
     }
     Some(format!("unknown module `{module}` for `.{}`; known: {}", slot.name(), slot.modules().join(", ")))
+}
+
+/// The names of a `--machine` or `--mem` list (`pc1500, pc1500a`), lower case; `none` names nothing (no module).
+pub fn parse_names(list: &str) -> Vec<String> {
+    list.split(',').map(|n| n.trim().to_ascii_lowercase()).filter(|n| !n.is_empty() && n != "none").collect()
 }
 
 /// The machines that have `slot`.

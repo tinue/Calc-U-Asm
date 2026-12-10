@@ -227,6 +227,8 @@ says otherwise.
 | Option | Meaning |
 |---|---|
 | `--cpu NAME` | The CPU, when the source has no `.cpu`: `sc61860`, `lh5801`, `lh5803`, `z80`, `z80u`, `none`. When both are given they must agree. |
+| `--machine LIST` | The machines in place of every `.machine` of the source: `--machine pc1500a`, `--machine pc1500,pc1500a`. The source's `.machine` lines are then left aside, and `machine()` asks for these (§11.2). |
+| `--mem LIST`, `--mem1 LIST`, `--mem2 LIST` | The module in place of that slot's directives: `--mem ce155`; `--mem none`, no module. The emulators and presets set a source's machine and memory this way. |
 | `-I DIR` | Look for `.include` and `.incbin` files in DIR as well, after the including file's own directory and before the built-in includes (§11.7). Repeatable; searched in order. |
 | `-D NAME=VALUE` | Give `NAME ?= default` the value VALUE, and NAME to `.if`/`.ifdef`. `-D NAME` is `NAME=1`. Repeatable. |
 | `-o FILE` | The main output's file (default: `SOURCE.bin`, beside the source). |
@@ -760,7 +762,7 @@ of them; no directive, no module needed.
 |---|---|
 | `.mem` | `ce151`, `ce155`, `ce161`, `ce1638`, `ce163f` |
 | `.mem1` | the same and `ce1600m` |
-| `.mem2` | `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4` |
+| `.mem2` | `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4`, `cus256` (the 256K custom module) |
 
 cuasm checks only that the names exist and go together, and writes the plain bytes as always. It passes them on:
 sde reads `.machine` to choose the form the machine loads (§5.3); an emulator or a debugger may check its model and
@@ -780,6 +782,10 @@ names (§14):
         .endif
         rtn
 ```
+
+The source's lines are the default. `--machine` and `--mem…` (§5) replace them for one build, so a preset or an
+emulator assembles the same file for its own setting: `cuasm --machine pc1500a prog.asm` puts it at 0x7C01,
+`cuasm --mem none prog.asm` at 0x40C5.
 
 ### 11.3 `.entry`
 

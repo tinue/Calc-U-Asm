@@ -6,6 +6,8 @@
   PC-1403H: name each machine the program runs on.
 - **`.mem`, `.mem1`, `.mem2`** name the memory module a slot needs (`.mem ce161`); `machine(NAME)` and
   `mem(MODULE)` ask for them in a condition, so `.org` can follow from the machine and the module.
+- **`--machine`, `--mem`, `--mem1`, `--mem2`** (and the request's `machine`, `mem`, `mem1`, `mem2`) stand in for the
+  source's `.machine` and slot directives: one source, assembled for the machine and module a preset names.
 - **The program's metadata for the loaders:** the request answer's `program` gives `machines` (for `machine`) and
   `mem`; the debug info (`.dbg.json`) gives `machines`, `mem`, `entry`, `entry_bank` and `usage`.
 

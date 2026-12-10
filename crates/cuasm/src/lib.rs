@@ -191,11 +191,24 @@ pub struct Options {
     pub defines: Vec<(String, i64)>,
     pub max_errors: usize,
     pub warnings: Warnings,
+    /// `--machine`: the machines in place of every `.machine` of the source (a preset or a build naming the
+    /// setting); lower case.
+    pub machines: Option<Vec<String>>,
+    /// `--mem`, `--mem1`, `--mem2` (by [`machine::Slot::index`]): the modules in place of that slot's directives;
+    /// empty: no module.
+    pub mems: [Option<Vec<String>>; 3],
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { cpu: None, defines: Vec::new(), max_errors: 100, warnings: Warnings::default() }
+        Options {
+            cpu: None,
+            defines: Vec::new(),
+            max_errors: 100,
+            warnings: Warnings::default(),
+            machines: None,
+            mems: Default::default(),
+        }
     }
 }
 

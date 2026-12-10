@@ -15,7 +15,9 @@
 //! Request: `{"source": "/abs/main.asm", "cwd": "/abs", "cpu": null, "defines": ["NAME=1"], "include_dirs": [],
 //! "max_errors": 100, "warn_size": false, "warn_cross_bank": true, "out": null, "bank_outs": [["B", "b.bin"]],
 //! "list": false, "sym": false, "debug": true, "files": true}`; only `source` is required, `cwd` takes relative paths
-//! (default: the source's directory). `"files": false` only assembles, for diagnostics while typing. `"formats"` is
+//! (default: the source's directory). `"machine"`, `"mem"`, `"mem1"`, `"mem2"` (comma lists, `"none"` for no
+//! module) stand in for the source's `.machine` and slot directives, as `--machine` and `--mem…` do.
+//! `"files": false` only assembles, for diagnostics while typing. `"formats"` is
 //! still accepted with `"bin"`, the one format (cuasm writes no loadable files); `"load"` and a `"name"` are a bad
 //! request that says sde adds the header.
 //!
@@ -55,6 +57,10 @@ struct Request {
     source: String,
     cwd: Option<String>,
     cpu: Option<String>,
+    machine: Option<String>,
+    mem: Option<String>,
+    mem1: Option<String>,
+    mem2: Option<String>,
     defines: Vec<String>,
     include_dirs: Vec<String>,
     max_errors: Option<usize>,
@@ -144,7 +150,13 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
         Some(c) => c.replace('\\', "/"),
         None => crate::dir_of(&source).to_string(),
     };
-    let mut opts = Options { cpu: req.cpu, ..Options::default() };
+    let names = |l: &Option<String>| l.as_deref().map(crate::machine::parse_names);
+    let mut opts = Options {
+        cpu: req.cpu.clone(),
+        machines: names(&req.machine),
+        mems: [names(&req.mem), names(&req.mem1), names(&req.mem2)],
+        ..Options::default()
+    };
     for d in &req.defines {
         opts.defines.push(crate::parse_define(d).map_err(|e| bad_request(format!("-D {d}: {e}")))?);
     }
@@ -443,6 +455,21 @@ mod tests {
         // No files, no program.
         let a = call(json!({"source": "/w/p.asm", "files": false}), &[("/w/p.asm", src)]);
         assert_eq!(a["program"], Value::Null);
+    }
+
+    #[test]
+    fn machine_and_mem_stand_in_for_the_directives() {
+        let src =
+            ".cpu lh5801\n.machine pc1500\n.mem ce161\n.if mem(ce155)\n.org 0x38C5\n.else\n.org 0x40C5\n.endif\nrtn\n";
+        let a = call(json!({"source": "/w/p.asm", "machine": "pc1500, pc1500a", "mem": "ce155"}), &[("/w/p.asm", src)]);
+        assert_eq!(a["exit"], 0, "{a}");
+        assert_eq!(
+            (&a["program"]["machines"], &a["program"]["mem"]),
+            (&json!(["pc1500", "pc1500a"]), &json!({"mem": ["ce155"]}))
+        );
+        assert_eq!(a["program"]["outputs"][0]["start"], 0x38C5);
+        let a = call(json!({"source": "/w/p.asm", "mem": "none"}), &[("/w/p.asm", src)]);
+        assert_eq!((&a["program"]["mem"], &a["program"]["outputs"][0]["start"]), (&json!({}), &json!(0x40C5)));
     }
 
     #[test]

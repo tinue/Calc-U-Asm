@@ -279,6 +279,8 @@ impl Asm<'_> {
             }
             Dir::Cpu(name, name_span) => self.set_cpu(&name, name_span, span),
             // Known at once, so that the conditions below can ask for them (`machine()`, `mem()`).
+            Dir::Machine(_) if self.opts.machines.is_some() => {}
+            Dir::Mem(slot, _) if self.opts.mems[slot.index()].is_some() => {}
             Dir::Machine(names) => {
                 for (name, name_span) in names {
                     if let Some(e) = machine::check_name(&name) {
