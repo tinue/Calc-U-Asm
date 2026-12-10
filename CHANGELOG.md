@@ -10,6 +10,8 @@
   source's `.machine` and slot directives: one source, assembled for the machine and module a preset names.
 - **The program's metadata for the loaders:** the request answer's `program` gives `machines` (for `machine`) and
   `mem`; the debug info (`.dbg.json`) gives `machines`, `mem`, `entry`, `entry_bank` and `usage`.
+- **`.breakpoint ADDR [, ADDR…]`:** where a debugger stops, each once; metadata in the debug info (`breakpoints`) and
+  the request answer's `program`, no bytes. Calc-U's debugger sets them when it loads the program.
 
 ## [0.9.1] - 2026-12-09
 - **Built-in includes:** cuasm holds the machines' include files (`PC1403.inc`, `PC1500.inc`, `PC1600.inc` and

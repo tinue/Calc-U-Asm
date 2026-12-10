@@ -98,6 +98,7 @@ defined: `LEN = $ - TEXT`.
 | `.mem MODULE [, MODULE…]`, `.mem1 …`, `.mem2 …` | The memory module the program needs in a slot: `.mem` the PC-1500's and PC-1500A's slot, `.mem1` and `.mem2` the PC-1600's slots 1 and 2. Several modules mean any of them; no directive, no module needed. A module is named without its dash: `.mem` takes `ce151`, `ce155`, `ce161`, `ce1638`, `ce163f`; `.mem1` those and `ce1600m`; `.mem2` `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4`, `cus256` (the modules the emulators know). A slot directive needs a `.machine` that has the slot. Metadata only, like `.machine`: cuasm checks the names and passes them on. `--mem`, `--mem1`, `--mem2` (and the request's `mem`, `mem1`, `mem2`) stand in for a slot's directives, `none` for no module. Known at once: `mem(MODULE)`, `mem1(…)`, `mem2(…)` (§10). |
 | `.entry ADDR` | Once: metadata, the program's start address for tools such as `sde`, which put it into the header they make (cuasm writes no header at present; what follows describes the loadable files of §9). The run address the loadable file's header carries, so the machine starts the program after loading it (CE-158 and PC-1600 file). 0..0xFFFF. Without it the header says no auto-start (`0xFFFF`; in the PC-1600 file the load bank's `FFFF`). With `.machine pc1403` it is metadata only, the program's start address for tools such as `sde`'s "CALL &XXXX" hint: the tape has no run address, so its bytes do not change. A warning without `.machine`. With several outputs it goes into the one that holds the address (and, when ADDR is a symbol with a bank, whose `number=` is that bank). |
 | `.usage "TEXT"` | One line of how to start the program once it is loaded, for tools such as `sde`, which show it after a `put`: `.usage "X=[number of passes]: CALL &{ENTRY},X"`. Metadata only: no output holds it, under any `.machine`. It may repeat: each is one line, in source order. `{expr}` is a value, any expression, evaluated in pass 2 (forward references allowed) and written in upper-case hex with at least 4 digits and no prefix (the text writes the `&`); `{expr:d}` writes it in decimal; `{{` and `}}` are braces. A negative value in hex is an error. A warning without `.machine`. |
+| `.breakpoint ADDR [, ADDR…]` | Metadata: addresses where a debugger stops, each once (Calc-U's debugger sets them at the load and removes each when it is hit). 0..0xFFFF each, forward references allowed; it may repeat. No output holds them, under any `.machine`; the debug info lists them in source order (§9), with `bank()` of a bare symbol that has one. |
 | `.org ADDR` | Sets the location counter and the place in the current output. Forward leaves a gap the output's fill byte closes; backward into bytes already written is an error, into a gap is allowed. 0..0xFFFF. |
 | `.bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]` | Starts or continues an output with its own address space (§6). |
 | `.phase ADDR` / `.dephase` | Assemble for run address ADDR while the bytes continue at the load position. No `.org` or `.bank` inside. |
@@ -209,6 +210,7 @@ with a warning, any other character is an error. The PC-1600 file's header has n
 {
   "format": "calcu-asm-debug", "version": 1, "tool": "cuasm 0.1.0", "cpu": "none",
   "machines": ["pc1500", "pc1500a"], "mem": {"mem": ["ce161"]}, "entry": null, "entry_bank": null, "usage": [],
+  "breakpoints": [],
   "sources": [{"id": 0, "path": "COUNT.asm", "md5": "…"}],
   "outputs": [{"bank": null, "number": null, "file": "COUNT.bin", "start": 32816, "size": 52, "md5": "…"}],
   "lines_fields": ["output", "run_addr", "len", "source", "line", "col"],
@@ -218,10 +220,10 @@ with a warning, any other character is an error. The PC-1600 file's header has n
 }
 ```
 
-- `machines`, `mem`, `entry`, `entry_bank` and `usage` are the program's metadata (§5), for a reader that has only
+- `machines`, `mem`, `entry`, `entry_bank`, `usage` and `breakpoints` are the program's metadata (§5), for a reader that has only
   this record: the `.machine` names in order (`[]` without one), the modules of each slot directive given
-  (`mem`, `mem1`, `mem2`), `.entry` and `bank()` of its symbol (or `null`), the `.usage` lines with their values.
-  They came after version 1's first readers: a record without them says nothing about them.
+  (`mem`, `mem1`, `mem2`), `.entry` and `bank()` of its symbol (or `null`), the `.usage` lines with their values, the `.breakpoint` addresses (`[{"value", "bank"}]`, `bank` the
+  `bank()` of a bare symbol, else `null`). They came after version 1's first readers: a record without them says nothing about them.
 - `lines` has one entry per source line that produced bytes; `line` and `col` are 1-based, `col` is the column of
   the mnemonic or directive. A macro call's expansion maps to the call line (the outermost call, `col` of the
   macro name): one entry per run of adjacent bytes in one output, normally one per call, so a debugger steps over a

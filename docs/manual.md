@@ -708,6 +708,7 @@ errors too. *Syntax §4.*
 | `.mem`, `.mem1`, `.mem2 MODULE [, …]` | the memory module a slot needs, for those tools | 11.2 |
 | `.entry ADDR` | the run address, for sde | 11.3 |
 | `.usage "TEXT"` | how to start the program, for tools | 11.4 |
+| `.breakpoint ADDR [, ADDR…]` | where a debugger stops once, for the debugger | 11.4 |
 | `.org ADDR` | the location counter | 11.5 |
 | `.db`, `.byte` | bytes and strings | 11.6 |
 | `.dw`, `.word` | words in the CPU's byte order | 11.6 |
@@ -795,7 +796,7 @@ program after loading it; without `.entry` the header says *no auto-start*. A PC
 there sde shows `CALL &8030` instead. With several outputs, it belongs to the one that holds the address. A
 warning without `.machine`.
 
-### 11.4 `.usage`
+### 11.4 `.usage` and `.breakpoint`
 
 `.usage "TEXT"` is one line telling a person how to start the program once it is loaded; tools such as `sde` show
 it after sending the file. No output file holds it. It may repeat: one line each, in order. In the text,
@@ -809,6 +810,17 @@ START:  rtn
         .usage  "X=[number of passes]: CALL &{START},X"     ; … CALL &8030,X
         .usage  "It needs {END - START:d} bytes."            ; … 1 bytes
 END:
+```
+
+`.breakpoint ADDR [, ADDR…]` names addresses where a debugger stops, each once: Calc-U's debugger sets them when it
+loads the program and removes each when it is hit. It may repeat; the debug info (`.dbg.json`) holds the addresses
+in source order, with `bank()` of a symbol that has one. No output file holds them. A program without `.entry` is
+not started by the debugger: it shows the `.usage` lines, the person starts it, and it stops at the breakpoint:
+
+<!-- check: skip -->
+```asm
+        .usage  "X=[number of passes]: CALL &{START},X"
+        .breakpoint START
 ```
 
 ### 11.5 `.org`

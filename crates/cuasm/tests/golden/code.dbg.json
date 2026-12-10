@@ -8,6 +8,7 @@
   "entry": null,
   "entry_bank": null,
   "usage": [],
+  "breakpoints": [],
   "sources": [
     {"id": 0, "path": "code.asm", "md5": "279d9a651cf3cca13511901627068c43"}
   ],

@@ -255,7 +255,9 @@ impl Asm<'_> {
                 self.phases.push(Phase { output: p.out, load: p.load, run: p.run, size });
                 (true, 0, true)
             }
-            Dir::Include(..) | Dir::Assert(..) | Dir::Entry(..) | Dir::Usage(..) => (true, 0, false),
+            Dir::Include(..) | Dir::Assert(..) | Dir::Entry(..) | Dir::Usage(..) | Dir::Breakpoint(..) => {
+                (true, 0, false)
+            }
             Dir::Incbin { offset, len, .. } => {
                 let Some(total) = self.lines[i].incbin.as_ref().map(|b| b.len()) else { return fail };
                 let off = match offset {

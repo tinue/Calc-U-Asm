@@ -359,6 +359,14 @@ pub(crate) struct Row {
     pub expansion: Option<(String, u32)>,
 }
 
+/// A `.breakpoint` address: its value, `bank()` of its symbol when it names one with a bank, and where it is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Breakpoint {
+    pub addr: u32,
+    pub bank: Option<i64>,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug)]
 pub struct Assembly {
     pub cpu: Option<String>,
@@ -375,6 +383,8 @@ pub struct Assembly {
     /// `.usage`: how to start the program, one line per directive in source order, its values filled in; and each
     /// directive. Metadata only: no output holds it (for tools such as sde, which show it after loading).
     pub usage: Vec<(String, Span)>,
+    /// `.breakpoint`: where a debugger stops once, in source order. Metadata only: no output holds it.
+    pub breakpoints: Vec<Breakpoint>,
     pub outputs: Vec<Output>,
     pub symbols: Vec<Symbol>,
     pub lines: Vec<LineRecord>,

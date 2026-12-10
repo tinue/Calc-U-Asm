@@ -54,6 +54,8 @@ pub enum Dir {
     Entry(Expr),
     /// `.usage "TEXT"`: one line of how to start the program, its `{…}` values evaluated in pass 2.
     Usage(Vec<UsagePart>),
+    /// `.breakpoint EXPR, …`: addresses where a debugger stops once, metadata only.
+    Breakpoint(Vec<Expr>),
 }
 
 /// A piece of a `.usage` text: literal text, or a `{expr}` (hex) or `{expr:d}` (decimal) value.
@@ -115,7 +117,7 @@ impl Line {
                         f(e)
                     }
                 }),
-                Dir::Dw(es) => es.iter().for_each(f),
+                Dir::Dw(es) | Dir::Breakpoint(es) => es.iter().for_each(f),
                 Dir::Ds(n, fill) => std::iter::once(n).chain(fill).for_each(f),
                 Dir::Usage(parts) => parts.iter().for_each(|p| {
                     if let UsagePart::Value { expr, .. } = p {
@@ -140,10 +142,11 @@ impl From<ParseError> for Diagnostic {
     }
 }
 
+#[rustfmt::skip] // one item per line otherwise: `".breakpoint"` is past the short-item width
 pub const DIRECTIVES: &[&str] = &[
-    ".cpu", ".machine", ".mem", ".mem1", ".mem2", ".case", ".org", ".bank", ".phase", ".dephase", ".include",
-    ".incbin", ".db", ".byte", ".dw", ".word", ".ds", ".assert", ".entry", ".usage", ".if", ".elif", ".else", ".endif",
-    ".ifdef", ".ifndef", ".macro", ".endm",
+    ".cpu", ".machine", ".mem", ".mem1", ".mem2", ".case", ".org", ".bank", ".phase", ".dephase", ".include", ".incbin",
+    ".db", ".byte", ".dw", ".word", ".ds", ".assert", ".entry", ".usage", ".breakpoint", ".if", ".elif", ".else",
+    ".endif", ".ifdef", ".ifndef", ".macro", ".endm",
 ];
 
 /// Whether `name` (any case) is one of [`DIRECTIVES`].
@@ -541,6 +544,7 @@ impl<'a> Cursor<'a> {
                 Dir::Assert(e, msg)
             }
             ".entry" => Dir::Entry(self.expr()?),
+            ".breakpoint" => Dir::Breakpoint(self.list(|c| c.expr())?),
             ".usage" => {
                 let (text, span) = self.string("the text")?;
                 Dir::Usage(self.usage_parts(&text, span)?)

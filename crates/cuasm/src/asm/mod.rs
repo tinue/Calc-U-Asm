@@ -121,6 +121,8 @@ struct Asm<'a> {
     entry_bank: Option<i64>,
     /// `.usage`: the lines with their values, and each directive, set in pass 2.
     usage: Vec<(String, Span)>,
+    /// `.breakpoint`: each address with its bank, and its directive, set in pass 2.
+    breakpoints: Vec<crate::Breakpoint>,
     // pass 1
     outs: Vec<OutState>,
     cur: usize,
@@ -163,6 +165,7 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         entry: None,
         entry_bank: None,
         usage: Vec::new(),
+        breakpoints: Vec::new(),
         outs: vec![OutState { fill: 0xFF, ..Default::default() }],
         cur: 0,
         phase: None,

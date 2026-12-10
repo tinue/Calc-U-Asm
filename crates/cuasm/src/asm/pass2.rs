@@ -83,6 +83,7 @@ impl Asm<'_> {
                         Dir::Assert(e, msg) => self.pass2_assert(e, msg.as_deref(), cx),
                         Dir::Entry(e) => self.pass2_entry(e, *span, cx),
                         Dir::Usage(parts) => self.pass2_usage(parts, *span, cx),
+                        Dir::Breakpoint(es) => self.pass2_breakpoint(es, cx),
                         _ if p.ok && p.size > 0 => bytes = self.pass2_data(i, dir, cx),
                         _ => {}
                     }
@@ -226,6 +227,27 @@ impl Asm<'_> {
         // A bare symbol with a bank gives the run address its bank (the PC-1600 file); a label in a bank
         // without a number has none here.
         self.entry_bank = e.as_sym().and_then(|n| self.syms.bank_of(n, e.span, cx).ok().flatten());
+    }
+
+    /// `.breakpoint`: each a 16-bit address, with `bank()` of a bare symbol, in source order. Metadata only.
+    pub(super) fn pass2_breakpoint(&mut self, es: &[Expr], cx: Ctx) {
+        for e in es {
+            let v = match self.syms.eval(e, cx) {
+                Ok(v) => v,
+                Err(d) => {
+                    self.diags.push(d);
+                    continue;
+                }
+            };
+            let Ok(v) = u16::try_from(v) else {
+                let shown = if v < 0 { v.to_string() } else { format!("{v:#X}") };
+                self.diags.error(e.span, format!("`.breakpoint` {shown} is not a 16-bit address"));
+                continue;
+            };
+            let bank = e.as_sym().and_then(|n| self.syms.bank_of(n, e.span, cx).ok().flatten());
+            let span = self.place(e.span);
+            self.breakpoints.push(crate::Breakpoint { addr: v as u32, bank, span });
+        }
     }
 
     /// `.usage`: one line, its `{…}` values written in hex (at least 4 digits) or decimal.
@@ -432,6 +454,7 @@ impl Asm<'_> {
             entry: self.entry,
             entry_bank: self.entry_bank,
             usage: std::mem::take(&mut self.usage),
+            breakpoints: std::mem::take(&mut self.breakpoints),
             outputs,
             symbols,
             lines: records,

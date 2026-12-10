@@ -8,6 +8,7 @@
   "entry": null,
   "entry_bank": null,
   "usage": [],
+  "breakpoints": [],
   "sources": [
     {"id": 0, "path": "disasm-lh5801.asm", "md5": "ba724cd183eeaebd7536d49aa40395dc"}
   ],

@@ -74,6 +74,9 @@ pub(crate) fn debug_json(a: &Assembly, files: &[String], source_paths: Option<&[
     let _ = writeln!(out, "  \"entry_bank\": {},", opt_num(a.entry_bank));
     let usage: Vec<String> = a.usage.iter().map(|(u, _)| u.clone()).collect();
     let _ = writeln!(out, "  \"usage\": {},", list(&usage));
+    let breakpoints: Vec<String> =
+        a.breakpoints.iter().map(|b| format!("{{\"value\": {}, \"bank\": {}}}", b.addr, opt_num(b.bank))).collect();
+    let _ = writeln!(out, "  \"breakpoints\": [{}],", breakpoints.join(", "));
     array(
         &mut out,
         "sources",

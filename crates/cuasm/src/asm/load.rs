@@ -776,7 +776,7 @@ impl Asm<'_> {
                             q(e)
                         }
                     }),
-                    Dir::Dw(es) => es.iter_mut().for_each(q),
+                    Dir::Dw(es) | Dir::Breakpoint(es) => es.iter_mut().for_each(q),
                     Dir::Ds(n, fill) => {
                         q(n);
                         fill.iter_mut().for_each(q);

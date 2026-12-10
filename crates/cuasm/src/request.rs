@@ -32,7 +32,7 @@
 //! one), "mem" (`{"mem": [...], "mem1": [...], "mem2": [...]}`, the modules of the slot directives the source gives),
 //! "cpu", "stem" (the main source's name without
 //! directory and extension), "entry" and "entry_bank" (`.entry` and `bank()` of its symbol, or null), "usage" (the
-//! `.usage` lines), "outputs": [{"path" (absolute, one of `files`), "start", "number" (the bank's `number=`, or
+//! `.usage` lines), "breakpoints" (`[{"value", "bank"}]`, the `.breakpoint` addresses), "outputs": [{"path" (absolute, one of `files`), "start", "number" (the bank's `number=`, or
 //! null), "sized" (it has a `size=`: a ROM image)}]}`, the outputs in the order of `files`.
 //!
 //! `symbols`, `references` and `includes` are for the editor, also after errors, from what was read. Their places name
@@ -229,6 +229,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
                     "entry": asm.entry.map(|(a, _)| a),
                     "entry_bank": asm.entry_bank,
                     "usage": asm.usage.iter().map(|(l, _)| l).collect::<Vec<_>>(),
+                    "breakpoints": asm.breakpoints.iter().map(|b| json!({"value": b.addr, "bank": b.bank})).collect::<Vec<_>>(),
                     "outputs": outputs,
                 });
                 files = f
@@ -442,13 +443,14 @@ mod tests {
     #[test]
     fn program_names_banks_and_entry() {
         let src = ".cpu z80\n.machine pc1600\n.org 0x8000\nnop\n.bank B, base=0xC000, number=2\nGO: ret\n.entry GO\n\
-                   .usage \"CALL {GO}\"\n";
+                   .usage \"CALL {GO}\"\n.breakpoint GO, 0x8000\n";
         let a = call(json!({"source": "/w/p.asm"}), &[("/w/p.asm", src)]);
         assert_eq!(a["exit"], 0, "{a}");
         assert_eq!(
             a["program"],
             json!({"machines": ["pc1600"], "mem": {}, "cpu": "z80", "stem": "p", "entry": 0xC000, "entry_bank": 2,
-                   "usage": ["CALL C000"], "outputs": [
+                   "usage": ["CALL C000"], "breakpoints": [{"value": 0xC000, "bank": 2}, {"value": 0x8000, "bank": null}],
+                   "outputs": [
                        {"path": "/w/p.bin", "start": 0x8000, "number": null, "sized": false},
                        {"path": "/w/p-B.bin", "start": 0xC000, "number": 2, "sized": false}]})
         );
@@ -485,7 +487,7 @@ mod tests {
         assert_eq!(
             a["program"],
             json!({"machines": ["pc1403"], "mem": {}, "cpu": "sc61860", "stem": "main", "entry": null, "entry_bank": null,
-                   "usage": [], "outputs": [{"path": "/w/main.bin", "start": 0x8030, "number": null, "sized": false}]})
+                   "usage": [], "breakpoints": [], "outputs": [{"path": "/w/main.bin", "start": 0x8030, "number": null, "sized": false}]})
         );
         assert_eq!(a["sources"], json!(["/w/main.asm", "/w/x.inc"]));
 

@@ -757,6 +757,27 @@ fn the_editor_lists_agree_with_the_assembler() {
     assert!(crate::cpu::by_name("sc61860").unwrap().mnemonics().len() > 100);
 }
 
+// ---------------------------------------------------------------- .breakpoint
+
+#[test]
+fn breakpoint_is_metadata_in_source_order() {
+    let src = ".cpu none\n.org 0x10\n.breakpoint LATER, 0x10\n.db 1\nLATER: .db 2\n.breakpoint 0x12\n";
+    // No bytes of its own.
+    assert_eq!(bytes(src), vec![1, 2]);
+    let a = asm(src);
+    let got: Vec<(u32, Option<i64>)> = a.breakpoints.iter().map(|b| (b.addr, b.bank)).collect();
+    assert_eq!(got, [(0x11, None), (0x10, None), (0x12, None)]);
+    assert!(a.debug_json().contains("\"breakpoints\": [{\"value\": 17, \"bank\": null}, {\"value\": 16, \"bank\": null}, {\"value\": 18, \"bank\": null}],"));
+    assert!(asm(".cpu none\n.db 1").debug_json().contains("\"breakpoints\": [],"));
+}
+
+#[test]
+fn breakpoint_needs_16_bit_addresses() {
+    assert_eq!(first_error(".breakpoint 0x10000"), "`.breakpoint` 0x10000 is not a 16-bit address");
+    assert_eq!(first_error(".breakpoint -1"), "`.breakpoint` -1 is not a 16-bit address");
+    assert_eq!(first_error(".breakpoint NOWHERE"), "undefined symbol `NOWHERE`");
+}
+
 // ---------------------------------------------------------------- golden files
 
 /// The references and includes, one per line: `file:line:col text -> what it stands for (where it is defined)`.
@@ -877,6 +898,7 @@ fn fuzz_no_panic() {
         ".machine",
         ".entry",
         ".usage",
+        ".breakpoint",
         "\"{X}\"",
         "none",
         "test8",
