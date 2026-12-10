@@ -31,19 +31,19 @@ pub(super) struct Symbols {
 }
 
 /// How an expression is evaluated: `$`, and in pass 1 the last statement whose symbols may be used. `load`: a
-/// condition, decided while the source is read (syntax §10), with the `-D` values.
+/// condition, decided while the source is read (syntax §10), with what it may ask for.
 #[derive(Clone, Copy)]
 pub(super) struct Ctx<'d> {
     pub(super) dollar: i64,
     pub(super) limit: Option<usize>,
-    pub(super) load: Option<&'d [(String, i64)]>,
-    /// In a condition: the `.machine` and `.mem` names given so far, for `machine()` and `mem()`.
-    pub(super) selection: Option<Selection<'d>>,
+    pub(super) load: Option<Load<'d>>,
 }
 
-/// The `.machine` names and the `.mem`, `.mem1`, `.mem2` modules (by `Slot::index`), each with where it stands.
+/// What a condition asks for: the `-D` values (`defined()`, `?=` names), the `.machine` names and the `.mem`,
+/// `.mem1`, `.mem2` modules given so far (`machine()`, `mem()`; by `Slot::index`).
 #[derive(Clone, Copy)]
-pub(super) struct Selection<'d> {
+pub(super) struct Load<'d> {
+    pub(super) defines: &'d [(String, i64)],
     pub(super) machines: &'d [(String, Span)],
     pub(super) mems: &'d [Vec<(String, Span)>; 3],
 }
@@ -51,7 +51,7 @@ pub(super) struct Selection<'d> {
 impl Ctx<'_> {
     /// Pass 2 (and after): every symbol is known.
     pub(super) fn at(dollar: i64) -> Self {
-        Ctx { dollar, limit: None, load: None, selection: None }
+        Ctx { dollar, limit: None, load: None }
     }
 }
 
@@ -134,14 +134,14 @@ impl Symbols {
                             "`defined()` can only be used in a condition (`.if`, `.elif`)",
                         ));
                     }
-                    self.is_defined(name, cx.load) as i64
+                    self.is_defined(name, cx.load.map(|l| l.defines)) as i64
                 }
                 Func::Machine | Func::Mem(_) => {
                     let what = if *f == Func::Machine { "a machine name" } else { "a module name" };
                     let Some(name) = a.as_sym() else {
                         return Err(Diagnostic::error(Some(a.span), format!("`{}()` takes {what}", f.name())));
                     };
-                    let Some(sel) = cx.selection else {
+                    let Some(l) = cx.load else {
                         return Err(Diagnostic::error(
                             Some(span),
                             format!("`{}()` can only be used in a condition (`.if`, `.elif`)", f.name()),
@@ -149,8 +149,8 @@ impl Symbols {
                     };
                     let name = name.to_ascii_lowercase();
                     let (known, given) = match f {
-                        Func::Mem(slot) => (machine::check_module(*slot, &name), &sel.mems[slot.index()]),
-                        _ => (machine::check_name(&name), &sel.machines.to_vec()),
+                        Func::Mem(slot) => (machine::check_module(*slot, &name), l.mems[slot.index()].as_slice()),
+                        _ => (machine::check_name(&name), l.machines),
                     };
                     if let Some(e) = known {
                         return Err(Diagnostic::error(Some(a.span), e));
@@ -205,9 +205,9 @@ impl Symbols {
     }
 
     pub(super) fn value_of(&self, name: &str, span: Span, cx: Ctx) -> EResult {
-        if let Some(defines) = cx.load
+        if let Some(l) = cx.load
             && self.get(name).is_none()
-            && let Some((_, v)) = defines.iter().rev().find(|(n, _)| n == name)
+            && let Some((_, v)) = l.defines.iter().rev().find(|(n, _)| n == name)
         {
             self.used_defines.borrow_mut().insert(name.to_string());
             return Ok(*v);

@@ -26,6 +26,11 @@ pub enum Slot {
 impl Slot {
     pub const ALL: [Slot; 3] = [Slot::Mem, Slot::Mem1, Slot::Mem2];
 
+    /// The slot by its directive's name without the dot (`mem1`).
+    pub fn from_name(name: &str) -> Option<Slot> {
+        Slot::ALL.into_iter().find(|s| s.name() == name)
+    }
+
     /// The directive's name without the dot; also the function's (`mem(ce161)`).
     pub fn name(self) -> &'static str {
         match self {

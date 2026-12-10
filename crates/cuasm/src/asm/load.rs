@@ -407,13 +407,8 @@ impl Asm<'_> {
                     return None;
                 }
                 e.for_each_name(&mut |name, span| self.cond_ref(name, span));
-                let selection = Selection { machines: &self.machines, mems: &self.mems };
-                let cx = Ctx {
-                    dollar: 0,
-                    limit: Some(idx),
-                    load: Some(opts.defines.as_slice()),
-                    selection: Some(selection),
-                };
+                let load = Load { defines: &opts.defines, machines: &self.machines, mems: &self.mems };
+                let cx = Ctx { dollar: 0, limit: Some(idx), load: Some(load) };
                 self.diags.take(self.syms.eval(&e, cx)).map(|v| v != 0)
             }
             Cond::Ifdef(not, mut name, span) => {

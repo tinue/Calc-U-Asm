@@ -152,7 +152,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
     };
     let names = |l: &Option<String>| l.as_deref().map(crate::machine::parse_names);
     let mut opts = Options {
-        cpu: req.cpu.clone(),
+        cpu: req.cpu,
         machines: names(&req.machine),
         mems: [names(&req.mem), names(&req.mem1), names(&req.mem2)],
         ..Options::default()
@@ -219,11 +219,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
                     .collect();
                 program = json!({
                     "machines": asm.machines,
-                    "mem": crate::machine::Slot::ALL
-                        .into_iter()
-                        .filter(|s| !asm.mems[s.index()].is_empty())
-                        .map(|s| (s.name().to_string(), json!(asm.mems[s.index()])))
-                        .collect::<serde_json::Map<_, _>>(),
+                    "mem": asm.named_mems().map(|(s, l)| (s.name().to_string(), json!(l))).collect::<serde_json::Map<_, _>>(),
                     "cpu": asm.cpu,
                     "stem": asm.stem(),
                     "entry": asm.entry.map(|(a, _)| a),

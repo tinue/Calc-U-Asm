@@ -12,7 +12,7 @@ impl Asm<'_> {
     }
 
     pub(super) fn eval1(&mut self, e: &Expr, stmt: usize) -> Option<i64> {
-        let cx = Ctx { dollar: self.run_now() as i64, limit: Some(stmt), load: None, selection: None };
+        let cx = Ctx { dollar: self.run_now() as i64, limit: Some(stmt), load: None };
         self.diags.take(self.syms.eval(e, cx))
     }
 

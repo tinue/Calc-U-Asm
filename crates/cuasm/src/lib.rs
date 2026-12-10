@@ -453,6 +453,11 @@ impl Assembly {
         self.diagnostics.iter().map(|d| d.render(&self.sources)).collect()
     }
 
+    /// The `.mem`, `.mem1`, `.mem2` slots the source names modules for, with them.
+    pub fn named_mems(&self) -> impl Iterator<Item = (machine::Slot, &[String])> {
+        machine::Slot::ALL.into_iter().map(|s| (s, self.mems[s.index()].as_slice())).filter(|(_, l)| !l.is_empty())
+    }
+
     /// The main source's file name without directory and extension: `COUNT` for `src/COUNT.asm`.
     pub fn stem(&self) -> String {
         let path = self.sources.first().map(|s| s.path.as_str()).unwrap_or("out");

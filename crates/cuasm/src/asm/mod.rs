@@ -209,6 +209,24 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
     }
 }
 
+/// The names `flag` gives, each once, that `check` finds nothing wrong with; given, not written: no place in a source.
+fn given(
+    diags: &mut Diags,
+    names: &[String],
+    flag: &str,
+    check: impl Fn(&str) -> Option<String>,
+) -> Vec<(String, Span)> {
+    let mut list: Vec<(String, Span)> = Vec::new();
+    for n in names {
+        match check(n) {
+            Some(e) => diags.push(Diagnostic::error(None, format!("{flag}: {e}"))),
+            None if !list.iter().any(|(m, _)| m == n) => list.push((n.clone(), Span::new(0, 0, 0, 0))),
+            None => {}
+        }
+    }
+    list
+}
+
 fn unknown_cpu(name: &str) -> String {
     format!("unknown cpu `{name}`; known: {}", cpu::KNOWN.join(", "))
 }
@@ -217,27 +235,14 @@ impl<'a> Asm<'a> {
     /// `--machine` and `--mem…` in place of the source's directives: known before its first line, so that its
     /// conditions see them; the directives they replace are left aside (asm/load.rs).
     fn given_names(&mut self) {
-        // Given, not written: no place in a source.
-        let nowhere = Span::new(0, 0, 0, 0);
-        if let Some(names) = &self.opts.machines {
-            for n in names {
-                match machine::check_name(n) {
-                    Some(e) => self.diags.push(Diagnostic::error(None, format!("--machine: {e}"))),
-                    None if !self.machines.iter().any(|(m, _)| m == n) => self.machines.push((n.clone(), nowhere)),
-                    None => {}
-                }
-            }
+        let opts = self.opts;
+        if let Some(names) = &opts.machines {
+            self.machines = given(&mut self.diags, names, "--machine", machine::check_name);
         }
         for slot in machine::Slot::ALL {
-            let Some(names) = &self.opts.mems[slot.index()] else { continue };
-            for n in names {
-                match machine::check_module(slot, n) {
-                    Some(e) => self.diags.push(Diagnostic::error(None, format!("--{}: {e}", slot.name()))),
-                    None if !self.mems[slot.index()].iter().any(|(m, _)| m == n) => {
-                        self.mems[slot.index()].push((n.clone(), nowhere))
-                    }
-                    None => {}
-                }
+            if let Some(names) = &opts.mems[slot.index()] {
+                let flag = format!("--{}", slot.name());
+                self.mems[slot.index()] = given(&mut self.diags, names, &flag, |n| machine::check_module(slot, n));
             }
         }
     }

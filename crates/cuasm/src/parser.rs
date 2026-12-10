@@ -466,6 +466,11 @@ impl<'a> Cursor<'a> {
         }
     }
 
+    /// A name, in lower case.
+    fn lower_name(&mut self, what: &str) -> PResult<(String, Span)> {
+        self.name(what).map(|(n, s)| (n.to_ascii_lowercase(), s))
+    }
+
     fn list<T>(&mut self, mut item: impl FnMut(&mut Self) -> PResult<T>) -> PResult<Vec<T>> {
         let mut v = vec![item(self)?];
         while self.eat(P::Comma) {
@@ -477,22 +482,13 @@ impl<'a> Cursor<'a> {
     fn directive(&mut self, word: &str, span: Span) -> PResult<Dir> {
         let dir = match word {
             ".cpu" => {
-                let (n, s) = self.name("a CPU name")?;
-                Dir::Cpu(n.to_ascii_lowercase(), s)
+                let (n, s) = self.lower_name("a CPU name")?;
+                Dir::Cpu(n, s)
             }
-            ".machine" => Dir::Machine(self.list(|c| {
-                let (n, s) = c.name("a machine name")?;
-                Ok((n.to_ascii_lowercase(), s))
-            })?),
+            ".machine" => Dir::Machine(self.list(|c| c.lower_name("a machine name"))?),
             ".mem" | ".mem1" | ".mem2" => {
-                let slot = crate::machine::Slot::ALL.into_iter().find(|s| word[1..] == *s.name()).expect("matched");
-                Dir::Mem(
-                    slot,
-                    self.list(|c| {
-                        let (n, s) = c.name("a module name, e.g. ce161")?;
-                        Ok((n.to_ascii_lowercase(), s))
-                    })?,
-                )
+                let slot = crate::machine::Slot::from_name(&word[1..]).expect("a slot directive");
+                Dir::Mem(slot, self.list(|c| c.lower_name("a module name, e.g. ce161"))?)
             }
             ".case" => {
                 let k = self.expr()?;
