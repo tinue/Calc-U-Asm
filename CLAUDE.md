@@ -7,7 +7,7 @@ are in TODO.md; docs/development.md says how to build and test.
 
 - **Before a commit:** `cargo test`, `cargo clippy --all-targets -- -D warnings` (also with
   `--no-default-features -p cuasm`), `cargo fmt --check`; and the `oracle/` scripts that cover what changed
-  (`release.yaml` runs them all; docs/development.md, *Tests*).
+  (`release.yaml` runs them all; docs/development.md, *Run the tests*).
 - **The syntax** is specified in `docs/syntax.md`; a change to it updates that file, the manual
   (`docs/manual.md`) and CHANGELOG.md. A change to the CLI updates the manual too. A new directive,
   function or mnemonic reaches the SDK's highlighting through `Calc-U-SDK/tools/cuasm-grammar.js` (regenerated
@@ -28,7 +28,7 @@ The global rule (ReleaseIt `release`), then `tools/sha1-mirror.sh`, then re-pin 
 - Code: `files.rs` → `lexer.rs` → `parser.rs` → `asm/` (`mod.rs`, `symbols.rs`, `load.rs`, `pass1.rs`,
   `pass2.rs`) → `listing.rs`, `json.rs`; `machine.rs`, `loadable.rs`; `cpu/`; `convert/`; `disasm`; `request`.
 - Built-in includes: `crates/cuasm/include/`, exported from the ROM-Dev projects, never edited here
-  (docs/development.md, *The built-in includes*).
+  (docs/development.md, *Update the built-in includes*).
 - WASM: `cuasm-wasm`'s doc comment is the request/answer spec; the SDK extension's `cuasm.js` points to it.
 - Corpora the oracles read: SC61860 `~/Development/sharp/PC-1403/PC-1403-ROM-Dev/disasm/rom/**/*.asm`; LH5801 and
   Z80 `../Calc-U-SDK/machines/pc1500|pc1600/disasm/**`.

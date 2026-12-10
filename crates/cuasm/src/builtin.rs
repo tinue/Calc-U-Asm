@@ -4,7 +4,7 @@
 //! They are generated in the ROM-Dev projects (PC-1403-ROM-Dev's `disasm/tools/export-inc.py`, PC-1600-ROM-Dev's
 //! `tools/export-inc-*.py`), whose `--export` writes them into `crates/cuasm/include/<machine>/`; never edit them
 //! here. Calc-U-SDK's `machines/<machine>/include/` is a copy of them, written by `cuasm include --export` when the
-//! SDK pins a cuasm release (docs/development.md, *The built-in includes*).
+//! SDK pins a cuasm release (docs/development.md, *Update the built-in includes*).
 //!
 //! A resolver looks for them last: beside the including file and in each `-I` directory first, so a real file of
 //! the same name wins. A built-in file is named `<cuasm>/NAME.inc` ([`BUILTIN_DIR`]): no file system holds that
