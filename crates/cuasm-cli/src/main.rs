@@ -32,6 +32,7 @@ options:
   --max-errors N      stop reporting after N errors (100)
   -h, --help          this text
   -V, --version       the version
+  A long option's value may also be attached: --cpu=z80, --max-errors=5.
 
 disasm (a linear sweep; the text reassembles to the image's bytes under the same .cpu):
   --cpu CPU           sc61860, lh5801, lh5803, z80, z80u (or none: every byte .db)
@@ -106,10 +107,14 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
     };
     while i < argv.len() {
         let arg = argv[i].as_str();
-        // `--machine` and `--mem…` take `--flag=LIST` as well as `--flag LIST`.
+        // A long option with a value takes `--flag=VALUE` as well as `--flag VALUE`.
         let (flag, attached) = match arg.split_once('=') {
             Some((f, v)) if f.starts_with("--") => (f, Some(v)),
             _ => (arg, None),
+        };
+        let long_value = |i: &mut usize| match attached {
+            Some(v) => Ok(v.to_string()),
+            None => value(i, flag, ""),
         };
         let slot = flag.strip_prefix("--").and_then(cuasm::machine::Slot::from_name);
         match arg {
@@ -128,23 +133,18 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             "--raw" => {}
             _ if arg.starts_with("-f") => cuasm::check_formats(&value(&mut i, "-f", &arg[2..])?)?,
             _ if arg == "--name" || arg.starts_with("--name=") => return Err(format!("{arg}: {}", cuasm::NO_LOADABLE)),
-            "--cpu" => a.opts.cpu = Some(value(&mut i, "--cpu", "")?),
+            _ if flag == "--cpu" => a.opts.cpu = Some(long_value(&mut i)?),
             _ if flag == "--machine" || slot.is_some() => {
-                let list = match attached {
-                    Some(v) => v.to_string(),
-                    None => value(&mut i, flag, "")?,
-                };
-                let names = Some(cuasm::machine::parse_names(&list));
+                let names = Some(cuasm::machine::parse_names(&long_value(&mut i)?));
                 match slot {
                     Some(s) => a.opts.mems[s.index()] = names,
                     None => a.opts.machines = names,
                 }
             }
-            "--max-errors" => {
-                let v = value(&mut i, "--max-errors", "")?;
+            _ if flag == "--max-errors" => {
+                let v = long_value(&mut i)?;
                 a.opts.max_errors = v.parse().map_err(|_| format!("--max-errors: `{v}` is not a number"))?;
             }
-            _ if arg.starts_with("--cpu=") => a.opts.cpu = Some(arg["--cpu=".len()..].to_string()),
             _ if arg.starts_with("-I") => a.include_dirs.push(value(&mut i, "-I", &arg[2..])?),
             _ if arg.starts_with("-D") => {
                 let def = value(&mut i, "-D", &arg[2..])?;

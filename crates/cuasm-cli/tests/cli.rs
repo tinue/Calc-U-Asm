@@ -66,6 +66,18 @@ fn errors_write_nothing_and_exit_1() {
 }
 
 #[test]
+fn long_options_take_an_attached_value() {
+    let d = workdir("attached");
+    std::fs::write(d.join("e.asm"), "\tfoo\n\tbar\n\tbaz\n").unwrap();
+    let (code, err) = cuasm(&d, &["--cpu=z80", "--machine=pc1600", "--max-errors=1", "e.asm"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("stopped reporting after 1"), "{err}");
+    let (code, err) = cuasm(&d, &["--max-errors=x", "e.asm"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("--max-errors: `x` is not a number"), "{err}");
+}
+
+#[test]
 fn usage_errors_exit_2() {
     let d = workdir("usage");
     assert_eq!(cuasm(&d, &["--bogus"]).0, 2);
