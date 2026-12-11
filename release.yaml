@@ -79,9 +79,6 @@ local_build:
   - mkdir -p ~/.local/bin && install -m 755 target/release/cuasm ~/.local/bin/cuasm && echo "Installed ~/.local/bin/cuasm"
 
 release:
-  # The SHA-1 mirror sharpdx builds from follows every release and pre-release: a moved -pre tag
-  # moves there too, a deleted one goes.
-  post_release: [tools/sha1-mirror.sh]
   # The signed + notarized `cuasm` from the macOS tarball goes into
   # ~/.local/bin after `release` / `--rc` (the .pkg needs sudo to install).
   install:
