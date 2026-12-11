@@ -81,8 +81,9 @@ Install Calc-U-Asm in one of these ways:
 
 - **With Calc-U-SDK.** The `install.sh` of the SDK puts `cuasm` into the `toolchain/bin` folder of the SDK, next to
   the include files of each machine. It builds `cuasm` from source when Rust is installed, and downloads a release
-  otherwise. The [installation guide of the SDK](https://github.com/tinue/Calc-U-SDK/blob/main/docs/installation.md)
-  has the steps.
+  otherwise. The
+  [Calc-U Debugger Manual](https://github.com/tinue/Calc-U-SDK/blob/main/docs/debugger/manual.md#1-install) has
+  the steps.
 - **From a release.** Each [release](https://github.com/tinue/Calc-U-Asm/releases) has `cuasm` for macOS on Apple
   silicon, as a signed `.pkg` and as a tarball, and for Linux and Windows, each for x86-64 and for ARM. The `.pkg`
   installs `cuasm` into `/usr/local/bin` for all users, or into `~/.local/bin` for you alone. From a tarball or a
@@ -438,7 +439,8 @@ describes the ports, the emulators and the other options.
 
 The Calc-U Debugger, a VS Code extension of Calc-U-SDK, runs the program in Calc-U-1403 or Calc-U-1600 and steps
 through its source. It assembles the source itself. The
-[debugging guide of the SDK](https://github.com/tinue/Calc-U-SDK/blob/main/docs/debugging.md) has the setup.
+[Calc-U Debugger Manual](https://github.com/tinue/Calc-U-SDK/blob/main/docs/debugger/manual.md#2-quick-start) has
+the setup.
 
 1. If the program starts after it loads, put its address in `.entry`. The debugger starts it there.
 2. If the program needs more than a jump to start, such as a value in a variable, leave `.entry` out. Add `.usage`
