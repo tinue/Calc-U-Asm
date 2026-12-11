@@ -18,7 +18,7 @@ Calc-U-Asm writes plain bytes. The tools around it have their own manuals:
 
 - [Calc-U-SDK](https://github.com/tinue/Calc-U-SDK) has the include files of the machines, the ROM sources, and the
   Calc-U Debugger, a VS Code extension that runs your program in an emulator.
-- [Sharp-Data-Exchange](https://github.com/tinue/Sharp-Data-Exchange/blob/main/docs/Manual.md) (`sde`) sends a
+- [Sharp-Data-Exchange](https://github.com/tinue/Sharp-Data-Exchange/blob/main/docs/manual.md) (`sde`) sends a
   program to a real machine or to an emulator, in the form that the machine loads.
 - [Calc-U-1403 and Calc-U-1600](https://calc-u.org) are the emulators.
 
@@ -431,7 +431,7 @@ PC-1600, a program for the LH5803 starts with
 
 A PC-1600 address holds its bank number in the top byte: `--start-address 1C000` is bank 1, address C000. A source
 gets the bank from the `number=` of its `.bank` ([Outputs, banks, and phases](#26-outputs-banks-and-phases)). The
-[Sharp-Data-Exchange manual](https://github.com/tinue/Sharp-Data-Exchange/blob/main/docs/Manual.md#38-assembly-sources-asm)
+[Sharp-Data-Exchange manual](https://github.com/tinue/Sharp-Data-Exchange/blob/main/docs/manual.md#214-assembly-sources)
 describes the ports, the emulators and the other options.
 
 ### 9 Debug the program in VS Code
