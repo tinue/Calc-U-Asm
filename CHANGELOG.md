@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.9.3] - work in progress
+- **Fetch from Calc-U-Asm itself:** the repository is SHA-1, so Cargo and uv take it as a git dependency
+  (`cuasm = { git = "https://github.com/tinue/Calc-U-Asm", tag = "…" }`); the mirror `Calc-U-Asm-sha1` is gone.
 
 ## [0.9.2] - 2026-12-11
 - **Each machine by name:** `.machine` names one model each (`pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`,
