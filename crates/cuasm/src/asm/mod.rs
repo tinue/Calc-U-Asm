@@ -14,8 +14,8 @@ use crate::diag::{Diagnostic, Diags, Note, SourceId, Span};
 use crate::expr::{BinOp, Expr, ExprKind, Func, Operand, UnOp};
 use crate::lexer::Tok;
 use crate::parser::{
-    Body, COND_DIRECTIVES, Cond, DataItem, Dir, Head, Line, MacroHead, UsagePart, is_directive, macro_args, parse_cond,
-    parse_endm, parse_line_ext, parse_macro_head,
+    Body, COND_DIRECTIVES, Cond, DataItem, Dir, Head, Line, MacroHead, UsagePart, is_reserved_directive, macro_args,
+    parse_cond, parse_endm, parse_line_ext, parse_macro_head,
 };
 use crate::{
     ADDRESS_LIMIT, Assembly, Include, LineRecord, MacroInfo, Options, Output, Phase, Reference, Resolver, Row,
@@ -111,14 +111,18 @@ struct Asm<'a> {
     diags: Diags,
     cpu: Option<&'static dyn Cpu>,
     cpu_span: Option<Span>,
-    /// `.machine`: the name and the directive.
-    machine: Option<(String, Span)>,
+    /// `.machine`: each name and where it stands, in source order.
+    machines: Vec<(String, Span)>,
+    /// `.mem`, `.mem1`, `.mem2` (by `Slot::index`): each module and where it stands, in source order.
+    mems: [Vec<(String, Span)>; 3],
     /// `.entry`: the run address and the directive, set in pass 2.
     entry: Option<(u32, Span)>,
     /// `bank()` of the `.entry` symbol, when it has one.
     entry_bank: Option<i64>,
     /// `.usage`: the lines with their values, and each directive, set in pass 2.
     usage: Vec<(String, Span)>,
+    /// `.breakpoint`: each address with its bank, and its directive, set in pass 2.
+    breakpoints: Vec<crate::Breakpoint>,
     // pass 1
     outs: Vec<OutState>,
     cur: usize,
@@ -156,10 +160,12 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
         diags: Diags::new(opts.max_errors),
         cpu: None,
         cpu_span: None,
-        machine: None,
+        machines: Vec::new(),
+        mems: Default::default(),
         entry: None,
         entry_bank: None,
         usage: Vec::new(),
+        breakpoints: Vec::new(),
         outs: vec![OutState { fill: 0xFF, ..Default::default() }],
         cur: 0,
         phase: None,
@@ -184,12 +190,14 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
             None => a.diags.push(Diagnostic::error(None, unknown_cpu(name))),
         }
     }
+    a.given_names();
     match a.resolver.load(None, main) {
         Ok(text) => {
             let id = a.add_source(text);
             let mut scope = None;
             a.include_stack.push(a.sources[id as usize].path.clone());
             a.load_file(id, &mut scope);
+            a.check_given_names();
             a.pass1();
             let (outputs, rows, records) = a.pass2();
             a.finish(outputs, rows, records)
@@ -201,11 +209,72 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
     }
 }
 
+/// The names `flag` gives, each once, that `check` finds nothing wrong with; given, not written: no place in a source.
+fn given(
+    diags: &mut Diags,
+    names: &[String],
+    flag: &str,
+    check: impl Fn(&str) -> Option<String>,
+) -> Vec<(String, Span)> {
+    let mut list: Vec<(String, Span)> = Vec::new();
+    for n in names {
+        match check(n) {
+            Some(e) => diags.push(Diagnostic::error(None, format!("{flag}: {e}"))),
+            None if !list.iter().any(|(m, _)| m == n) => list.push((n.clone(), Span::new(0, 0, 0, 0))),
+            None => {}
+        }
+    }
+    list
+}
+
 fn unknown_cpu(name: &str) -> String {
     format!("unknown cpu `{name}`; known: {}", cpu::KNOWN.join(", "))
 }
 
 impl<'a> Asm<'a> {
+    /// `--machine` and `--mem…` in place of the source's directives: known before its first line, so that its
+    /// conditions see them; the directives they replace are left aside (asm/load.rs).
+    fn given_names(&mut self) {
+        let opts = self.opts;
+        if let Some(names) = &opts.machines {
+            self.machines = given(&mut self.diags, names, "--machine", machine::check_name);
+        }
+        for slot in machine::Slot::ALL {
+            if let Some(names) = &opts.mems[slot.index()] {
+                let flag = format!("--{}", slot.name());
+                self.mems[slot.index()] = given(&mut self.diags, names, &flag, |n| machine::check_module(slot, n));
+            }
+        }
+    }
+
+    /// After loading, when the CPU is known: the given machines go with it, the given modules with the machines.
+    fn check_given_names(&mut self) {
+        if self.opts.machines.is_some() {
+            for (n, _) in &self.machines {
+                if let Some(e) = machine::check(n, self.cpu.map(|c| c.name())) {
+                    self.diags.push(Diagnostic::error(None, format!("--machine: {e}")));
+                }
+            }
+        }
+        for slot in machine::Slot::ALL {
+            if self.opts.mems[slot.index()].as_ref().is_some_and(|m| !m.is_empty())
+                && let Some(e) = self.slot_without_machine(slot)
+            {
+                self.diags.push(Diagnostic::error(None, format!("--{}: {e}", slot.name())));
+            }
+        }
+    }
+
+    /// Why no machine named has `slot`, or None.
+    pub(super) fn slot_without_machine(&self, slot: machine::Slot) -> Option<String> {
+        let hosts = machine::with_slot(slot);
+        if self.machines.iter().any(|(m, _)| hosts.contains(&m.as_str())) {
+            return None;
+        }
+        let hosts: Vec<String> = hosts.iter().map(|h| format!("`{h}`")).collect();
+        Some(format!("`.{}` needs `.machine` {}", slot.name(), hosts.join(" or ")))
+    }
+
     fn add_source(&mut self, t: crate::SourceText) -> SourceId {
         if let Some(&id) = self.source_index.get(&t.path) {
             return id;

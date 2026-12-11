@@ -47,12 +47,33 @@ fn array(out: &mut String, key: &str, items: Vec<String>, last: bool) {
     let _ = writeln!(out, "  ]{comma}");
 }
 
+/// `["a", "b"]` on one line.
+fn inline<'s>(items: impl IntoIterator<Item = &'s str>) -> String {
+    format!("[{}]", items.into_iter().map(str).collect::<Vec<_>>().join(", "))
+}
+
+/// `{"mem": [...], "mem1": [...], "mem2": [...]}`, the slots a directive names only.
+fn mem_object(a: &Assembly) -> String {
+    let slots: Vec<String> =
+        a.named_mems().map(|(s, l)| format!("{}: {}", str(s.name()), inline(l.iter().map(String::as_str)))).collect();
+    format!("{{{}}}", slots.join(", "))
+}
+
 pub(crate) fn debug_json(a: &Assembly, files: &[String], source_paths: Option<&[String]>) -> String {
     let mut out = String::from("{\n");
     let _ = writeln!(out, "  \"format\": \"calcu-asm-debug\",");
     let _ = writeln!(out, "  \"version\": 1,");
     let _ = writeln!(out, "  \"tool\": {},", str(&format!("cuasm {}", crate::VERSION)));
     let _ = writeln!(out, "  \"cpu\": {},", opt_str(a.cpu.as_deref()));
+    // The program's metadata, for a loader that has only this record (the debugger's in-memory load).
+    let _ = writeln!(out, "  \"machines\": {},", inline(a.machines.iter().map(String::as_str)));
+    let _ = writeln!(out, "  \"mem\": {},", mem_object(a));
+    let _ = writeln!(out, "  \"entry\": {},", opt_num(a.entry.map(|(e, _)| e)));
+    let _ = writeln!(out, "  \"entry_bank\": {},", opt_num(a.entry_bank));
+    let _ = writeln!(out, "  \"usage\": {},", inline(a.usage.iter().map(|(u, _)| u.as_str())));
+    let breakpoints: Vec<String> =
+        a.breakpoints.iter().map(|b| format!("{{\"value\": {}, \"bank\": {}}}", b.addr, opt_num(b.bank))).collect();
+    let _ = writeln!(out, "  \"breakpoints\": [{}],", breakpoints.join(", "));
     array(
         &mut out,
         "sources",

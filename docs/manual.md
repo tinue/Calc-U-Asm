@@ -1,452 +1,646 @@
-# cuasm — the manual
+# Calc-U-Asm Manual
 
 <!-- version -->
 
-An assembler, disassembler and source converter for Sharp's pocket computers: SC61860 (PC-1403),
-LH5801/LH5803 (PC-1500, the PC-1600's second CPU) and Z80 (PC-1600), in one syntax.
+Calc-U-Asm is an assembler, a disassembler and a source converter for the Sharp pocket computers. You write one
+syntax for their three CPUs, and Calc-U-Asm turns it into the bytes of the program, a listing, a symbol file and
+debug info:
 
-This manual has two halves. **Getting started** (Part I) is short: install, a first program, the tasks that come up
-every day. **The reference** (Parts II–IV) says everything: the command line, the language, the output files and
-the CPUs, each with examples. The normative rules, terse and complete, are in [syntax.md](syntax.md); the
-reference links to its sections (*syntax §5*) where the fine print lives.
+- SC61860, in the PC-1401, PC-1402, PC-1403, PC-1403H and PC-1421.
+- LH5801 and LH5803, in the PC-1500 and PC-1500A, and as the second CPU of the PC-1600.
+- Z80, in the PC-1600.
 
-Not covered here: the [Calc-U-SDK](https://github.com/tinue/Calc-U-SDK) (the machines' include files, the ROM
-disassemblies, the VS Code debugger), [sde](https://github.com/tinue/Sharp-Data-Exchange) (sending files to a real
-machine) and [Calc-U](https://calc-u.org) (the emulators). They are mentioned where cuasm's files go to them.
+The command is `cuasm`. The language has a terse, normative description in the
+[Calc-U-Asm Syntax Reference](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md). This manual covers
+the same rules with examples, and links to the syntax reference where it leaves out a detail.
 
-**Contents**
+Calc-U-Asm writes plain bytes. The tools around it have their own manuals:
 
-- Part I — Getting started
+- [Calc-U-SDK](https://github.com/tinue/Calc-U-SDK) has the include files of the machines, the ROM sources, and the
+  Calc-U Debugger, a VS Code extension that runs your program in an emulator.
+- [Sharp-Data-Exchange](https://github.com/tinue/Sharp-Data-Exchange/blob/main/docs/manual.md) (`sde`) sends a
+  program to a real machine or to an emulator, in the form that the machine loads.
+- [Calc-U-1403 and Calc-U-1600](https://calc-u.org) are the emulators.
+
+## Contents
+
+- Part I: Getting started.
   [1 Install](#1-install) ·
-  [2 A first program](#2-a-first-program) ·
-  [3 Everyday tasks](#3-everyday-tasks)
-- Part II — The command line
-  [4 Overview](#4-overview) ·
-  [5 Assembling](#5-assembling) ·
-  [6 Disassembling: cuasm disasm](#6-disassembling-cuasm-disasm) ·
-  [7 Converting: cuasm convert](#7-converting-cuasm-convert)
-- Part III — The language
-  [8 Source lines](#8-source-lines) ·
-  [9 Symbols](#9-symbols) ·
-  [10 Literals and expressions](#10-literals-and-expressions) ·
-  [11 Directives](#11-directives) ·
-  [12 Memory: outputs, banks and phases](#12-memory-outputs-banks-and-phases) ·
-  [13 Banks of symbols](#13-banks-of-symbols) ·
-  [14 Conditional assembly](#14-conditional-assembly) ·
-  [15 Macros](#15-macros) ·
-  [16 How cuasm assembles](#16-how-cuasm-assembles) ·
-  [17 Output files](#17-output-files) ·
-  [18 Diagnostics](#18-diagnostics)
-- Part IV — CPUs and machines
-  [19 SC61860](#19-sc61860) ·
-  [20 LH5801 and LH5803](#20-lh5801-and-lh5803) ·
-  [21 Z80](#21-z80)
-- Appendices
-  [A Coming from another assembler](#a-coming-from-another-assembler) ·
-  [B Glossary](#b-glossary)
+  [2 Quick start](#2-quick-start) ·
+  [3 Tutorial: count down on the PC-1403](#3-tutorial-count-down-on-the-pc-1403)
+- Part II: How-to guides.
+  [4 See what Calc-U-Asm assembled](#4-see-what-calc-u-asm-assembled) ·
+  [5 Call ROM routines by name](#5-call-rom-routines-by-name) ·
+  [6 Build variants of one source](#6-build-variants-of-one-source) ·
+  [7 Assemble one source for several machines](#7-assemble-one-source-for-several-machines) ·
+  [8 Put the program on the machine](#8-put-the-program-on-the-machine) ·
+  [9 Debug the program in VS Code](#9-debug-the-program-in-vs-code) ·
+  [10 Make a ROM image of a fixed size](#10-make-a-rom-image-of-a-fixed-size) ·
+  [11 Run code in RAM that is stored in ROM](#11-run-code-in-ram-that-is-stored-in-rom) ·
+  [12 Call a routine in another ROM bank of the PC-1600](#12-call-a-routine-in-another-rom-bank-of-the-pc-1600) ·
+  [13 Disassemble a binary](#13-disassemble-a-binary) ·
+  [14 Convert a source from another assembler](#14-convert-a-source-from-another-assembler) ·
+  [15 Find the cause of an error](#15-find-the-cause-of-an-error)
+- Part III: Reference.
+  [16 The command line](#16-the-command-line) ·
+  [17 Assembler options](#17-assembler-options) ·
+  [18 Output files](#18-output-files) ·
+  [19 `cuasm disasm`](#19-cuasm-disasm) ·
+  [20 `cuasm convert`](#20-cuasm-convert) ·
+  [21 `cuasm include`](#21-cuasm-include) ·
+  [22 Source lines](#22-source-lines) ·
+  [23 Symbols](#23-symbols) ·
+  [24 Literals and expressions](#24-literals-and-expressions) ·
+  [25 Directives](#25-directives) ·
+  [26 Outputs, banks, and phases](#26-outputs-banks-and-phases) ·
+  [27 Bank numbers of symbols](#27-bank-numbers-of-symbols) ·
+  [28 Conditional assembly](#28-conditional-assembly) ·
+  [29 Macros](#29-macros) ·
+  [30 Diagnostics](#30-diagnostics) ·
+  [31 Limits](#31-limits) ·
+  [32 SC61860](#32-sc61860) ·
+  [33 LH5801 and LH5803](#33-lh5801-and-lh5803) ·
+  [34 Z80](#34-z80)
+- Part IV: Explanation.
+  [35 Why Calc-U-Asm assembles in three stages](#35-why-calc-u-asm-assembles-in-three-stages) ·
+  [36 Why Calc-U-Asm writes no loadable files](#36-why-calc-u-asm-writes-no-loadable-files) ·
+  [37 Why Calc-U-Asm never cuts a value](#37-why-calc-u-asm-never-cuts-a-value) ·
+  [38 Why the disassembler writes some instructions as data](#38-why-the-disassembler-writes-some-instructions-as-data)
+- Appendices.
+  [A Troubleshooting](#a-troubleshooting) ·
+  [B Coming from another assembler](#b-coming-from-another-assembler) ·
+  [C Words used in this manual](#c-words-used-in-this-manual)
 
 ---
 
-# Part I — Getting started
+## Part I: Getting started
 
-## 1 Install
+### 1 Install
 
-- **With the SDK:** the Calc-U-SDK's `install.sh` puts a released `cuasm` into the SDK's `toolchain/bin`, next to
-  the include files of each machine. See the SDK's
-  [getting started](https://github.com/tinue/Calc-U-SDK/blob/main/docs/getting-started.md).
-- **A release:** each [release](https://github.com/tinue/Calc-U-Asm/releases) has `cuasm` for macOS (a signed
-  `.pkg` and a tarball), Linux and Windows (x86-64 and ARM). Put it on your `PATH`.
-- **From source:** with Rust installed, `cargo build --release` in a clone of this repository writes
+Install Calc-U-Asm in one of these ways:
+
+- **With Calc-U-SDK.** The `install.sh` of the SDK puts `cuasm` into the `toolchain/bin` folder of the SDK, next to
+  the include files of each machine. It builds `cuasm` from source when Rust is installed, and downloads a release
+  otherwise. The
+  [Calc-U Debugger Manual](https://github.com/tinue/Calc-U-SDK/blob/main/docs/debugger/manual.md#1-install) has
+  the steps.
+- **From a release.** Each [release](https://github.com/tinue/Calc-U-Asm/releases) has `cuasm` for macOS on Apple
+  silicon, as a signed `.pkg` and as a tarball, and for Linux and Windows, each for x86-64 and for ARM. The `.pkg`
+  installs `cuasm` into `/usr/local/bin` for all users, or into `~/.local/bin` for you alone. From a tarball or a
+  zip file, put `cuasm` into a folder on your `PATH`.
+- **From source.** Install [Rust](https://rustup.rs). In a clone of the
+  [repository](https://github.com/tinue/Calc-U-Asm), run `cargo build --release`. The program is
   `target/release/cuasm`.
 
-```sh
-cuasm --version         # e.g. cuasm 0.9.0
-cuasm --help            # every option, in brief
-```
-
-## 2 A first program
-
-A PC-1403 program that counts down from 10. Save it as `count.asm`:
-
-```asm
-        .cpu     sc61860        ; the CPU: chooses the mnemonics
-        .machine pc1403         ; the machine: for sde, which sends it
-        .org     0x8030         ; where the program goes
-COUNT   ?= 10                   ; a constant; -D COUNT=… replaces it
-START:  lia     COUNT           ; A = COUNT
-.loop:  deca                    ; A = A - 1
-        jrnz    .loop           ; until it is 0
-        rtn
-```
+Check the installation:
 
 ```sh
-cuasm --list count.asm
+cuasm --version
 ```
 
-cuasm writes, beside the source:
+```text
+cuasm 0.9.2
+```
+
+`cuasm --help` lists every option.
+
+### 2 Quick start
+
+This program shows HELLO, WORLD! on the display of a PC-1600 until you press a key.
+
+1. **Save the source.** Save this as `hello.asm`:
+
+   ```asm
+   ; HELLO, WORLD! on the PC-1600's display, until a key is pressed.
+           .cpu     z80
+           .machine pc1600
+           .include "PC1600.inc"   ; the ROM's names: CLS, PRTASTR, …
+
+           .org     0xC0C5
+           .entry   start          ; the run address, for sde
+           .usage   "CALL &{start}"
+
+   start:  call CLS                ; clear the display
+           ld   de, 0x0000         ; D = column, E = row: the top left
+           call CRSRSET
+           ld   de, hello
+           xor  a                  ; the text ends at a 0 byte
+           call PRTASTR
+           call KEYGET             ; wait for a key
+           ret
+
+   hello:  .db  "HELLO, WORLD!", 0
+   ```
+
+2. **Assemble it.** Run:
+
+   ```sh
+   cuasm --list hello.asm
+   ```
+
+   `cuasm` prints nothing. Beside the source, you find `hello.bin` with the 34 bytes of the program, and the
+   listing `hello.lst`.
+
+3. **Look at the result.** Search `hello.lst` for `start:`. These lines show the address and the bytes of each
+   source line:
+
+   ```text
+       10  C0C5  CD 12 01     start:  call CLS                ; clear the display
+       11  C0C8  11 00 00             ld   de, 0x0000         ; D = column, E = row: the top left
+       12  C0CB  CD 15 01             call CRSRSET
+       13  C0CE  11 D9 C0             ld   de, hello
+   ```
+
+To run the program on a PC-1600 or in Calc-U-1600, see
+[Put the program on the machine](#8-put-the-program-on-the-machine). To learn the language step by step, go on with
+the [tutorial](#3-tutorial-count-down-on-the-pc-1403).
+
+### 3 Tutorial: count down on the PC-1403
+
+In this tutorial, you write a PC-1403 program that counts down from 10. You assemble it, read its listing, change a
+value from the command line, and make Calc-U-Asm report an error. You need `cuasm` on your `PATH`
+([Install](#1-install)).
 
 ```mermaid
 flowchart LR
     src[count.asm] --> cuasm
     cuasm --> bin["count.bin<br/>the program's bytes"]
     cuasm --> lst["count.lst<br/>the listing (--list)"]
-    src -. "sde put: a tape, CLOAD M" .-> pc[PC-1403]
 ```
 
-`count.lst` shows what each line became:
+#### Step 1: write the source
+
+Save this source as `count.asm`:
+
+```asm
+        .cpu     sc61860        ; the CPU, which chooses the mnemonics
+        .machine pc1403         ; the machine, for sde
+        .org     0x8030         ; the address of the program
+COUNT   ?= 10                   ; a constant that -D COUNT=… replaces
+START:  lia     COUNT           ; A = COUNT
+.loop:  deca                    ; A = A - 1
+        jrnz    .loop           ; until A is 0
+        rtn
+```
+
+#### Step 2: assemble the source
+
+Run `cuasm` with `--list`:
+
+```sh
+cuasm --list count.asm
+```
+
+`cuasm` prints nothing, because the source has no errors. Beside the source you now find `count.bin` and
+`count.lst`. `count.bin` holds the 6 bytes of the program and nothing else: no header and no tape format.
+
+#### Step 3: read the listing
+
+Open `count.lst`:
 
 ```text
+cuasm 0.9.2   count.asm   cpu sc61860
+
   Line  Addr  Bytes        Source
-     1                             .cpu     sc61860        ; the CPU: chooses the mnemonics
-     2                             .machine pc1403         ; the machine: for sde, which sends it
-     3  8030                       .org     0x8030         ; where the program goes
-     4        =000A        COUNT   ?= 10                   ; a constant; -D COUNT=… replaces it
+     1                             .cpu     sc61860        ; the CPU, which chooses the mnemonics
+     2                             .machine pc1403         ; the machine, for sde
+     3  8030                       .org     0x8030         ; the address of the program
+     4        =000A        COUNT   ?= 10                   ; a constant that -D COUNT=… replaces
      5  8030  02 0A        START:  lia     COUNT           ; A = COUNT
      6  8032  43           .loop:  deca                    ; A = A - 1
-     7  8033  29 02                jrnz    .loop           ; until it is 0
+     7  8033  29 02                jrnz    .loop           ; until A is 0
      8  8035  37                   rtn
+
+Symbols by name
+  COUNT       000A  const  count.asm:4
+  START       8030  label  count.asm:5
+  START.loop  8032  local  count.asm:6
+
+Symbols by value
+  COUNT       000A  const  count.asm:4
+  START       8030  label  count.asm:5
+  START.loop  8032  local  count.asm:6
 ```
 
-`count.bin` holds the program's 6 bytes and nothing else: no header, no tape. To run the program on a PC-1403,
-let [sde](https://github.com/tinue/Sharp-Data-Exchange) send the source: `sde put count.asm` assembles it and
-plays it as a tape, which the machine loads with `CLOAD M`; `CALL &8030` runs it (§5.3).
+Line 4 shows `=000A`, the value of the constant `COUNT`. Line 5 shows the address `8030` and the bytes `02 0A`: the
+opcode of `lia` and the value 10. The local label `.loop` belongs to `START`, so the symbols list it as
+`START.loop`.
 
-To debug the program in [Calc-U](https://calc-u.org), add `--debug`: it writes `count.dbg.json`, which the
-debugger reads, with `count.bin`, to step through the source. The SDK's VS Code extension does this for you.
+#### Step 4: change the count from the command line
 
-## 3 Everyday tasks
+`COUNT` is defined with `?=`, so `-D` can replace its value. Assemble the program with a count of 200:
 
-**See what was assembled.** `--list` writes the listing `X.lst`; `--sym` the symbol table `X.sym`
-(`.SYMBOLS:`, address and name per line, the format Calc-U reads).
+```sh
+cuasm -D COUNT=200 --list count.asm
+```
+
+Line 5 of `count.lst` now holds the new value, 0xC8:
+
+```text
+     4        =00C8        COUNT   ?= 10                   ; a constant that -D COUNT=… replaces
+     5  8030  02 C8        START:  lia     COUNT           ; A = COUNT
+```
+
+#### Step 5: make a mistake on purpose
+
+In line 7, change `.loop` to `.lop`, and assemble again:
+
+```sh
+cuasm --list count.asm
+```
+
+You see this error:
+
+```text
+count.asm:7:17: error: undefined symbol `START.lop`
+    7 |         jrnz    .lop            ; until A is 0
+      |                 ^~~~
+cuasm: 1 error; nothing written
+```
+
+The message names the file, the line 7 and the column 17, and the carets mark the name. `.lop` is a local label, so
+Calc-U-Asm looks for `START.lop`, which doesn't exist. Because of the error, `cuasm` writes no file and exits with
+code 1. The `count.bin` of step 4 stays as it was.
+
+Change `.lop` back to `.loop`.
+
+#### Next steps
+
+- To run the program on a PC-1403, see [Put the program on the machine](#8-put-the-program-on-the-machine). The
+  PC-1403 loads it with `CLOAD M`, and `CALL &8030` runs it.
+- To step through the source in an emulator, see [Debug the program in VS Code](#9-debug-the-program-in-vs-code).
+- To use the names of the ROM routines, see [Call ROM routines by name](#5-call-rom-routines-by-name).
+
+---
+
+## Part II: How-to guides
+
+### 4 See what Calc-U-Asm assembled
+
+Add `--list` for the listing `X.lst`, and `--sym` for the symbol file `X.sym`:
 
 ```sh
 cuasm --list --sym count.asm
 ```
 
-**Use a machine's ROM routines by name.** cuasm holds an include file per machine with the names of the ROM's
-routines, system RAM and I/O (the SDK's `machines/*/include/`). Include it; cuasm finds it without `-I`:
+`count.sym` holds each symbol with its value, in the format that the Calc-U emulators read:
 
-<!-- check: skip -->
+```text
+.SYMBOLS:
+000A COUNT
+8030 START
+8032 START.loop
+```
+
+The listing shows each source line with its address and its bytes ([The listing](#182-the-listing-xlst)). Add
+`--debug` for the debug info `X.dbg.json`, which the Calc-U Debugger reads ([The debug info](#184-the-debug-info-xdbgjson)).
+
+### 5 Call ROM routines by name
+
+Calc-U-Asm has an include file for each machine built in. The file names the ROM routines, the system RAM and the
+I/O of the machine. Include the file for your machine. `cuasm` finds it without `-I`:
+
 ```asm
+        .cpu     z80
         .include "PC1600.inc"           ; or PC1403.inc, PC1500.inc
-        call    CLS                     ; a ROM routine, by name
+        .org     0xC0C5
+        call     CLS                    ; a ROM routine, by name
+        ret
 ```
+
+- On the PC-1403, include `PC1403.inc`, with `.cpu sc61860`.
+- On the PC-1500 and PC-1500A, include `PC1500.inc`, with `.cpu lh5801`. `CE150.inc` and `CE158.inc` add the
+  names of those interfaces.
+- On the PC-1600, include `PC1600.inc` for the Z80, or `PC1600-LH5803.inc` for the LH5803.
+
+To list the built-in include files, run `cuasm include`. To read one, or to change it, write a copy into the folder
+of your source:
 
 ```sh
-cuasm hello.asm
-cuasm include                                   # the built-in include files
-cuasm include PC1600.inc > PC1600.inc           # a copy to read, or to change for this program
+cuasm include PC1600.inc > PC1600.inc
 ```
 
-**Build variants from one source.** A constant written with `?=` has a default that `-D` replaces; `-D` also
-reaches `.if`:
+A copy beside your source takes precedence over the built-in file ([`.include`](#258-include-and-incbin)). The
+commented ROM sources in the SDK, in `machines/<machine>/disasm/`, say what each routine expects and returns.
 
-```sh
-cuasm count.asm                 # COUNT = 10
-cuasm -D COUNT=200 count.asm    # COUNT = 200
-```
+### 6 Build variants of one source
 
-**Put the program on the machine.** sde sends the source, assembled, in the form the machine loads, or adds
-the header to cuasm's `.bin` (§5.3):
+1. Define the value with `?=` in the source:
 
-```sh
-sde put count.asm                                   # assembled and sent
-sde put -d pc1500 --start-address 40C5 prog.bin     # a header added, then sent
-```
+   ```asm
+           .cpu    sc61860
+   BAUD    ?= 1200                 ; cuasm -D BAUD=2400 …
+           .org    0x8030
+           .dw     BAUD
+   ```
 
-**Make a ROM image of a fixed size.** A `.bank` with `size=` is an image of exactly that size, its gaps filled:
+2. Assemble each variant with `-D`:
 
-<!-- check: cpu z80 -->
-```asm
-        .bank   ROM, base=0x8000, size=0x2000, fill=0xFF    ; an 8 KB image: X-ROM.bin
-        .org    0x8000
-        .db     0x55, 0xAA                                  ; a module header
-```
+   ```sh
+   cuasm prog.asm                          # BAUD = 1200
+   cuasm -D BAUD=2400 -o prog-2400.bin prog.asm
+   ```
 
-**Disassemble a binary.** `cuasm disasm` turns bytes back into source that reassembles to the same bytes; names
-from a `.sym`, a `.dbg.json` or an include make it readable:
+`-D` also reaches `.if` and `.ifdef`, without a `?=` line ([Conditional assembly](#28-conditional-assembly)). To
+choose the code by machine, see [Assemble one source for several machines](#7-assemble-one-source-for-several-machines).
 
-```sh
-cuasm disasm --cpu z80 --org 0x8000 --names PC1600.inc prog.bin -o prog.asm
-```
+### 7 Assemble one source for several machines
 
-**Convert a source written for another assembler.** `cuasm convert` rewrites sc61, sdas, TASM and zasm sources
-into cuasm syntax:
+1. Name every machine and module that the program supports, with `.machine` and `.mem`.
+2. Choose the address or the code with `machine()` and `mem()`:
 
-```sh
-cuasm convert --from zasm old.asm -o new.asm
-```
+   ```asm
+           .cpu     lh5801
+           .machine pc1500             ; or pc1500a
+           .mem     ce161              ; leave this line out without a module
+           .if      machine(pc1500a)
+           .org     0x7C01
+           .elif    mem(ce161)
+           .org     0x00C5
+           .else
+           .org     0x40C5
+           .endif
+   START:  rtn
+   ```
 
-**Read an error.** Every message names the file, line and column, shows the line and points at the place. On any
-error, cuasm writes nothing and exits with 1:
+3. Assemble it for the setting that the source names, or replace the setting for one build:
 
-```text
-count.asm:5:17: error: 300 (0x12C) does not fit in a byte operand (-128..255); write lo(x) or x & 0xFF to truncate
-    5 | START:  lia     COUNT           ; A = COUNT
-      |                 ^~~~~
-cuasm: 1 error; nothing written
-```
+   ```sh
+   cuasm prog.asm                          # START = 0x00C5: a PC-1500 with a CE-161
+   cuasm --machine pc1500a prog.asm        # START = 0x7C01
+   cuasm --mem none prog.asm               # START = 0x40C5: no module
+   ```
 
----
+`--machine`, `--mem`, `--mem1` and `--mem2` replace the lines of the source ([Assembler options](#17-assembler-options)).
+An emulator or a preset uses them to assemble the same file for its own setting.
 
-# Part II — The command line
+### 8 Put the program on the machine
 
-## 4 Overview
-
-```text
-cuasm [options] SOURCE.asm                                  assemble
-cuasm disasm --cpu CPU IN.bin [options] [-o OUT.asm]        disassemble
-cuasm convert --from DIALECT IN.asm [-o OUT.asm]            convert from another assembler
-cuasm --help | --version
-```
+Calc-U-Asm writes the bytes of the program. The machine loads a tape, or a file with a header. Sharp-Data-Exchange
+(`sde`) makes that form and sends it, from the source or from a `.bin` file:
 
 ```mermaid
-flowchart LR
-    other["a source for<br/>sc61, sdas, TASM, zasm"] -- "cuasm convert" --> asm[cuasm source]
-    asm -- cuasm --> files["bytes,<br/>listing, symbols, debug info"]
-    bin[binary image] -- "cuasm disasm" --> asm
-```
-
-An option takes its value as the next argument or attached: `-I dir` or `-Idir`, `--cpu z80` or `--cpu=z80`.
-Numbers on the command line are written as in the source: `0x8000` or `32768`.
-
-**Exit codes.** 0: done (warnings may have been printed). 1: the source has errors, nothing was written. 2: the
-command line is wrong (an unknown option, a missing value or file); the usage text follows the message.
-
-## 5 Assembling
-
-```text
-cuasm [options] SOURCE.asm
-```
-
-One source file per run; it includes the others (`.include`). The output files go beside the source unless `-o`
-says otherwise.
-
-### 5.1 Options
-
-| Option | Meaning |
-|---|---|
-| `--cpu NAME` | The CPU, when the source has no `.cpu`: `sc61860`, `lh5801`, `lh5803`, `z80`, `z80u`, `none`. When both are given they must agree. |
-| `-I DIR` | Look for `.include` and `.incbin` files in DIR as well, after the including file's own directory and before the built-in includes (§11.7). Repeatable; searched in order. |
-| `-D NAME=VALUE` | Give `NAME ?= default` the value VALUE, and NAME to `.if`/`.ifdef`. `-D NAME` is `NAME=1`. Repeatable. |
-| `-o FILE` | The main output's file (default: `SOURCE.bin`, beside the source). |
-| `-o BANK=FILE` | The file of the output of `.bank BANK` (default: `SOURCE-BANK.bin`). |
-| `--list` | Also write the listing `SOURCE.lst`. |
-| `--sym` | Also write the symbol table `SOURCE.sym`. |
-| `--debug` | Also write the debug info `SOURCE.dbg.json`. |
-| `--raw`, `-f bin` | Accepted, for older scripts; they change nothing. `-f load` and `--name` are errors: the machine's file is sde's (§5.3). |
-| `-Wno-cross-bank` | No warning when code names a label of another bank that shares its addresses (§12.5). `-Wcross-bank` turns it back on. |
-| `-W size` | Reserved for notes where a shorter instruction would do; this version gives none. |
-| `--max-errors N` | Stop reporting after N errors (default 100). |
-| `-h`, `--help` | The usage text. |
-| `-V`, `--version` | The version. |
-
-### 5.2 Which files are written
-
-Every source has one **main output**, written to `X.bin`, and one output per `.bank`, written to `X-BANK.bin`
-(§12). Each file holds the output's bytes from its start to its end, gaps filled, and nothing else: no header, no
-tape format, whatever the `.machine`. An output with no bytes (and no `size=`) is not written. Besides, `--list`
-writes `X.lst`, `--sym` `X.sym` and `--debug` `X.dbg.json`.
-
-`-o` names the files:
-
-```sh
-cuasm -o out/w.bin count.asm                # out/w.bin
-cuasm -o ROM=rom.img banks.asm              # bank ROM's output into rom.img
-```
-
-The folder of an `-o` must exist.
-
-### 5.3 Onto the machine: sde
-
-cuasm writes the program's bytes; a pocket computer loads a file with a header (the PC-1500's CE-158 file, the
-PC-1600's file) or a tape. [sde](https://github.com/tinue/Sharp-Data-Exchange) makes that form and sends it,
-in one of two ways:
-
-```mermaid
-flowchart LR
+flowchart TD
     asm[X.asm] -- cuasm --> bin["X.bin<br/>the bytes"]
     asm -- "sde put X.asm" --> load["a tape · a CE-158 file ·<br/>a PC-1600 file"]
     bin -- "sde put --start-address …" --> load
     load --> pc[the pocket computer]
 ```
 
-**Send the source.** `sde put` assembles a `.asm` itself, with the cuasm library, and sends it in the form its
-`.machine` loads: the load address comes from `.org`, the run address from `.entry`, and after sending, sde shows
-the `.usage` lines, how to start the program. `-I` reaches the assembler as with cuasm. `sde convert` does the
-same into a file, to send later or keep:
+**If you have the source:**
+
+1. Make sure that the source has a `.machine` line. Add `.entry` if the program starts after it loads, and `.usage`
+   for the line that tells you how to start it.
+2. Send it:
+
+   ```sh
+   sde put count.asm
+   ```
+
+   `sde` assembles the source with the Calc-U-Asm library. The load address comes from `.org`, and the run address
+   from `.entry`. After sending, `sde` shows the `.usage` lines.
+
+**If you have only a `.bin` file:** give `sde` the machine with `-d` and the load address with `--start-address`.
+For a program that starts after it loads, add `--run-address`:
 
 ```sh
-sde put hello.asm               # assembled, then sent
-sde convert game.asm            # game.tap
+sde put -d pc1500 --start-address 40C5 --run-address 40C5 prog.bin
 ```
 
-**Send the binary.** For a `.bin`, give sde the machine (`-d`), the load address and, for a program that should
-start once loaded, the run address; sde adds the header:
+To keep the file instead of sending it, use `sde convert`. It writes the file beside the input:
 
 ```sh
-sde put -d pc1500 --start-address 40C5 --run-address 40C5 prog.bin     # header added, then sent
-sde convert -d pc1600 --start-address C0C5 prog.bin                    # prog.pc1600.bin
-sde convert -d pc1403 --start-address 8030 prog.bin                    # prog.tap
+sde convert count.asm                                   # writes count.tap
+sde convert -d pc1600 --start-address C0C5 hello.bin    # writes hello.pc1600.bin
 ```
 
-| `.machine` | sde makes | The machine loads it |
+What `sde` makes depends on the `.machine` of the source:
+
+| `.machine` | `sde` makes | The machine loads it |
 |---|---|---|
-| `pc1403` | a `CSAVE M` tape, played through the audio output (`.tap` as a file) | `CLOAD M` |
-| `pc1500` | a CE-158 file (`.ce158.bin`): name, load and run address | through the CE-158 |
-| `pc1600`, `.cpu lh5803` | a CE-158 file | on the PC-1600's PC-1500 side |
-| `pc1600`, `.cpu z80` | a PC-1600 file (`.pc1600.bin`): load and run address of 24 bits, the bank in the top byte | over the serial port |
+| `pc1401` … `pc1421` | a `CSAVE M` tape, played through the audio output; as a file, `X.tap` | with `CLOAD M` |
+| `pc1500`, `pc1500a` | a CE-158 file, `X.ce158.bin` | through the CE-158 |
+| `pc1600`, `.cpu lh5801` or `lh5803` | a CE-158 file | on the PC-1500 side of the PC-1600 |
+| `pc1600`, `.cpu z80` | a PC-1600 file, `X.pc1600.bin` | over the serial port |
 
-A PC-1600 address names its bank in the top byte: `--start-address 1C000` is bank 1, C000. Ports, emulators and
-the other options: sde's [README](https://github.com/tinue/Sharp-Data-Exchange#readme).
+To start the program, type its address after `CALL`: `CALL &8030` on the PC-1403, `CALL &40C5` on the PC-1500,
+`CALL &C0C5` on the PC-1600 (see [CALL on the PC-1403](https://github.com/tinue/Sharp-BASIC-Ref/blob/main/PC-1403-BASIC-Reference.md#call),
+[on the PC-1500](https://github.com/tinue/Sharp-BASIC-Ref/blob/main/PC-1500-BASIC-Reference.md#call) and
+[on the PC-1600](https://github.com/tinue/Sharp-BASIC-Ref/blob/main/PC-1600-BASIC-Reference.md#call)). On the
+PC-1600, a program for the LH5803 starts with
+[XCALL](https://github.com/tinue/Sharp-BASIC-Ref/blob/main/PC-1600-BASIC-Reference.md#xcall--lh-5803).
 
-### 5.4 Messages
+A PC-1600 address holds its bank number in the top byte: `--start-address 1C000` is bank 1, address C000. A source
+gets the bank from the `number=` of its `.bank` ([Outputs, banks, and phases](#26-outputs-banks-and-phases)). The
+[Sharp-Data-Exchange manual](https://github.com/tinue/Sharp-Data-Exchange/blob/main/docs/manual.md#214-assembly-sources)
+describes the ports, the emulators and the other options.
 
-Errors, warnings and notes go to stderr, one per place, as `file:line:col: kind: message`, then the line and a
-caret under the place (§18). Errors do not stop the run: cuasm reports up to `--max-errors` of them, sorted by
-their place in the source, and then writes nothing.
+### 9 Debug the program in VS Code
 
-## 6 Disassembling: cuasm disasm
+The Calc-U Debugger, a VS Code extension of Calc-U-SDK, runs the program in Calc-U-1403 or Calc-U-1600 and steps
+through its source. It assembles the source itself. The
+[Calc-U Debugger Manual](https://github.com/tinue/Calc-U-SDK/blob/main/docs/debugger/manual.md#2-quick-start) has
+the setup.
 
-```text
-cuasm disasm --cpu CPU IN.bin [--org A] [--from A] [--to B] [--names FILE]… [--data A-B]…
-             [--json [--at A,B,…]] [-o OUT.asm]
-```
+1. If the program starts after it loads, put its address in `.entry`. The debugger starts it there.
+2. If the program needs more than a jump to start, such as a value in a variable, leave `.entry` out. Add `.usage`
+   for the line that says how to start it, and `.breakpoint` where the debugger stops:
 
-`cuasm disasm` decodes a binary image from its first byte to its last, one instruction after the other (a *linear
-sweep*), and writes cuasm source. **The guarantee:** the text assembles, under the same `.cpu`, to the same bytes.
-Whatever would not (an unknown opcode, a duplicate encoding) is written as `.db` with the instruction in a comment.
+   ```asm
+           .cpu     lh5801
+           .machine pc1500
+           .org     0x40C5
+           .usage   "X=[number of passes]: CALL &{START},X"
+           .breakpoint START
+   START:  rtn
+   ```
 
-| Option | Meaning |
-|---|---|
-| `--cpu CPU` | `sc61860`, `lh5801`, `lh5803`, `z80`, `z80u`, or `none` (every byte `.db`). Required. |
-| `--org A` | The address of the image's first byte (default 0). |
-| `--from A`, `--to B` | Only the addresses A to B, both included (default: the whole image). |
-| `--names FILE` | Names for addresses, from a `.sym`, a `.dbg.json` or a cuasm source such as an `.inc`. Repeatable. |
-| `--data A-B` | The bytes A to B (both included) are data: `.db` lines of 8 bytes. Repeatable. |
-| `--json` | A JSON array instead of source, one object per instruction. |
-| `--at A,B,…` | With `--json`: decode only at these addresses. Repeatable. |
-| `-o FILE` | The output file (default: stdout). |
+   The debugger loads the program, shows the `.usage` line, and stops at `START` once you start the program.
+3. To use the debug info with another tool, assemble with `--debug`. `cuasm` writes `X.dbg.json` beside the
+   `.bin` file ([The debug info](#184-the-debug-info-xdbgjson)).
 
-### 6.1 An example
+### 10 Make a ROM image of a fixed size
 
-This program, assembled with `--debug`:
+1. Put the code into a `.bank` with `base=` and `size=`:
+
+   ```asm
+           .cpu    z80
+           .bank   ROM, base=0x8000, size=0x2000   ; an 8 KB image: rom-ROM.bin
+           .org    0x8000
+           .db     0x55, 0xAA                      ; a module header
+   ```
+
+2. Assemble it:
+
+   ```sh
+   cuasm rom.asm                   # writes rom-ROM.bin, 8192 bytes
+   cuasm -o ROM=module.rom rom.asm # the same image as module.rom
+   ```
+
+The image has exactly `size=` bytes. The fill byte, 0xFF unless `fill=` sets another, fills the gaps. A byte beyond
+the end is an error, so the image never grows past the ROM ([`.bank`](#262-bank-adds-outputs)).
+
+### 11 Run code in RAM that is stored in ROM
+
+Wrap the code that runs in RAM in `.phase` and `.dephase`. Its labels then take the RAM address, while its bytes
+stay in the ROM. Copy it to RAM before you jump to it:
 
 ```asm
         .cpu    z80
-PUTCHAR = 0x0050
+        .bank   ROM, base=0x8000, size=0x40     ; a 64-byte ROM image
         .org    0x8000
-START:  ld      hl, TEXT
-.next:  ld      a, (hl)
-        or      a
-        ret     z
-        call    PUTCHAR
-        inc     hl
-        jr      .next
-TEXT:   .db     "HI", 0
+        jp      COPY
+        .org    0x8010
+COPY:   ld      hl, RAMCODE             ; copy the routine to RAM
+        ld      de, 0xC000
+        ld      bc, RAMEND - RAMCODE
+        ldir
+        jp      0xC000
+RAMCODE:
+        .phase  0xC000                  ; runs at C000
+INRAM:  ld      a, 1
+        jr      INRAM
+        .dephase
+RAMEND:
 ```
 
+The picture shows where the bytes are and where they run:
+
+![The bytes of INRAM are stored at 801E in the ROM image and run at C000 in RAM](img/phase.svg)
+
+The listing shows both addresses as `load>run`:
+
+```text
+  Line  Addr       Bytes        Source
+    11  801E                    RAMCODE:
+    12  801E>C000                       .phase  0xC000                  ; runs at C000
+    13  801E>C000  3E 01        INRAM:  ld      a, 1
+    14  8020>C002  18 FC                jr      INRAM
+    15  8022                            .dephase
+    16  8022                    RAMEND:
+```
+
+The rules of a phase are in [`.phase`](#263-phase-and-dephase).
+
+### 12 Call a routine in another ROM bank of the PC-1600
+
+The PC-1600 calls a routine in another ROM bank with `rst 0x20`, followed by the bank number and the address.
+`PC1600.inc` names each banked routine as a constant with a bank number, and defines the macro `farcall` for the
+call.
+
+1. Include `PC1600.inc`.
+2. Call the routine with `farcall`:
+
+   ```asm
+           .cpu     z80
+           .machine pc1600
+           .include "PC1600.inc"
+           .org     0xC0C5
+           farcall  B3RDSK                 ; a routine in ROM bank 3
+           ret
+   ```
+
+The listing shows the expansion: `E7` is `rst 0x20`, then the bank 3 and the address 0x4008. The `.assert` line
+of the expansion, which writes no bytes, is left out here:
+
+```text
+     5  C0C5                       farcall  B3RDSK                 ; a routine in ROM bank 3
+        C0C5  E7           + rst     0x20
+        C0C6  03           + .db     hasbank(B3RDSK) ? bank(B3RDSK) : 0      ; one error, not two
+        C0C7  08 40        + .dw     B3RDSK
+```
+
+A routine without a bank number takes a plain `call`. `farcall` of such a routine fails its `.assert`. See
+[Bank numbers of symbols](#27-bank-numbers-of-symbols).
+
+### 13 Disassemble a binary
+
+1. Run `cuasm disasm` with the CPU and the address of the first byte:
+
+   ```sh
+   cuasm disasm --cpu z80 --org 0xC0C5 hello.bin
+   ```
+
+2. To give the addresses names, add `--names` with a `.sym` file, a `.dbg.json` file, or an include file. For an
+   include file, write a copy first: `--names` reads only files on disk.
+
+   ```sh
+   cuasm include PC1600.inc > PC1600.inc
+   cuasm disasm --cpu z80 --org 0xC0C5 --names PC1600.inc --data 0xC0D9-0xC0E6 hello.bin
+   ```
+
+3. Mark tables and texts with `--data`, as above. A linear sweep can't tell data from code.
+4. To write a file instead of stdout, add `-o prog.asm`.
+
+The output assembles to the same bytes:
+
+```asm
+; cuasm disasm --cpu z80 --org 0xC0C5 --names PC1600.inc --data 0xC0D9-0xC0E6 hello.bin
+; Image: hello.bin  (34 bytes at C0C5), MD5 426988183caf350fbb0b22bfc6e79a70
+	.cpu z80
+RESET            = 0x0000
+PRTASTR          = 0x00EB
+CLS              = 0x0112
+CRSRSET          = 0x0115
+KEYGET           = 0x0166
+	.org 0xC0C5
+	call CLS                        ; C0C5  cd1201
+	ld de, RESET                    ; C0C8  110000
+	call CRSRSET                    ; C0CB  cd1501
+	ld de, 0xC0D9                   ; C0CE  11d9c0
+	xor a                           ; C0D1  af
+	call PRTASTR                    ; C0D2  cdeb00
+	call KEYGET                     ; C0D5  cd6601
+	ret                             ; C0D8  c9
+	.db 0x48, 0x45, 0x4C, 0x4C, 0x4F, 0x2C, 0x20, 0x57 ; C0D9  48454c4c4f2c2057
+	.db 0x4F, 0x52, 0x4C, 0x44, 0x21, 0x00 ; C0E1  4f524c442100
+```
+
+The include names 0x0000 `RESET`, so `ld de, 0x0000` prints as `ld de, RESET`: a word immediate takes a name when
+one fits ([Names](#193-names)).
+
+If you assembled the program yourself, its `.sym` or `.dbg.json` file gives the names of your labels. On the
+PC-1403:
+
 ```sh
-cuasm --debug hello.asm                    # hello.bin, hello.dbg.json
-cuasm disasm --cpu z80 --org 0x8000 --names hello.dbg.json --data 0x800C-0x800E hello.bin
+cuasm --sym count.asm
+cuasm disasm --cpu sc61860 --org 0x8030 --names count.sym count.bin
 ```
 
 ```asm
-; cuasm disasm --cpu z80 --org 0x8000 --names hello.dbg.json --data 0x800C-0x800E hello.bin
-; Image: hello.bin  (15 bytes at 8000), MD5 4bfa02f44a2e704b1851ad2caca8ce0b
-	.cpu z80
-PUTCHAR          = 0x0050
-	.org 0x8000
+; cuasm disasm --cpu sc61860 --org 0x8030 --names count.sym count.bin
+; Image: count.bin  (6 bytes at 8030), MD5 a70b2e200f4950fa9c59e350bbff6180
+	.cpu sc61860
+	.org 0x8030
 START:
-	ld hl, TEXT                     ; 8000  210c80
-	ld a, (hl)                      ; 8003  7e
-	or a                            ; 8004  b7
-	ret z                           ; 8005  c8
-	call PUTCHAR                    ; 8006  cd5000
-	inc hl                          ; 8009  23
-	jr 0x8003                       ; 800A  18f7
-TEXT:
-	.db 0x48, 0x49, 0x00            ; 800C  484900
+	lia 0x0A                        ; 8030  020a
+	deca                            ; 8032  43
+	jrnzm 0x8032                    ; 8033  2902
+	rtn                             ; 8035  37
 ```
 
-Each instruction line ends with its address and bytes as a comment. A name used outside the image (`PUTCHAR`) or
-falling inside an instruction becomes a constant at the top; the others are `NAME:` lines. The local label
-`.next` is not among the names (locals are left out), so its jump prints the address.
+The jump to `.loop` prints its address, because the names leave out local labels. Every option is in
+[`cuasm disasm`](#19-cuasm-disasm).
 
-### 6.2 Names
+### 14 Convert a source from another assembler
 
-`--names` reads:
+1. Run `cuasm convert` with the dialect of the source:
 
-- a **`.sym`** file: its names count as labels;
-- a **`.dbg.json`**: labels and constants, without locals;
-- a **cuasm source** (an `.inc` of the SDK, say): assembled for its labels and constants; it tells how each
-  constant's value is written, which decides between names of the same value.
+   ```sh
+   cuasm convert --from zasm old.asm -o new.asm
+   ```
 
-Names of words (jump and call targets, 16-bit immediates, addresses) and of Z80 ports are chosen differently when
-a value has several:
+   The dialects are `sc61`, `sdas`, `tasm` and `zasm` ([`cuasm convert`](#20-cuasm-convert)).
 
-| A word takes, in this order | A Z80 port takes, in this order |
-|---|---|
-| a label | a constant written as a byte (`0x15`) |
-| a constant written as a word (`0x0015`) | a constant written without a width (decimal, an expression) |
-| a constant written without a width | a constant written as a word |
-| a constant written as a byte | never a label |
+2. If the converter refuses a line, it names the line and the column, and writes nothing. Change the line in the
+   old source, and run the converter again.
+3. Assemble the result, and compare its bytes with those of the old assembler.
+4. Add `.machine`, so that `sde` knows which file the machine loads.
+5. Add `.entry` where the program has a start address.
+6. Replace the addresses of ROM routines with the names from the include file
+   ([Call ROM routines by name](#5-call-rom-routines-by-name)).
 
-Among equals the first one read wins, in the order of the `--names` files. So with an include that has
-`EXROMCAL = 0x0015` and `P_SERU = 0x15`, `call 0x0015` becomes `call EXROMCAL` and `out (0x15), a` becomes
-`out (P_SERU), a`. A byte immediate is never named. Ports are named only from a source (a `.sym` and a
-`.dbg.json` do not say how a value is written).
-
-### 6.3 Data, ranges, JSON
-
-A linear sweep cannot tell data from code: mark tables and texts with `--data A-B`. `--from`/`--to` decode a part
-of the image; the bytes around it are left out, and names of addresses outside the part become constants.
-
-`--json` writes one object per instruction, for tools:
-
-```sh
-cuasm disasm --cpu z80 --org 0x8000 --json --at 0x8006 hello.bin
-```
-
-```json
-[
-{"addr": 32774, "len": 3, "bytes": [205, 80, 0], "text": "call 0x0050", "mnem": "call",
- "ops": ["0x0050"], "flow": "call", "target": 80, "undoc": false, "data": false}
-]
-```
-
-(One object per line; wrapped here.)
-
-| Field | |
-|---|---|
-| `addr`, `len`, `bytes` | where, how long, the bytes (numbers) |
-| `text` | the line as source, `mnem` and `ops` its parts |
-| `flow` | how the instruction continues: `none` (the next one), `jump`, `cond_jump`, `call`, `cond_call`, `vector` (LH5801 `vej`/`vmj`), `return`, `cond_return`, `halt`, `indirect` (no static target: `jp (hl)`, `dtc`) |
-| `target` | the static jump or call target (for `vector` the vector's address), or `null` |
-| `undoc` | an undocumented instruction (it assembles under `z80u`, or is an LH5801 undocumented row) |
-| `data` | written as `.db` (it would not reassemble as an instruction) |
-
-How the decoder spells numbers and operands, and which byte sequences become `.db` on which CPU: *syntax §12*.
-
-## 7 Converting: cuasm convert
-
-```text
-cuasm convert --from sc61|sdas|tasm|zasm IN.asm [-o OUT.asm]
-```
-
-`cuasm convert` rewrites a source written for another assembler in cuasm syntax, so that cuasm assembles it to the
-same bytes. Each converter covers what real sources of its dialect use and **refuses the rest**, with a line and
-column for each refused line, rather than guess; then nothing is written and the exit code is 1. Comments are kept
-verbatim and in their column where the code still fits. The output goes to stdout without `-o`.
-
-| `--from` | The assembler | Typical sources |
-|---|---|---|
-| `sc61` | sc61 (SC61860) | PC-1403 programs |
-| `sdas` | sdaslh5801, of the sdcc/ASxxxx family | PC-1500 and the PC-1600's LH5803 |
-| `tasm` | TASM 3.2 with its `-5801` table | Jeff Birt's CE-158 and PC-1500 sources |
-| `zasm` | zasm 4 (Z80) | PC-1600 programs |
-
-A zasm source:
+For example, this zasm source, `old.asm`:
 
 <!-- check: skip -->
 ```asm
@@ -463,9 +657,7 @@ loop    ld  a,(hl)
 text    defm "HI",0
 ```
 
-```sh
-cuasm convert --from zasm old.asm
-```
+becomes:
 
 ```asm
 ; a zasm source
@@ -482,46 +674,419 @@ loop:    ld a,(hl)
 text:    .db "HI",0
 ```
 
-What changed: `equ` became `=`, `0050H` became `0x0050`, labels got their colon, the first `org` brought
-`.cpu z80` with it, `and a,a` became Zilog's `and a`, `defm` became `.db`.
+`equ` became `=`, `0050H` became `0x0050`, and the labels got their colon. The first `org` brought `.cpu z80` with
+it. The Zilog form of `and a,a` is `and a`, and `defm` became `.db`.
 
-**What each converter does, in short** (the full list is in each converter's source, `crates/cuasm/src/convert/`):
+### 15 Find the cause of an error
 
-- **sc61:** a file with an `ORG` is a program and gets `.cpu sc61860`; one without is an include. sc61's own
-  mnemonics become the Ref's (`case` → `dtc`, `set` → `ptc`, `read` → `ldpc`, …); `cpid`, which sc61 assembles to
-  D6, becomes `tsid`, keeping the bytes. Operands are names, numbers (`$hex`, `&hex`, `&Bbin`) and characters
-  joined by `+` and `-`, with `.H`/`.L` (high/low byte).
-- **sdas:** `.area NAME (ABS)` gives `.cpu lh5801`; `.ascii`/`.asciz` and the like become `.db`; `.ds`/`.blkb`
-  become `.org $ + n` (sdas leaves a gap where cuasm's `.ds` would write); `<x`/`>x` become `lo(x)`/`hi(x)`;
-  `n$` local labels become `.Ln`; `.macro N, a, ?b` becomes a cuasm macro with a local `.b`. Refused: `.rept`,
-  `.irp`, `.define`, `.incbin`, `.even`, `.radix`, …
-- **tasm:** `#INCLUDE`, `#DEFINE` flags (they become `?=` constants that `-D` picks), `#IFDEF`; defines with a
-  body become macros or are inlined, as TASM does; `a \ b` statements one per line; `.TEXT`, `.FILL`, `.MSFIRST`/
-  `.LSFIRST`; TASM's `VEJ (C4)` becomes `vej 0xC4`. An expression that TASM groups left to right but C would not
-  (`a + b * c`) is refused: add parentheses in the TASM source. TASM's `SCF` is refused.
-- **zasm:** `equ`/`defl` become `=`, `#define NAME value` becomes `NAME ?= value` (so `-D` picks it);
-  `defb`/`defm`/`defw`/`defs` become `.db`/`.dw`/`.ds`; `#target`/`#code` become `.cpu`/`.org`/`.bank` (a `#code`
-  in each branch of an `#if` too); zasm's fill byte (0x00 under `#target bin|ram`) is written out; a far-call macro
-  of the PC-1600 includes becomes a banked constant and its calls `farcall NAME` (§13). zasm's own operator
-  precedence differs from C's: an ambiguous chain is refused.
+1. Read the first line of the message. It names the file, the line and the column, then the kind and the text:
 
-**After converting**, make the source a cuasm source: add `.machine` (so cuasm writes the file the machine loads),
-`.entry` where the program has a start, and replace the source's own addresses of ROM routines with the SDK
-include's names.
+   ```text
+   dup.asm:5:1: error: `START` is already defined
+       5 | START:  ret
+         | ^~~~~
+   dup.asm:3:1: note: first defined here
+       3 | START:  ld      a, COUNTER
+         | ^~~~~
+   cuasm: 1 error; nothing written
+   ```
 
-The tasm and zasm converters may split a line into several, so line numbers can move; sc61 and sdas keep one line
-out per line in.
+2. Read the notes below it. A note points at the other place that takes part: here, the first definition.
+3. If the error lies in a macro, the message points at the call, and a note points into the body:
+
+   ```text
+   mac.asm:13:9: error: undefined symbol `SPACE`
+      13 |         fill16  0xC010, SPACE
+         |         ^~~~~~~~~~~~~~~~~~~~~
+   mac.asm:7:1: note: in macro `fill16`
+       7 | .loop:  ld      (hl), value
+         | ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+   ```
+
+4. Look the message up in [Troubleshooting](#a-troubleshooting).
+
+`cuasm` reports up to 100 errors in one run, in the order of the source, and writes no file while there is one
+([Diagnostics](#30-diagnostics)).
 
 ---
 
-# Part III — The language
+## Part III: Reference
 
-One syntax serves every CPU: only the mnemonics and their operand forms differ (Part IV). The examples use
-whichever CPU suits them.
+### 16 The command line
 
-## 8 Source lines
+```text
+cuasm [options] SOURCE.asm                                  assemble
+cuasm disasm --cpu CPU IN.bin [options] [-o OUT.asm]        disassemble
+cuasm convert --from DIALECT IN.asm [-o OUT.asm]            convert from another assembler
+cuasm include [NAME | --export DIR]                         list or write the built-in includes
+cuasm --help | --version
+```
 
-A line holds at most one statement, a comment, or nothing:
+The first word chooses the command. Each command reads one input file.
+
+```mermaid
+flowchart LR
+    other["a source for<br/>sc61, sdas, TASM, zasm"] -- "cuasm convert" --> asm[Calc-U-Asm source]
+    asm -- cuasm --> files["bytes,<br/>listing, symbols, debug info"]
+    bin[binary image] -- "cuasm disasm" --> asm
+```
+
+**Values.** Every long option that takes a value also takes it attached: `--cpu=z80`, `--max-errors=5`. Numbers
+on the command line use the forms of the source: `0x8000` or `32768`. `-D` and the addresses
+of `cuasm disasm` also take an expression, such as `0x4000 + 2`.
+
+**Exit codes**, the same for every command (`cuasm`, `cuasm disasm`, `cuasm convert`, `cuasm include`):
+
+| Code | Meaning |
+|---|---|
+| 0 | Done. Warnings may have been printed. |
+| 1 | The input (source, image, `--names` file) has errors or can't be read. `cuasm` wrote no file. |
+| 2 | The command line is wrong, or a file can't be written. For an unknown option, a missing value or a missing source name, the usage text follows the message. |
+
+### 17 Assembler options
+
+```text
+cuasm [options] SOURCE.asm
+```
+
+`cuasm` assembles one source file per run. That file includes the others with `.include`. The options can stand
+before or after the source name.
+
+| Option | Meaning |
+|---|---|
+| `--cpu NAME` | The CPU, when the source has no `.cpu`: `sc61860`, `lh5801`, `lh5803`, `z80`, `z80u` or `none`. When the source has a `.cpu` too, the two must agree. |
+| `--machine LIST` | The machines, in place of every `.machine` line of the source: `--machine pc1500a`, `--machine pc1500,pc1500a`. `machine()` tests these names. |
+| `--mem LIST` | The modules of the PC-1500 slot, in place of `.mem`: `--mem ce155`. `none` means no module. |
+| `--mem1 LIST`, `--mem2 LIST` | The same for slot 1 and slot 2 of the PC-1600, in place of `.mem1` and `.mem2`. |
+| `-I DIR` | Also look for `.include` and `.incbin` files in DIR, after the folder of the including file and before the built-in includes. Repeatable, searched in order. Also `-IDIR`. |
+| `-D NAME=VALUE` | Gives VALUE to `NAME ?= default`, and NAME to `.if`, `.ifdef` and `defined()`. `-D NAME` is `NAME=1`. Repeatable. Also `-DNAME=VALUE`. |
+| `-o FILE` | The file of the main output. The default is `SOURCE.bin`, beside the source. The listing, the symbol file and the debug info then go beside FILE. Also `-oFILE`. |
+| `-o BANK=FILE` | The file of the output of `.bank BANK`. The default is `SOURCE-BANK.bin`, beside the source. |
+| `--list` | Also write the listing `SOURCE.lst`. |
+| `--sym` | Also write the symbol file `SOURCE.sym`. |
+| `--debug` | Also write the debug info `SOURCE.dbg.json`. |
+| `-Wno-cross-bank` | No warning for a reference to a label of another bank at the same addresses. `-Wcross-bank`, the default, turns it back on. Also `-W no-cross-bank`. |
+| `--max-errors N` | Stop reporting after N errors. The default is 100. A value below 1 counts as 1. |
+| `--raw`, `-f bin` | Accepted for older scripts. They change nothing. |
+| `-f load`, `--name` | Errors: `cuasm` writes no loadable files ([Why](#36-why-calc-u-asm-writes-no-loadable-files)). |
+| `-h`, `--help` | Print the usage text and exit. |
+| `-V`, `--version` | Print the version and exit. |
+
+A relative `-o` path counts from the current folder. Its folder must exist.
+
+### 18 Output files
+
+#### 18.1 Which files `cuasm` writes
+
+| File | Option | Content |
+|---|---|---|
+| `X.bin` | always | The bytes of the main output. |
+| `X-BANK.bin` | always, one per `.bank` | The bytes of the output of that bank. |
+| `X.lst` | `--list` | The listing. |
+| `X.sym` | `--sym` | The symbol file. |
+| `X.dbg.json` | `--debug` | The debug info. |
+
+X is the name of the source without its extension. `-o` changes the names ([Assembler options](#17-assembler-options)):
+
+```sh
+cuasm --list -o out/w.bin count.asm         # writes out/w.bin and out/w.lst
+cuasm -o ROM=rom.img banks.asm              # writes the output of bank ROM into rom.img
+```
+
+- An output with no bytes and no `size=` is not written. If no output has bytes, `cuasm` warns.
+- On any error, `cuasm` writes no file. Files of an earlier run stay as they are.
+
+#### 18.2 The listing, `X.lst`
+
+The listing has a header line, then every source line with its line number, address and bytes, 4 bytes per row.
+The symbols follow, sorted by name and then by value. [The tutorial](#step-3-read-the-listing) shows a whole
+listing.
+
+| In the address column | Meaning |
+|---|---|
+| `8030` | The address of the statement. |
+| `=000A` | The value of a constant, without its bank number. |
+| `801E>C000` | The load address and the run address in a `.phase`. |
+| `skip` | A line in a branch that is not taken. |
+
+- An included file starts with `; ---- <cuasm>/PC1600.inc (included at line 4)` and ends with
+  `; ---- back in hello.asm`. Its lines carry their own line numbers.
+- A bank starts with `; ==== bank ROM`.
+- A condition line shows its value, `=1` or `=0`, in the bytes column.
+- The lines of a macro expansion follow the call without a line number, each marked with `+`, one `+` per level.
+- In the symbol tables, each symbol has its value, its kind (`label`, `local` or `const`) and its place. A value
+  with a bank number shows as `3:4008`.
+
+#### 18.3 The symbol file, `X.sym`
+
+The symbol file starts with `.SYMBOLS:`. One line follows for each label, local label and constant whose value is
+0..0xFFFF: the value in 4 hex digits and the full name. The lines are sorted by value, then by name. The Calc-U
+emulators read this format. It has no bank numbers.
+
+```text
+.SYMBOLS:
+000A COUNT
+8030 START
+8032 START.loop
+```
+
+#### 18.4 The debug info, `X.dbg.json`
+
+The debug info is JSON in the format `calcu-asm-debug`, version 1. The Calc-U Debugger reads it, and so does
+`cuasm disasm --names`. It holds:
+
+- the sources, each with its MD5;
+- the outputs and their files;
+- a line table from addresses to source lines;
+- the phases;
+- the symbols, each with its kind, bank number and place;
+- the metadata of the program: `.machine`, `.mem`, `.entry`, `.usage` and `.breakpoint`.
+
+Every path in the file is relative to the folder of the `.dbg.json` file. The metadata of the `.usage` example in
+[`.usage`](#254-usage) reads:
+
+```json
+  "entry": 32816,
+  "entry_bank": null,
+  "usage": ["CALL &8030", "It needs 1 bytes."],
+  "breakpoints": [{"value": 32816, "bank": null}],
+```
+
+[Syntax §9.1](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#91-the-debug-info) specifies every
+field.
+
+#### 18.5 The plain file, `X.bin`
+
+The file holds the bytes of the output from its start to its end, with the gaps filled. It has no header and no
+tape format, whatever the `.machine`. `sde` adds the header ([Put the program on the machine](#8-put-the-program-on-the-machine)).
+
+### 19 `cuasm disasm`
+
+```text
+cuasm disasm --cpu CPU IN.bin [--org A] [--from A] [--to B] [--names FILE]… [--data A-B]…
+             [--json [--at A,B,…]] [-o OUT.asm]
+```
+
+`cuasm disasm` decodes a binary image from its first byte to its last, one instruction after the other: a *linear
+sweep*. The output is Calc-U-Asm source, and it assembles to the same bytes under the same `.cpu`. An instruction
+that would not assemble to the same bytes becomes `.db`, with the instruction in a comment
+([Why](#38-why-the-disassembler-writes-some-instructions-as-data)).
+
+#### 19.1 Options
+
+| Option | Meaning |
+|---|---|
+| `--cpu CPU` | `sc61860`, `lh5801`, `lh5803`, `z80`, `z80u` or `none`. `none` writes every byte as `.db`. Required. |
+| `--org A` | The address of the first byte of the image. The default is 0. |
+| `--from A`, `--to B` | Only the addresses A to B, both included. The default is the whole image. |
+| `--names FILE` | Names for addresses, from a `.sym` file, a `.dbg.json` file or a Calc-U-Asm source such as an `.inc` file. Repeatable. |
+| `--data A-B` | The bytes A to B, both included, are data: `.db` lines of 8 bytes. Repeatable. |
+| `--json` | Write a JSON array instead of source, one object per instruction. |
+| `--at A,B,…` | With `--json`: decode only at these addresses. Repeatable. |
+| `-o FILE` | The output file. The default is stdout. |
+
+Every option except `-o` also takes the form `--option=VALUE`. The image must fit below 0x10000 from `--org` on, and
+`--from`, `--to` and `--at` must lie inside it.
+
+#### 19.2 The output
+
+```asm
+; cuasm disasm --cpu z80 --org 0x8000 --names hi.dbg.json --data 0x800C-0x800E hi.bin
+; Image: hi.bin  (15 bytes at 8000), MD5 4bfa02f44a2e704b1851ad2caca8ce0b
+	.cpu z80
+PUTCHAR          = 0x0050
+	.org 0x8000
+START:
+	ld hl, TEXT                     ; 8000  210c80
+	ld a, (hl)                      ; 8003  7e
+	or a                            ; 8004  b7
+	ret z                           ; 8005  c8
+	call PUTCHAR                    ; 8006  cd5000
+	inc hl                          ; 8009  23
+	jr 0x8003                       ; 800A  18f7
+TEXT:
+	.db 0x48, 0x49, 0x00            ; 800C  484900
+```
+
+- The first lines repeat the command line, and name the image with its size, address and MD5.
+- Each instruction line ends with a comment that holds the address and the bytes.
+- A name inside the decoded range becomes a `NAME:` line.
+- A name outside the range, or inside an instruction, becomes a constant at the top. The output defines only the
+  names that it uses.
+- The jump to `.next` prints the address `0x8003`, because the names leave out local labels.
+
+[Syntax §12](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#12-disassembler) gives the spelling of
+numbers and operands, and the byte sequences that become `.db` on each CPU.
+
+#### 19.3 Names
+
+`--names` reads three kinds of file:
+
+- A `.sym` file. Its names count as labels.
+- A `.dbg.json` file. It gives labels and constants, without local labels.
+- A Calc-U-Asm source, such as an `.inc` file. `cuasm` assembles it for its labels and constants, and leaves out
+  local labels and register names. The source also shows how the value of each constant is written. That form
+  decides between names of the same value.
+
+These operands can take a name: jump and call targets, 16-bit immediates, addresses, `.case` addresses, and Z80
+ports. A byte immediate and an LH5801 ME1 address never take one. When a value has several names, words and Z80
+ports choose differently:
+
+| A word takes, in this order | A Z80 port takes, in this order |
+|---|---|
+| a label | a constant written as a byte (`0x15`) |
+| a constant written as a word (`0x0015`) | a constant written without a width (decimal, an expression) |
+| a constant written without a width | a constant written as a word |
+| a constant written as a byte | never a label |
+
+Among equal names, the first one read wins, in the order of the `--names` files. With `EXROMCAL = 0x0015` and
+`P_SERU = 0x15` in an include, `call 0x0015` becomes `call EXROMCAL`, and `out (0x15), a` becomes
+`out (P_SERU), a`. Only a source names ports, because a `.sym` file and a `.dbg.json` file don't say how a value is
+written.
+
+#### 19.4 JSON
+
+`--json` writes one object per instruction, on one line each. The example below wraps the line:
+
+```sh
+cuasm disasm --cpu z80 --org 0x8000 --json --at 0x8006 hi.bin
+```
+
+```json
+[
+{"addr": 32774, "len": 3, "bytes": [205, 80, 0], "text": "call 0x0050", "mnem": "call",
+ "ops": ["0x0050"], "flow": "call", "target": 80, "undoc": false, "data": false}
+]
+```
+
+| Field | Content |
+|---|---|
+| `addr`, `len`, `bytes` | The address, the length and the bytes, as numbers. |
+| `text` | The line as source. `mnem` and `ops` are its parts. |
+| `flow` | How the program goes on after the instruction (below). |
+| `target` | The static target of a jump or a call, or `null`. For `vector`, the address of the vector. |
+| `undoc` | `true` for an undocumented instruction: it needs `z80u`, or it is an undocumented LH5801 row. |
+| `data` | `true` when the bytes became `.db`, because they would not reassemble as an instruction. |
+
+| `flow` | Meaning |
+|---|---|
+| `none` | The next instruction follows. |
+| `jump`, `cond_jump` | A jump, or a conditional jump. |
+| `call`, `cond_call` | A call, or a conditional call. |
+| `vector` | An LH5801 `vej` or `vmj`. |
+| `return`, `cond_return` | A return, or a conditional return. |
+| `halt` | The CPU stops. |
+| `indirect` | A jump without a static target, such as `jp (hl)` or `dtc`. |
+
+### 20 `cuasm convert`
+
+```text
+cuasm convert --from sc61|sdas|tasm|zasm IN.asm [-o OUT.asm]
+```
+
+`cuasm convert` rewrites a source for another assembler in Calc-U-Asm syntax. The result assembles to the same
+bytes.
+
+| Option | Meaning |
+|---|---|
+| `--from DIALECT` | The assembler the source was written for. Required. Also `--from=DIALECT`. |
+| `-o FILE` | The output file. The default is stdout. |
+
+| `--from` | The assembler | Typical sources |
+|---|---|---|
+| `sc61` | sc61, for the SC61860 | PC-1403 programs |
+| `sdas` | sdaslh5801, of the sdcc and ASxxxx family | PC-1500 programs, and programs for the LH5803 of the PC-1600 |
+| `tasm` | TASM 3.2 with its `-5801` table | the CE-158 and PC-1500 sources of Jeff Birt |
+| `zasm` | zasm 4, for the Z80 | PC-1600 programs |
+
+- Each converter covers what real sources of its dialect use. It refuses the rest instead of guessing.
+- For each refused line, the converter reports the line and the column. `cuasm` then writes nothing, prints
+  `cuasm: N lines refused; nothing written`, and exits with code 1.
+- Comments stay as written, and in their column where the code still fits.
+- The sc61 and sdas converters write one line out per line in. The tasm and zasm converters can split a line, so
+  line numbers can move.
+- The tasm converter reads the `#define`s of the files that the source includes, and the zasm converter their
+  far-call macros. Both look for those files beside the source. The tasm converter warns about a file it can't
+  read.
+
+The main rules of each converter follow. The source of each converter, in `crates/cuasm/src/convert/`, has the full
+list.
+
+**sc61**
+
+- A file with an `ORG` is a program and gets `.cpu sc61860`. Without an `ORG`, the file is an include.
+- The sc61 mnemonics become those of the PC-1403-Ref: `case` becomes `dtc`, `set` becomes `ptc`, and `read` becomes
+  `ldpc`.
+- sc61 assembles `cpid` to D6. The converter writes `tsid`, which has the same bytes.
+- Operands are names, numbers (`$hex`, `&hex`, `&Bbin`) and characters, joined by `+` and `-`. `.H` and `.L` give
+  the high byte and the low byte.
+
+**sdas**
+
+- `.area NAME (ABS)` gives `.cpu lh5801`.
+- `.ascii`, `.asciz` and the other text directives become `.db`.
+- `.ds` and `.blkb` become `.org $ + n`, because sdas leaves a gap where the Calc-U-Asm `.ds` writes bytes.
+- `<x` and `>x` become `lo(x)` and `hi(x)`.
+- Local labels of the form `n$` become `.Ln`.
+- `.macro N, a, ?b` becomes a macro with a local label `.b`.
+- The converter refuses `.rept`, `.irp`, `.define`, `.incbin`, `.even` and `.radix`, among others.
+
+**tasm**
+
+- The converter handles `#INCLUDE` and `#IFDEF`.
+- A `#DEFINE` flag becomes a `?=` constant, so `-D` can set it.
+- A `#DEFINE` with a body becomes a macro, or the converter inlines it as TASM does.
+- Statements joined with a backslash (`a \ b`) go on separate lines.
+- The converter handles `.TEXT`, `.FILL`, `.MSFIRST` and `.LSFIRST`.
+- `VEJ (C4)` becomes `vej 0xC4`.
+- TASM groups an expression from left to right. Where C groups it differently, as in `a + b * c`, the converter
+  refuses the line.
+- The converter refuses the TASM `SCF`.
+
+**zasm**
+
+- `equ` and `defl` become `=`.
+- `#define NAME value` becomes `NAME ?= value`, so `-D` can set it.
+- `defb` and `defm` become `.db`, `defw` becomes `.dw`, and `defs` becomes `.ds`.
+- `#target` and `#code` become `.cpu`, `.org` and `.bank`. A `#code` in each branch of an `#if` is converted too.
+- The converter writes the zasm fill byte out. The fill byte is 0x00 under `#target bin` and `#target ram`.
+- A far-call macro of the PC-1600 includes becomes a constant with a bank number. Its calls become `farcall NAME`
+  ([Bank numbers of symbols](#27-bank-numbers-of-symbols)).
+- The operator precedence of zasm differs from that of C. The converter refuses an ambiguous chain of operators.
+
+### 21 `cuasm include`
+
+```text
+cuasm include                   list the built-in includes
+cuasm include NAME              write one of them to stdout
+cuasm include --export DIR      write all of them as DIR/MACHINE/include/NAME
+```
+
+`NAME` is compared without regard to case. The list has one line per file, with the machine, the name and the
+size:
+
+```text
+pc1403   PC1403.inc               52460 bytes
+pc1500   CE150.inc                14839 bytes
+pc1500   CE158.inc                10795 bytes
+pc1500   PC1500.inc               37143 bytes
+pc1500   PC1500-A01.inc           36869 bytes
+pc1500   PC1500-A03.inc           37031 bytes
+pc1500   PC1500-A04.inc           37031 bytes
+pc1600   PC1600.inc               41849 bytes
+pc1600   PC1600-NEW.inc          160417 bytes
+pc1600   PC1600-OLD.inc          154130 bytes
+pc1600   PC1600-LH5803.inc        42887 bytes
+pc1600   PC1600-LH5803-NEW.inc    43026 bytes
+pc1600   PC1600-LH5803-OLD.inc    42580 bytes
+```
+
+`--export` writes the layout of Calc-U-SDK, `machines/<machine>/include/`. These are the files that the SDK has. An
+unknown NAME is an error with exit code 2.
+
+### 22 Source lines
+
+A line holds at most one statement and at most one comment:
 
 ```text
 [label:]… [mnemonic operands | .directive arguments | macro arguments] [; comment]
@@ -540,44 +1105,38 @@ COUNT = 10                      ; a constant
         .db     COUNT, "TEXT", 0
 ```
 
-- A **label** ends in a colon. A mnemonic may therefore start in column 0, and indentation means nothing; the
-  convention is mnemonics at a tab stop.
-- A **comment** runs from `;` to the end of the line, except inside a string or character.
-- A **constant** stands alone on its line: no label beside it.
-- **Identifiers** are letters, digits and `_`, not starting with a digit, of any length, with at most one dot
-  (`.loop`, `COPY.loop`: §9.2).
-- **Case.** Mnemonics, registers, directives, `.bank` options and CPU and machine names may be written in any case
-  (`LD A,1` is `ld a,1`); lower case is the convention. **Symbols and macro names are case-sensitive**: `Loop`
-  and `loop` are two names.
-- A register of the current CPU cannot be a symbol, in any case: under `.cpu z80`, neither `a` nor `A` can be a
-  label.
+- A **label** ends in a colon. A mnemonic can therefore start in column 0, and indentation has no meaning.
+- A **comment** runs from `;` to the end of the line. A `;` inside a string or a character does not start a
+  comment.
+- A **constant** stands alone on its line, with no label.
+- An **identifier** is letters, digits and `_`, and does not start with a digit. It has any length and holds at
+  most one dot: `.loop`, `COPY.loop` ([Local labels](#232-local-labels)).
+- **Case.** Mnemonics, register names, directives, `.bank` options, CPU names and machine names take any case.
+  `LD A,1` is `ld a,1`. Lower case is the convention.
+- **Symbols and macro names are case-sensitive.** `Loop` and `loop` are two names.
+- A register name of the current CPU cannot be a symbol, in any case. Under `.cpu z80`, neither `a` nor `A` can be
+  a label, and neither can `l` or `m`, the condition.
 
-*Syntax §1.*
+Normative rules: [syntax §1](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#1-lines).
 
-## 9 Symbols
+### 23 Symbols
 
-### 9.1 Labels and constants
+#### 23.1 Labels and constants
 
-A **label** is the address where it stands. A **constant** is a name for a value: `NAME = expression`. Both may be
-used before they are defined (*forward references*), wherever their value is needed only in pass 2 (§16).
+A **label** is a name for the address where it stands. A **constant** is a name for a value: `NAME = expression`.
+Both can be used above their definition, wherever the value is needed only in pass 2: a *forward reference*
+([Why three stages](#35-why-calc-u-asm-assembles-in-three-stages)).
 
-**A name is defined once.** A second label of the same name, or a label and a constant of the same name, is an
-error; a constant may be defined again only with the same value (that lets an include be read twice). The message
-points at the first definition too:
+- Each name is defined once. A second label with the same name is an error, and so is a label with the name of a
+  constant.
+- A constant can be defined again, but only with the same value, so that an include can be read twice.
+  Calc-U-Asm compares the values after it evaluates them.
 
-```text
-err.asm:5:1: error: `START` is already defined
-    5 | START:  ret
-      | ^~~~~
-err.asm:3:1: note: first defined here
-    3 | START:  ld      a, COUNTER
-      | ^~~~~
-```
+#### 23.2 Local labels
 
-### 9.2 Local labels
-
-A name starting with a dot is **local**: it belongs to the global label before it. `.loop` after `COPY:` is
-`COPY.loop`; the same `.loop` after `FILL:` is another name, `FILL.loop`. From anywhere, the full name reaches it.
+A name that starts with a dot is **local**. It belongs to the global label above it. After `COPY:`, the name
+`.loop` is `COPY.loop`. After `FILL:`, the same `.loop` is another name, `FILL.loop`. The full name refers to a
+local label from anywhere.
 
 ```mermaid
 flowchart LR
@@ -604,69 +1163,72 @@ FILL:   ld      b, 8
         jp      COPY.loop       ; the other scope, by its full name
 ```
 
-A local before the first global label is an error. A constant does not open a scope: `.x = 3` after `FILL:` is
-`FILL.x`. Listings, `.sym` and debug info show full names. In a macro body, locals belong to each expansion (§15).
-*Syntax §2.*
+- A local label above the first global label is an error.
+- A constant does not open a scope. `.x = 3` after `FILL:` is `FILL.x`.
+- Listings, the symbol file and the debug info show full names.
+- In a macro body, local labels belong to each expansion ([Macros](#29-macros)).
 
-### 9.3 Constants with a default: `?=` and `-D`
+Normative rules: [syntax §2](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#2-local-labels).
 
-`NAME ?= expression` is a constant whose value `-D NAME=value` on the command line replaces:
+#### 23.3 Constants with a default: `?=` and `-D`
 
-<!-- check: cpu sc61860 -->
-```asm
-BAUD    ?= 1200                 ; cuasm -D BAUD=2400 …
-        .dw     BAUD
-```
+`NAME ?= expression` defines a constant whose value `-D NAME=value` replaces.
 
-`-D` for a constant defined with `=` is an error; a `-D` that no `?=` and no condition uses is a warning
-(`-D FOO: the source has no FOO ?= …`). `?=` takes no `@ bank`. `-D` also reaches `.if` and `.ifdef` without a
-`?=` (§14).
+- `-D` for a constant defined with `=` is an error.
+- A `-D` that no `?=` line and no condition uses gives a warning: `-D FOO: the source has no FOO ?= …`.
+- `?=` takes no `@ bank`.
+- `-D` also reaches `.if` and `.ifdef` without a `?=` line ([Conditional assembly](#28-conditional-assembly)).
 
-## 10 Literals and expressions
+### 24 Literals and expressions
 
-### 10.1 Literals
+#### 24.1 Literals
 
-| Form | Examples | |
+| Form | Examples | Rule |
 |---|---|---|
 | decimal | `23`, `1_000` | |
-| hex | `0x7C01`, `0xFF` | the only hex form |
-| binary | `0b1010_0101` | the only binary form |
-| character | `'A'`, `'\n'`, `'\x1B'` | one byte, 0..255 |
-| string | `"COUNT\0"` | only as a whole `.db` item |
-| `$` | `$`, `$ + 3` | the address of the statement's start |
+| hex | `0x7C01`, `0xFF` | The only hex form. |
+| binary | `0b1010_0101` | The only binary form. |
+| character | `'A'`, `'\n'`, `'\x1B'` | One byte, 0..255. |
+| string | `"COUNT\0"` | Only as a whole `.db` item. |
+| `$` | `$`, `$ + 3` | The address of the start of the statement. |
 
-`_` may stand between two digits in every form. Escapes: `\\ \" \' \0 \n \r \t \xNN` (exactly two hex digits).
-Characters and strings are printable ASCII; any other byte is written with an escape.
+- `_` can stand between two digits in every form.
+- The escapes are `\\`, `\"`, `\'`, `\0`, `\n`, `\r`, `\t` and `\xNN`. `\xNN` takes exactly two hex digits.
+- Characters and strings are printable ASCII. Write any other byte with an escape.
+- The forms of other assemblers are errors, and the message names the Calc-U-Asm form: `$7C01`, `7C01H`, `%1010`,
+  `&7C`, `<x`, `>x`, `EQU`, `ORG`, `DB`, `defb`, `.ascii` ([Coming from another assembler](#b-coming-from-another-assembler)).
 
-Other assemblers' forms are errors whose message names cuasm's: `$7C01`, `7C01H`, `%1010`, `&7C`, `<x`, `>x`,
-`EQU`, `ORG`, `DB`, `defb`, `.ascii` (Appendix A). *Syntax §3.*
+Normative rules: [syntax §3](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#3-literals).
 
-### 10.2 Operators and functions
+#### 24.2 Operators and functions
 
-Values are 64-bit signed integers. The operators are C's, with C's precedence, from high to low:
+Values are 64-bit signed integers. The operators are those of C, with the precedence of C. The table goes from the
+highest precedence to the lowest:
 
-| | Operators | |
+| Level | Operators | Note |
 |---|---|---|
 | 1 | `-x` `+x` `~x` `!x` | unary |
-| 2 | `*` `/` `%` | division truncates toward zero |
+| 2 | `*` `/` `%` | Division truncates toward zero. |
 | 3 | `+` `-` | |
-| 4 | `<<` `>>` | count 0..63; `>>` keeps the sign |
+| 4 | `<<` `>>` | The count is 0..63. `>>` keeps the sign. |
 | 5 | `<` `<=` `>` `>=` | 0 or 1 |
 | 6 | `==` `!=` | 0 or 1 |
 | 7 | `&` | |
 | 8 | `^` | |
 | 9 | `\|` | |
-| 10 | `&&` | the right side only when the left is not 0 |
-| 11 | `\|\|` | the right side only when the left is 0 |
+| 10 | `&&` | Evaluates the right side only when the left side is not 0. |
+| 11 | `\|\|` | Evaluates the right side only when the left side is 0. |
 | 12 | `c ? a : b` | |
 
 | Function | Value |
 |---|---|
 | `lo(x)` | `x & 0xFF` |
 | `hi(x)` | `(x >> 8) & 0xFF` |
-| `bank(sym)` | the bank of a symbol (§13) |
-| `hasbank(sym)` | 1 when the symbol has a bank, else 0 |
-| `defined(NAME)` | 1 when NAME is defined above or given with `-D`; only in conditions (§14) |
+| `bank(sym)` | The bank number of a symbol ([Bank numbers](#27-bank-numbers-of-symbols)). |
+| `hasbank(sym)` | 1 when the symbol has a bank number, else 0. |
+| `defined(NAME)` | 1 when NAME is defined above the line or given with `-D`. Only in conditions. |
+| `machine(NAME)` | 1 when a `.machine` above the line names NAME. Only in conditions. |
+| `mem(M)`, `mem1(M)`, `mem2(M)` | 1 when the directive of the slot above the line names the module M. Only in conditions. |
 
 <!-- check: cpu lh5801 -->
 ```asm
@@ -679,95 +1241,142 @@ START:  .db     LEN
 END:
 ```
 
-### 10.3 No silent truncation
+Normative rules: [syntax §4](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#4-expressions).
 
-A value that does not fit its field is an error, never cut:
+#### 24.3 Range checks
 
-- a **byte** field (`.db` items, the `.ds` fill, byte operands) takes −128..255;
-- a **word** field (`.dw` items, word operands) takes −32768..65535;
-- fields a CPU encodes otherwise have their own range: relative jumps a distance, Z80 `(ix + d)` −128..127, a
-  bit number 0..7, SC61860 `lp` 0..63, … (Part IV).
+A value that does not fit its field is an error. Calc-U-Asm never cuts it
+([Why](#37-why-calc-u-asm-never-cuts-a-value)).
 
-```text
-count.asm:5:17: error: 300 (0x12C) does not fit in a byte operand (-128..255); write lo(x) or x & 0xFF to truncate
-```
+- A **byte** field takes −128..255. Byte fields are `.db` items, the fill value of `.ds`, and byte operands.
+- A **word** field takes −32768..65535. Word fields are `.dw` items and word operands.
+- Some fields have the range of their encoding: the distance of a relative jump, a Z80 `(ix + d)` (−128..127), a
+  bit number (0..7), and the SC61860 `lp` (0..63). The CPU sections list them.
+- Overflow of the 64-bit arithmetic is an error. Division by zero is an error.
 
-To cut on purpose, say so: `lo(x)`, `x & 0xFF`. Overflow of the 64-bit arithmetic and division by zero are
-errors too. *Syntax §4.*
+To cut a value on purpose, write `lo(x)`, `x & 0xFF` or `x & 0xFFFF`.
 
-## 11 Directives
+### 25 Directives
 
-| Directive | | § |
+| Directive | Purpose | Section |
 |---|---|---|
-| `.cpu NAME` | the CPU | 11.1 |
-| `.machine NAME` | the target machine, for sde | 11.2 |
-| `.entry ADDR` | the run address, for sde | 11.3 |
-| `.usage "TEXT"` | how to start the program, for tools | 11.4 |
-| `.org ADDR` | the location counter | 11.5 |
-| `.db`, `.byte` | bytes and strings | 11.6 |
-| `.dw`, `.word` | words in the CPU's byte order | 11.6 |
-| `.ds N [, fill]` | N bytes of fill | 11.6 |
-| `.include "file"` | another source | 11.7 |
-| `.incbin "file" [, offset [, len]]` | a file's bytes | 11.7 |
-| `.assert expr [, "message"]` | an error when expr is 0 | 11.8 |
-| `.case K, ADDR` | an SC61860 jump-table entry | 19 |
-| `.bank`, `.phase`, `.dephase` | outputs and run addresses | 12 |
-| `.if`, `.elif`, `.else`, `.endif`, `.ifdef`, `.ifndef` | conditional assembly | 14 |
-| `.macro`, `.endm` | macros | 15 |
-| `NAME = expr [@ bank]`, `NAME ?= expr` | constants | 9, 13 |
+| `.cpu NAME` | The CPU. | [25.1](#251-cpu) |
+| `.machine NAME [, NAME…]` | The machines the program is for. | [25.2](#252-machine-and-mem) |
+| `.mem`, `.mem1`, `.mem2 MODULE [, …]` | The memory module that a slot needs. | [25.2](#252-machine-and-mem) |
+| `.entry ADDR` | The run address. | [25.3](#253-entry) |
+| `.usage "TEXT"` | How to start the program. | [25.4](#254-usage) |
+| `.breakpoint ADDR [, ADDR…]` | Where a debugger stops once. | [25.5](#255-breakpoint) |
+| `.org ADDR` | The location counter. | [25.6](#256-org) |
+| `.db`, `.byte`, `.dw`, `.word`, `.ds` | Bytes, words and fill. | [25.7](#257-db-dw-and-ds) |
+| `.include "file"`, `.incbin "file"` | Another source, the bytes of a file. | [25.8](#258-include-and-incbin) |
+| `.assert expr [, "message"]` | An error when expr is 0. | [25.9](#259-assert) |
+| `.case K, ADDR` | An SC61860 jump-table entry. | [32](#32-sc61860) |
+| `.bank`, `.phase`, `.dephase` | Outputs and run addresses. | [26](#26-outputs-banks-and-phases) |
+| `.if`, `.elif`, `.else`, `.endif`, `.ifdef`, `.ifndef` | Conditional assembly. | [28](#28-conditional-assembly) |
+| `.macro`, `.endm` | Macros. | [29](#29-macros) |
+| `NAME = expr [@ bank]`, `NAME ?= expr` | Constants. | [23](#23-symbols), [27](#27-bank-numbers-of-symbols) |
 
-Not in the language: `.rept`, `.irp`, `.area`, `.globl`, relocation, `.end`, `.list`/`.nolist`, `.align`.
-*Syntax §5.*
+These directives and features do not exist: `.rept`, `.irp`, `.area`, `.globl`, relocation, `.end`, `.list`,
+`.nolist` and `.align`. Normative rules:
+[syntax §5](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#5-directives).
 
-### 11.1 `.cpu`
+#### 25.1 `.cpu`
 
-`.cpu NAME` chooses the mnemonics, the registers and the byte order. It comes once, before the first byte;
-`.org`, `.bank` and `.phase` may stand before it. `--cpu` on the command line stands in for it; when both are
-given they must agree.
+`.cpu NAME` chooses the mnemonics, the register names and the byte order. It comes once, before the first byte.
+`.org`, `.bank` and `.phase` can come before it. `--cpu` stands in for it. When the source and the command line both
+name a CPU, the names must agree.
 
-| `.cpu` | | Byte order |
+| `.cpu` | Instruction set | Byte order |
 |---|---|---|
 | `sc61860` | SC61860 (PC-1403) | big-endian |
-| `lh5801`, `lh5803` | LH5801 and LH5803, one instruction set (PC-1500, the PC-1600's second CPU) | big-endian |
-| `z80` | Z80, the documented instructions in Zilog's spelling (PC-1600) | little-endian |
-| `z80u` | Z80 with the undocumented instructions (`ld a, ixh`, `sll b`, …) | little-endian |
-| `none` | no instructions: data only | little-endian |
+| `lh5801`, `lh5803` | LH5801 and LH5803, which share one instruction set | big-endian |
+| `z80` | Z80, the documented instructions in the Zilog spelling (PC-1600) | little-endian |
+| `z80u` | Z80 with the undocumented instructions, such as `ld a, ixh` and `sll b` | little-endian |
+| `none` | No instructions. Data only. | little-endian |
 
-### 11.2 `.machine`
+#### 25.2 `.machine` and `.mem`
 
-`.machine NAME` names the target machine; it needs its `.cpu` and comes once: `pc1403` (with `sc61860`), `pc1500`
-(with `lh5801`), `pc1600` (with `z80`, `z80u`, or `lh5803` for the PC-1600's PC-1500 side). cuasm checks that
-machine and CPU go together and writes the plain bytes as always; sde reads `.machine` when it sends the source,
-to choose the form the machine loads (§5.3).
+`.machine` names the machines that the program is for. Each name is one model. The list can stand on one line or
+on several lines. A name given twice is an error.
 
-### 11.3 `.entry`
+| `.machine` | `.cpu` |
+|---|---|
+| `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421` | `sc61860` |
+| `pc1500`, `pc1500a` | `lh5801` |
+| `pc1600` | `z80` or `z80u`. For the PC-1500 side, `lh5801` or `lh5803`. `lh5803` says that the program needs the PC-1600. |
 
-`.entry ADDR` is the address where the program starts, 0..0xFFFF, once. cuasm writes nothing for it: it is for
-sde, which puts it into the header of a CE-158 or PC-1600 file as the run address, so the machine starts the
-program after loading it; without `.entry` the header says *no auto-start*. A PC-1403 tape has no run address:
-there sde shows `CALL &8030` instead. With several outputs, it belongs to the one that holds the address. A
-warning without `.machine`.
+`.mem`, `.mem1` and `.mem2` name the memory module that the program needs. `.mem` is for the slot of the PC-1500
+and the PC-1500A. `.mem1` and `.mem2` are for the two slots of the PC-1600.
 
-### 11.4 `.usage`
+| Directive | Modules |
+|---|---|
+| `.mem` | `ce151`, `ce155`, `ce161`, `ce1638`, `ce163f` |
+| `.mem1` | the `.mem` modules and `ce1600m` |
+| `.mem2` | `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4`, `cus256` (the 256K custom module) |
 
-`.usage "TEXT"` is one line telling a person how to start the program once it is loaded; tools such as `sde` show
-it after sending the file. No output file holds it. It may repeat: one line each, in order. In the text,
-`{expr}` is a value in upper-case hex with at least 4 digits, `{expr:d}` one in decimal, `{{` and `}}` are braces:
+- A module name has no dash, and takes any case.
+- Several modules for one slot mean that any of them is enough.
+- Without a directive for a slot, the program needs no module in that slot.
+- A slot directive needs a `.machine` that has the slot.
+
+Calc-U-Asm checks only that the names exist and fit together, and writes the plain bytes as always. `sde` reads
+`.machine` to choose the form that the machine loads. An emulator or a debugger checks its model and its modules
+against the names. A condition tests them with `machine()` and `mem()`
+([Assemble one source for several machines](#7-assemble-one-source-for-several-machines)). `--machine`, `--mem`,
+`--mem1` and `--mem2` replace the lines of the source.
+
+#### 25.3 `.entry`
+
+`.entry ADDR` is the address where the program starts, 0..0xFFFF. It comes once, and Calc-U-Asm writes no byte for
+it.
+
+- `sde` puts the address into the header of a CE-158 file or a PC-1600 file as the run address. The machine then
+  starts the program after it loads it. Without `.entry`, the header says *no auto-start*.
+- A PC-1403 tape has no run address. For the PC-1403, `sde` names the address in its hint instead.
+- The debug info holds the address, and `bank()` of the `.entry` symbol.
+- Without `.machine`, `.entry` gives a warning.
+
+#### 25.4 `.usage`
+
+`.usage "TEXT"` is one line that tells a person how to start the program after it is loaded. `sde` and the Calc-U
+Debugger show it. No `.bin` file holds it, and the debug info does. `.usage` can repeat, one line per directive, in
+order.
+
+- `{expr}` writes a value in upper-case hex with at least 4 digits and no prefix.
+- `{expr:d}` writes a value in decimal.
+- `{{` and `}}` write a literal brace.
+- The values are computed in pass 2, so forward references work.
+- Without `.machine`, `.usage` gives a warning.
 
 ```asm
-        .cpu    sc61860
+        .cpu     sc61860
         .machine pc1403
-        .org    0x8030
+        .org     0x8030
+        .entry   START
+        .usage   "CALL &{START}"                    ; CALL &8030
+        .usage   "It needs {END - START:d} bytes."  ; It needs 1 bytes.
+        .breakpoint START
 START:  rtn
-        .usage  "X=[number of passes]: CALL &{START},X"     ; … CALL &8030,X
-        .usage  "It needs {END - START:d} bytes."            ; … 1 bytes
 END:
 ```
 
-### 11.5 `.org`
+#### 25.5 `.breakpoint`
 
-`.org ADDR` sets the location counter, 0..0xFFFF. Forward, it leaves a gap that the output's fill byte closes
-(0xFF unless `fill=` says otherwise); backward, it may go into a gap, but never onto a byte already written.
+`.breakpoint ADDR [, ADDR…]` names addresses where a debugger stops once. The Calc-U Debugger sets the breakpoints
+when it loads the program, and removes each one when the program reaches it.
+
+- Each address is 0..0xFFFF. Forward references work.
+- `.breakpoint` can repeat.
+- The debug info holds the addresses in source order. For a symbol with a bank number, it also holds `bank()` of the
+  symbol. No `.bin` file holds them.
+
+#### 25.6 `.org`
+
+`.org ADDR` sets the location counter, 0..0xFFFF.
+
+- A forward `.org` leaves a gap. The fill byte of the output fills it: 0xFF unless `fill=` sets another value.
+- A backward `.org` can go into a gap. Bytes that it puts onto a written byte are an error.
+- The value must be known when Calc-U-Asm reads the line: only constants and labels defined above the line.
 
 <!-- check: cpu z80 -->
 ```asm
@@ -777,36 +1386,45 @@ END:
 MAIN:   ret
 ```
 
-The value of `.org` must be known when the line is read: constants and labels defined above it (§16).
-
-### 11.6 Data: `.db`, `.dw`, `.ds`
+#### 25.7 `.db`, `.dw` and `.ds`
 
 <!-- check: cpu z80 -->
 ```asm
         .db     1, 2, 0xFF, -1, 'A'     ; bytes: -128..255 each
         .db     "HELLO", 0              ; a string is a whole item
-        .dw     0x1234, START           ; words, in the CPU's byte order (Z80: 34 12)
-        .ds     16                      ; 16 bytes of the output's fill byte
+        .dw     0x1234, START           ; words, in the byte order of the CPU (Z80: 34 12)
+        .ds     16                      ; 16 bytes of the fill byte of the output
         .ds     4, 0                    ; 4 zero bytes
 START:  ret
 ```
 
-`.byte` and `.word` are the same as `.db` and `.dw`. A string is a `.db` item on its own: `"A" + 1` and `.dw "AB"`
-are errors. The bytes `.ds` writes count as written (a later `.org` cannot put other bytes there).
+- `.byte` is the same as `.db`, and `.word` the same as `.dw`.
+- `.db` and `.dw` take a list of at least one item.
+- A string is a `.db` item on its own. `"A" + 1` and `.dw "AB"` are errors.
+- `.ds N [, fill]` writes N bytes, 0..0x10000. The bytes count as written, so a later `.org` cannot put other bytes
+  there.
 
-### 11.7 `.include` and `.incbin`
+#### 25.8 `.include` and `.incbin`
 
-`.include "file"` reads another source in place of the line. It is looked for beside the including file, then in
-the `-I` folders in order, then among the **built-in includes**: cuasm holds each machine's include file
-(`PC1403.inc`; `PC1500.inc`, `PC1500-A01/-A03/-A04.inc`, `CE150.inc`, `CE158.inc`; `PC1600.inc`,
-`PC1600-NEW/-OLD.inc`, `PC1600-LH5803.inc`, `PC1600-LH5803-NEW/-OLD.inc`), so a program that includes one assembles
-wherever cuasm runs, in sde and in Calc-U too. A file of the same name beside the source or in a `-I` folder wins. A
-built-in file is named `<cuasm>/PC1600.inc` in messages and the debug info. `cuasm include` lists them, `cuasm
-include NAME` writes one to stdout, `cuasm include --export DIR` writes all as `DIR/MACHINE/include/NAME` (the SDK's
-layout). Includes nest; a file included twice is read twice (its constants may repeat with
-the same value, its macros with the same text); a file that includes itself is an error.
+`.include "file"` reads another source file in place of the line. Calc-U-Asm looks for the file in this order:
 
-`.incbin "file" [, offset [, length]]` writes a file's bytes, all of them or a part:
+```mermaid
+flowchart LR
+    a["1. the folder of<br/>the including file"] --> b["2. the -I folders,<br/>in order"] --> c["3. the built-in<br/>includes"]
+```
+
+The built-in includes are the include files of the machines, the files that `cuasm include` lists. A program that
+includes one therefore assembles wherever Calc-U-Asm runs, also in `sde` and in the Calc-U Debugger.
+
+- A file with the same name beside the source or in an `-I` folder takes precedence over the built-in file.
+- The name of a built-in file is compared without regard to case.
+- Messages and the debug info name a built-in file `<cuasm>/PC1600.inc`. That is not a path on the disk.
+- Includes nest, up to 32 deep. A file that is included twice is read twice: its constants can repeat with the
+  same value, and its macros with the same text.
+- A file that includes itself is an error.
+
+`.incbin "file" [, offset [, length]]` writes the bytes of a file, all of them or a part. It searches the folder of
+the including file and the `-I` folders, but not the built-in includes:
 
 <!-- check: skip -->
 ```asm
@@ -814,10 +1432,12 @@ FONT:   .incbin "font.bin"              ; the whole file
         .incbin "rom.bin", 0x100, 0x40  ; 64 bytes from offset 0x100
 ```
 
-### 11.8 `.assert`
+The offset and the length must be known when Calc-U-Asm reads the line.
 
-`.assert expr [, "message"]` is an error when `expr` is 0, checked once every address is known (pass 2), so it
-can test addresses:
+#### 25.9 `.assert`
+
+`.assert expr [, "message"]` is an error when `expr` is 0. Calc-U-Asm checks it in pass 2, when every address is
+known, so an assertion can test addresses:
 
 <!-- check: cpu z80 -->
 ```asm
@@ -826,30 +1446,36 @@ CODE:   ret
         .assert $ <= 0x8100, "the code runs into the buffer at 8100"
 ```
 
-## 12 Memory: outputs, banks and phases
+When the assertion fails, the message is `assertion failed: ` and the text, or the expression when there is no
+text.
 
-### 12.1 The main output and `.org`
+### 26 Outputs, banks, and phases
 
-Everything goes to the **main output** unless a `.bank` says otherwise: `cuasm X.asm` writes `X.bin`. An output starts at its lowest written byte and ends after its highest; gaps between take the
-fill byte, 0xFF. *Written* bytes are those of instructions, `.db`, `.dw`, `.ds`, `.incbin` and `.case`.
+#### 26.1 The main output
 
-### 12.2 `.bank`: more outputs
+All bytes go to the **main output** unless a `.bank` says otherwise. `cuasm X.asm` writes it to `X.bin`.
+
+- Instructions, `.db`, `.dw`, `.ds`, `.incbin` and `.case` write bytes. These are the *written* bytes.
+- An output starts at its lowest written byte and ends after its highest written byte.
+- The fill byte, 0xFF, fills the gaps between.
+
+#### 26.2 `.bank` adds outputs
 
 ```text
 .bank NAME [, size=N] [, base=A] [, fill=B] [, number=K]
 ```
 
-`.bank NAME` starts an output with its own address space, written to `X-NAME.bin` (or `-o NAME=file`). A later
-`.bank NAME` continues it; the options, when repeated, must be the same.
+`.bank NAME` starts an output with its own address space. `cuasm` writes it to `X-NAME.bin`, or to the file that
+`-o NAME=file` names. A later `.bank NAME` continues the output. Options given again must have the same values.
 
-| Option | |
+| Option | Meaning |
 |---|---|
-| `base=A` | the output starts at A; the location counter of a new bank starts there (else at 0) |
-| `size=N` | the output is exactly N bytes from its start: a ROM image. A byte below `base` or at `base + size` or beyond is an error |
-| `fill=B` | the byte that fills gaps (default 0xFF) |
-| `number=K` | the bank's number: `bank(label)` of its labels (§13), the bank sde loads a PC-1600 program into |
+| `base=A` | The output starts at A, and so does the location counter of a new bank. Without `base=`, the counter starts at 0, and the output at its lowest written byte. |
+| `size=N` | The output has exactly N bytes from its start, as a ROM image does. A byte below `base` or at `base + size` and above is an error. |
+| `fill=B` | The byte that fills the gaps, −0x80..0xFF. The default is 0xFF. |
+| `number=K` | The bank number. Labels in the bank get it as `bank(label)`, and `sde` loads a PC-1600 program into this bank. |
 
-Two banks for the same address range, as on a machine that switches banks:
+This source has two banks for the same address range, as on a machine that switches banks:
 
 ```asm
         .cpu    z80
@@ -859,81 +1485,62 @@ ONE:    ret
 TWO:    ret
 ```
 
-### 12.3 `.phase`: code that runs elsewhere
+The picture shows the two outputs. Each has its own file, and both cover 0x4000..0x7FFF:
 
-`.phase RUN` … `.dephase` assembles code for the run address RUN while its bytes stay where they are, at the load
-address: labels and `$` take the run address. The classic use is a routine kept in ROM and copied to RAM:
+![Two banks, B1 and B2, cover the same addresses 4000 to 7FFF and go to two files](img/banks.svg)
 
-![load and run address of a phase](img/phase.svg)
+#### 26.3 `.phase` and `.dephase`
 
-```asm
-        .cpu    z80
-        .bank   ROM, base=0x8000, size=0x40     ; a 64-byte ROM image
-        .org    0x8000
-        jp      COPY
-        .org    0x8010
-COPY:   ld      hl, RAMCODE             ; copy the routine to RAM
-        ld      de, 0xC000
-        ld      bc, RAMEND - RAMCODE
-        ldir
-        jp      0xC000
-RAMCODE:
-        .phase  0xC000                  ; runs at C000, stored in the ROM
-INRAM:  ld      a, 1
-        jr      INRAM
-        .dephase
-RAMEND:
-```
+`.phase RUN` … `.dephase` assembles code for the run address RUN. The bytes of the code stay at the load address,
+and labels and `$` take the run address. The listing shows both addresses as `load>run`, and the debug info records
+the phase. [Run code in RAM that is stored in ROM](#11-run-code-in-ram-that-is-stored-in-rom) has an example.
 
-The listing shows both addresses, `load>run`:
+These are errors:
 
-```text
-  Line  Addr       Bytes        Source
-    11  801E                    RAMCODE:
-    12  801E>C000                       .phase  0xC000                  ; runs at C000, stored in the ROM
-    13  801E>C000  3E 01        INRAM:  ld      a, 1
-    14  8020>C002  18 FC                jr      INRAM
-    15  8022                            .dephase
-    16  8022                    RAMEND:
-```
+- `.org`, `.bank` or another `.phase` inside a phase. A phase therefore lies in one output and does not nest.
+- `.dephase` without `.phase`.
+- A `.phase` that is still open at the end of the source.
 
-Inside a phase, `.org`, `.bank` and another `.phase` are errors: a phase lies in one output and does not nest.
+#### 26.4 Bytes must lie inside their output
 
-### 12.4 The edges
-
-- `.org` may set any address 0..0xFFFF, also inside a bank; what must lie inside the output are the **bytes**. The
-  error is reported at the statement that writes outside:
+- `.org` can set any address 0..0xFFFF, also inside a bank. The bytes must lie inside the output. Calc-U-Asm
+  reports the error at the statement that writes outside:
 
   ```text
-  rom.asm:14:9: error: bytes at 0x8020 lie beyond the size of bank ROM (0x8000..0x8020)
+  bank.asm:4:2: error: bytes at 0x8002 lie beyond the size of bank ROM (0x8000..0x8002)
   ```
 
-- A backward `.org` may fill a gap, never overwrite a written byte.
-- Values needed while the bytes are placed (`.org`, the `.ds` count, `.bank` options, `.phase`, `.incbin`'s offset
-  and length) must come from constants and labels defined **above** the line (§16).
+- A backward `.org` can fill a gap. It can never overwrite a written byte.
+- These values are needed while Calc-U-Asm places the bytes: the `.org` address, the `.ds` count, the `.bank`
+  options, the `.phase` address, and the offset and length of `.incbin`. They must come from constants and labels
+  defined **above** the line.
 
-### 12.5 References between banks
+#### 26.5 References between banks
 
-An instruction that names a label of another output whose address range overlaps its own gets a warning: on the
-machine, the other bank is probably not switched in at that moment.
+An instruction that names a label of another output gets a warning when the address ranges of the two outputs
+overlap. On the machine, the other bank is probably not switched in at that moment. If `TWO` in the example of
+[`.bank`](#262-bank-adds-outputs) were `call ONE`, the warning would read `bank B2 refers to B1:ONE directly, and the
+two banks share addresses; use the slot or stub`.
 
-```text
-xb.asm:5:17: warning: bank B2 refers to B1:ONE directly, and the two banks share addresses; use the slot or stub
-    5 | TWO:    call    ONE                     ; ONE is in another bank at the same addresses
-      |                 ^~~
-```
+- Only labels cause the warning. Constants, data and `bank(…)` do not.
+- The main output takes part under the name `main`.
+- `-Wno-cross-bank` turns the warning off.
 
-Only labels count; constants, data and `bank(…)` do not warn. The main output takes part as `main`.
-`-Wno-cross-bank` turns the warning off. *Syntax §6.*
+Normative rules: [syntax §6](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#6-outputs-banks-and-phases).
 
-## 13 Banks of symbols
+### 27 Bank numbers of symbols
 
-A symbol can carry a bank number. A constant gets one with `@`: `B3RDSK = 0x4008 @ 3`. A label has the
-`number=` of its `.bank`. `bank(sym)` gives the number, `hasbank(sym)` whether there is one; `bank()` of a symbol
-without one is an error. Listings show banked values as `3:4008`.
+A symbol can carry a bank number.
 
-The PC-1600 calls a routine in another ROM bank through `rst 0x20`, followed by the bank and the address. The
-SDK's `PC1600.inc` defines its banked routines this way and brings a macro for the call:
+- A constant gets one with `@`: `B3RDSK = 0x4008 @ 3`. The bank is an expression, not a `.bank` name.
+- A label gets the `number=` of its `.bank`.
+- `bank(sym)` gives the number. `hasbank(sym)` tells whether there is one.
+- `bank()` of a symbol without a bank number is an error, and so is `hasbank()` of an undefined symbol.
+- The symbol tables of the listing show a value with a bank number as `3:4008`, but the `.sym` file has no bank
+  numbers.
+
+`PC1600.inc` uses bank numbers for the banked ROM routines of the PC-1600, and its macro `farcall` builds the call
+from them:
 
 ```asm
         .cpu    z80
@@ -948,9 +1555,9 @@ B3RDSK  = 0x4008 @ 3
         farcall B3RDSK          ; E7 03 08 40
 ```
 
-*Syntax §7.*
+Normative rules: [syntax §7](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#7-bank-numbers-of-symbols).
 
-## 14 Conditional assembly
+### 28 Conditional assembly
 
 ```text
         .if     EXPR            ; or .ifdef NAME, .ifndef NAME
@@ -962,8 +1569,8 @@ B3RDSK  = 0x4008 @ 3
         .endif
 ```
 
-<!-- check: cpu sc61860 -->
 ```asm
+        .cpu    sc61860
 MODEL   ?= 1403                 ; cuasm -D MODEL=1401 …
         .org    0x8030
         .if MODEL == 1403
@@ -976,29 +1583,31 @@ MODEL   ?= 1403                 ; cuasm -D MODEL=1401 …
         rtn
 ```
 
-**Conditions are decided while the source is read**, before any address is known. A line in a branch not taken
-does not exist for the rest of the assembler: no bytes, no symbols, no include, no macro, no message.
+Calc-U-Asm decides each condition while it reads the source, before any address is known
+([Why](#35-why-calc-u-asm-assembles-in-three-stages)). A line in a branch that is not taken is a *skipped line*. It
+has no bytes, no symbols, no include, no macro and no message.
 
-```mermaid
-flowchart LR
-    R["read the source<br/>decide .if"] --> P1["pass 1<br/>place every byte"] --> P2["pass 2<br/>write the bytes"]
-    R -. "knows: numbers, constants above,<br/>-D names" .- R
-```
+A condition can use:
 
-So a condition may use numbers, constants defined **above** the line, `-D` names, and the operators and functions
-of §10, `bank()` of a constant included. It may not use a label (its address is not known yet; test addresses
-with `.assert`), `$`, or a name defined further down:
+- numbers and characters;
+- constants defined **above** the line, and `bank()` of a constant;
+- names given with `-D`;
+- the operators and functions of [Operators and functions](#242-operators-and-functions).
 
-```text
-error: `X` is not defined above this line; `.ifdef X` tests whether it is
-```
+A value that is not 0 is true. A condition cannot use a label, `$`, or a name defined further down. Such a use is an
+error, and no branch of its `.if` is taken.
 
-`.ifdef NAME` / `.ifndef NAME` test whether NAME is a symbol defined above or a `-D` name; `defined(NAME)` is the
-same as a value: `.if defined(A) && !defined(B)`. A condition line takes no label. Nesting has no limit; an `.if`
-is closed in the same file (and the same macro body). Anything may be conditional, `.cpu`, `.include` and macro
-definitions too.
+`.ifdef NAME` and `.ifndef NAME` test whether NAME is a symbol defined above the line or a `-D` name.
+`defined(NAME)` gives the same test as a value: `.if defined(A) && !defined(B)`. Macro names are not symbols.
 
-In the listing, a skipped line shows `skip` and a condition its value:
+- `.elif` is evaluated only when no branch above it was taken.
+- A condition line takes no label.
+- Nesting has no limit.
+- An `.if` is closed in the file that opens it, and in a macro in the same body.
+- Any line can be conditional, including `.cpu`, `.machine`, `.include`, `?=` and macro definitions. Two branches
+  can define the same name.
+
+In the listing, a condition line shows its value, and a skipped line shows `skip`:
 
 ```text
      4        =1                   .if MODEL == 1403
@@ -1007,9 +1616,9 @@ In the listing, a skipped line shows `skip` and a condition its value:
      7  skip                       lia     2
 ```
 
-*Syntax §10.*
+Normative rules: [syntax §10](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#10-conditional-assembly).
 
-## 15 Macros
+### 29 Macros
 
 ```text
         .macro  NAME [param, …]
@@ -1019,8 +1628,8 @@ In the listing, a skipped line shows `skip` and a condition its value:
         NAME    [arg, …]
 ```
 
-<!-- check: cpu z80 -->
 ```asm
+        .cpu    z80
         .org    0x8000
 
         .macro  fill16 addr, value      ; 16 bytes at addr := value
@@ -1036,8 +1645,8 @@ START:  fill16  0xC000, 0x20
         ret
 ```
 
-**Expansion.** Each body line, with every parameter replaced by its argument, stands in place of the call. The
-listing shows the expanded lines after the call, each marked `+`:
+Calc-U-Asm replaces every parameter in each body line with its argument, and reads the lines in place of the call.
+The listing shows the expanded lines after the call, each marked with `+`:
 
 ```text
     12  8000               START:  fill16  0xC000, 0x20
@@ -1048,111 +1657,39 @@ listing shows the expanded lines after the call, each marked `+`:
         8008  10 FB        + djnz    .loop
 ```
 
-- **Replacement is text**, of whole names, outside strings and comments. Write `(n)` in the body where precedence
-  matters: `.db (n) * 2`. Inside a `.usage` text the `{…}` values are replaced too.
-- **Arguments** are split at commas outside `( )`, strings and characters, and trimmed; there must be one per
-  parameter, none empty. A local `.x` passed as an argument arrives as the caller's `COPY.x`.
-- **Locals in the body** (`.loop`) belong to each expansion: `fill16#1.loop`, `fill16#2.loop`, numbered in the
-  order of assembly. Any other label in a body is an ordinary label: a second expansion defining it is an error.
-- A label on the call line gets the expansion's address. Conditions in the body are decided at each expansion.
-- A body may call other macros, up to 32 deep; recursion is an error. A macro exists from its definition on; it
-  may be defined again only with the same text. Macro names are case-sensitive, may not be mnemonics or registers,
-  and live apart from symbols.
-- No nested definitions and no `.include` in a body.
+**Definition**
 
-**Errors in an expansion** are reported at the call, with a note per level pointing into the body:
+- The name has no dot. It cannot be a mnemonic or a register name of the current CPU, in any case.
+- Parameters are distinct names without a dot. They cannot be mnemonics or register names either: under `.cpu z80`,
+  `a` and `b` are not parameters.
+- A macro exists from its definition on, in every file. It can be defined again, but only with the same text.
+- Macro names are case-sensitive, and separate from symbols.
+- A body cannot hold a macro definition or an `.include`. Its conditions must balance within the body.
 
-```text
-mac.asm:13:9: error: 768 (0x300) does not fit in a byte operand (-128..255); write lo(x) or x & 0xFF to truncate
-   13 |         fill16  0xC010, 0x300
-      |         ^~~~~~~~~~~~~~~~~~~~~
-mac.asm:7:1: note: in macro `fill16`
-    7 | .loop:  ld      (hl), value
-      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~
-```
+**Call**
 
-The debugger steps over a call as one line. *Syntax §11.*
+- The arguments are split at the commas outside `( )`, strings and characters, and trimmed.
+- A call needs one argument per parameter, and no argument can be empty.
+- A label on the call line gets the address of the expansion.
+- A local label passed as an argument arrives with the scope of the caller: `.x`, passed after `COPY:`, arrives as
+  `COPY.x`.
 
-## 16 How cuasm assembles
+**Expansion**
 
-```mermaid
-flowchart LR
-    F["files<br/>.include, -I"] --> L["read and lex<br/>decide .if<br/>expand macros"]
-    L --> P1["pass 1<br/>sizes and addresses:<br/>every label gets its value"]
-    P1 --> P2["pass 2<br/>operands, .db/.dw,<br/>.assert, range checks"]
-    P2 --> O["outputs<br/>.bin · .lst<br/>.sym · .dbg.json"]
-```
+- Replacement is text, by whole names, outside strings and comments. Write `(n)` in the body where precedence
+  matters: `.db (n) * 2`. Inside a `.usage` text, the names in the `{…}` values are replaced too.
+- Local labels in the body, such as `.loop`, belong to each expansion. They become `fill16#1.loop`,
+  `fill16#2.loop`, and so on, in the order of assembly.
+- Any other label in a body is an ordinary label. A second expansion that defines it is an error.
+- Conditions in the body are decided at each expansion.
+- A body can call other macros, up to 32 levels deep. A macro that calls itself is an error.
+- An error in an expansion is reported at the call, with a note per level that points into the body
+  ([Find the cause of an error](#15-find-the-cause-of-an-error)).
+- The debug info maps the whole expansion to the call line, so a debugger steps over a call as one line.
 
-1. **Reading.** The source and its includes are read line by line; conditions are decided and macros expanded
-   on the way. A condition can only know what stands above it.
-2. **Pass 1** places every statement: it needs each instruction's size and each `.org`, `.ds` count, `.bank`
-   option and `.phase` address *now*, so those must come from names defined above. At its end every label has
-   its address.
-3. **Pass 2** computes operands and data, where forward references are fine, checks every range and every
-   `.assert`, and writes the bytes.
+Normative rules: [syntax §11](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#11-macros).
 
-Errors anywhere mean no file is written.
-
-## 17 Output files
-
-### 17.1 The listing, `X.lst` (`--list`)
-
-A header, every source line with its line number, address and bytes (4 per row), then the symbols by name and by
-value:
-
-```text
-cuasm 0.9.0   count.asm   cpu sc61860
-
-  Line  Addr  Bytes        Source
-     1                             .cpu    sc61860
-     2  8030                       .org    0x8030
-     3        =000A        COUNT   ?= 10                   ; -D COUNT=… replaces it
-     4  8030  02 0A        START:  lia     COUNT
-     5  8032  43           .loop:  deca
-     6  8033  29 02                jrnz    .loop
-     7  8035  37                   rtn
-
-Symbols by name
-  COUNT       000A  const  count.asm:3
-  START       8030  label  count.asm:4
-  START.loop  8032  local  count.asm:5
-```
-
-| In the address column | |
-|---|---|
-| `8030` | the statement's address |
-| `=000A` | a constant's value (`3:4008` with a bank) |
-| `801E>C000` | load and run address in a `.phase` |
-| `skip` | a line in a branch not taken |
-
-Included files are marked where they start and end (`; ---- PC1600.inc (included at line 4)` … `; ---- back in hello.asm`), banks where they start
-(`; ==== bank ROM`), a condition's value shows as `=1`/`=0`, macro expansions follow their call with `+`.
-
-### 17.2 The symbol table, `X.sym` (`--sym`)
-
-`.SYMBOLS:`, then one line per label, local and constant whose value is 0..0xFFFF: the value in hex and the full
-name, sorted by value. The format Calc-U reads; it has no banks.
-
-```text
-.SYMBOLS:
-000A COUNT
-8030 START
-8032 START.loop
-```
-
-### 17.3 The debug info, `X.dbg.json` (`--debug`)
-
-JSON in the format `calcu-asm-debug`, version 1, for debuggers: the sources (with MD5), the outputs and their
-files, a line table from addresses to source lines, the phases and the symbols with kind, bank and place. Every
-path in it is relative to the `.dbg.json` file. Calc-U's debugger reads it; its fields are specified in
-*syntax §9*.
-
-### 17.4 The plain file, `X.bin`
-
-The output's bytes from its start to its end, gaps filled. No header: sde adds one when it sends the program
-(§5.3).
-
-## 18 Diagnostics
+### 30 Diagnostics
 
 ```text
 file:line:col: error|warning|note: message
@@ -1160,53 +1697,47 @@ file:line:col: error|warning|note: message
        |        ^~~~ the place
 ```
 
-- **Errors** stop the files from being written, not the run: cuasm reports up to `--max-errors` (100) of them, so
-  one run shows them all.
-- **Warnings** are printed and the files written.
-- **Notes** follow an error or a warning: where a name was first defined, which macro an error lies in.
-- They are sorted by their place in the source as assembled: an included file's lines stand where it is
-  included.
+- `cuasm` writes diagnostics to stderr. Line and column count from 1.
+- **Errors** stop `cuasm` from writing files, but not from going on. It reports up to `--max-errors` of them, 100
+  by default, then the note `cuasm: note: too many errors; stopped reporting after N`.
+- The last line counts the errors shown: `cuasm: 1 error; nothing written`. The exit code is 1.
+- **Warnings** are printed, and the files are written.
+- **Notes** follow an error or a warning, and point at a second place: the first definition, the body of a macro.
+- Diagnostics are sorted by their place in the source as assembled. The lines of an included file stand where the
+  file is included. Diagnostics without a place, such as an unused `-D`, come last and start with `cuasm:`.
+- A problem with the command line is one line, `cuasm: error: …`, with exit code 2.
+- An input that can't be read gives `cuasm: error: cannot read X: …`, then `cuasm: nothing written`, with exit
+  code 1.
 
-Some messages and their fix:
+[Troubleshooting](#a-troubleshooting) lists the common messages and their fixes. Normative rules:
+[syntax §8](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#8-diagnostics).
 
-| Message | Fix |
+### 31 Limits
+
+| What | Limit |
 |---|---|
-| ``undefined symbol `COUNTER` `` | a typo, or the include that defines it is missing (`-I`?) |
-| ``… does not fit in a byte operand (-128..255)`` | the value is too large: `lo(x)` if you mean the low byte |
-| ``the value of `Y` is needed in pass 1 but is defined later`` | an `.org`, `.ds` count, `.bank` option … uses a name defined further down: move the definition up |
-| ``… is not defined above this line`` | a condition uses a name defined further down, or a label (§14) |
-| ``bytes at 0x8020 lie beyond the size of bank ROM`` | the code grew past `size=` |
-| ``hex is written 0x7C here (not `7CH`)`` (and the like) | another assembler's form: see Appendix A |
+| Addresses, `.org`, `.entry`, `.breakpoint` | 0..0xFFFF |
+| Values in expressions | 64-bit signed |
+| Byte fields, word fields | −128..255, −32768..65535 |
+| Shift count | 0..63 |
+| `.ds` count | 0..0x10000 |
+| `fill=` and the fill of `.ds` | −0x80..0xFF |
+| Nested includes | 32 |
+| Nested macro calls | 32 |
+| Lines from macro expansions, in total | 1,000,000 |
+| Nested conditions, identifier length | no limit |
+| Errors reported | 100, or `--max-errors` |
+| Bytes per row in the listing | 4 |
+| Source files per run | 1, which includes the others |
 
-*Syntax §8.*
+### 32 SC61860
 
----
+`.cpu sc61860`. Words are big-endian. The mnemonics are those of the PC-1403-Ref, such as `lii`, `lia`, `lp`,
+`film`, `cal` and `jrnzp`. Operands have no register names. The registers are addresses in the internal RAM, and
+`PC1403.inc` names them, for example `XREG`. Any name can therefore be a symbol.
 
-# Part IV — CPUs and machines
-
-The instruction sets are not repeated here: each CPU's mnemonics come from its table in `tables/` (one row per
-opcode) and are those of the manufacturer's or the reference documentation, in lower case. What follows is what
-cuasm adds or settles: byte order, operand spellings, ranges, and short examples. Manuals for each instruction set
-may follow.
-
-| CPU | Machines | Include (Calc-U-SDK) | Load address of a program |
-|---|---|---|---|
-| SC61860 | PC-1403, PC-1403H | `machines/pc1403/include/PC1403.inc` | e.g. `0x8030`, kept free of BASIC |
-| LH5801 | PC-1500, PC-1500A | `machines/pc1500/include/PC1500.inc` (and `CE150.inc`, `CE158.inc`) | e.g. `0x40C5` |
-| LH5803 | the PC-1600's PC-1500 side | `machines/pc1600/include/PC1600-LH5803.inc` | |
-| Z80 | PC-1600 | `machines/pc1600/include/PC1600.inc` | e.g. `0xC0C5` |
-
-The SDK's `machines/<machine>/disasm/` holds the commented ROM sources, in cuasm syntax, with each routine's
-interface: the place to look up what a ROM routine wants.
-
-## 19 SC61860
-
-`.cpu sc61860`. Big-endian words. The mnemonics are the PC-1403-Ref's (`lii`, `lia`, `lp`, `film`, `cal`, `jrnzp`,
-…). The CPU has no register names in operands: its registers are internal RAM addresses, which `PC1403.inc`
-names (`XREG`, …), so any name may be a symbol.
-
-<!-- check: cpu sc61860 -->
 ```asm
+        .cpu    sc61860
         .org    0x8030
 START:  lp      10              ; P = 10: internal RAM address
         lii     5
@@ -1214,7 +1745,7 @@ START:  lp      10              ; P = 10: internal RAM address
         film                    ; 6 bytes at P := A
         cal     0x1234          ; a 2-byte call, 0..0x1FFF
         call    0x4567
-        jrz     START           ; the direction comes from the target: jrzm
+        jrz     START           ; backward: jrzm
         jrnzp   .fwd            ; or explicitly
 .fwd:   lidp    0x7A00
         rtn
@@ -1223,19 +1754,19 @@ START:  lp      10              ; P = 10: internal RAM address
 ```text
      3  8030  8A           START:  lp      10              ; P = 10: internal RAM address
      7  8036  F2 34                cal     0x1234          ; a 2-byte call, 0..0x1FFF
-     9  803B  39 0C                jrz     START           ; the direction comes from the target: jrzm
+     9  803B  39 0C                jrz     START           ; backward: jrzm
     10  803D  28 01                jrnzp   .fwd            ; or explicitly
 ```
 
-- **Relative jumps** come in a forward (`…p`) and a backward (`…m`) form. `jr`, `jrnz`, `jrnc`, `jrz` and `jrc`
-  without the letter choose it from the target. The distance is one byte.
-- **Ranges:** `lp` 0..63 (folded into the opcode), `cal` 0..0x1FFF.
-- **Jump tables:** `ptc K, ADDR` gives the number of entries and the default's address; `dtc` follows, then
-  K `.case KEY, ADDR` lines (a byte and a big-endian word each) and the default as `.dw`. `.case` exists only
+- **Relative jumps** have a forward form (`…p`) and a backward form (`…m`). Without the letter, `jr`, `jrnz`,
+  `jrnc`, `jrz` and `jrc` take the direction from the target. The distance is one byte.
+- **Ranges.** `lp` takes 0..63, which is folded into the opcode. `cal` takes 0..0x1FFF.
+- **Jump tables.** `ptc K, ADDR` gives the number of entries and the address of the default. `dtc` follows. Then
+  come K `.case KEY, ADDR` lines, each a byte and a big-endian word, and the default as `.dw`. `.case` exists only
   under this CPU.
 
-<!-- check: cpu sc61860 -->
 ```asm
+        .cpu    sc61860
         .org    0x8030
 DISPATCH:
         ptc     2, .default     ; 2 entries
@@ -1248,17 +1779,18 @@ DO_A:
 DO_B:   rtn
 ```
 
-- **One opcode per mnemonic.** Where the CPU runs a mnemonic from several opcodes (`nopw`, `nopt`, `liih`), cuasm
-  writes the documented one; the others can only be written as `.db`.
-- Machine: `.machine pc1403`: sde sends the program as a `CSAVE M` tape (§5.3).
+- **One opcode per mnemonic.** The CPU runs some mnemonics from several opcodes, such as `nopw`, `nopt` and `liih`.
+  Calc-U-Asm writes the documented opcode. Write the others as `.db`.
+- **Machines.** `.machine pc1401`, `pc1402`, `pc1403`, `pc1403h` and `pc1421`. `sde` sends the program as a
+  `CSAVE M` tape ([Put the program on the machine](#8-put-the-program-on-the-machine)).
 
-## 20 LH5801 and LH5803
+### 33 LH5801 and LH5803
 
-`.cpu lh5801` (`lh5803` is the same instruction set). Big-endian words. The mnemonics are Sharp's (`lda`, `sta`,
-`ldi`, `sjp`, `bch`, `vej`, …).
+`.cpu lh5801`. `lh5803` has the same instruction set. Words are big-endian. The mnemonics are those of Sharp, such
+as `lda`, `sta`, `ldi`, `sjp`, `bch` and `vej`.
 
-<!-- check: cpu lh5801 -->
 ```asm
+        .cpu    lh5801
         .org    0x40C5
 START:  ldi     a, 0x41         ; a byte
         lda     (x)             ; memory at X
@@ -1266,7 +1798,7 @@ START:  ldi     a, 0x41         ; a byte
         sta     #(0xF00A)       ; ME1: the second address space
         lda     #(x)
         sjp     0xE33F          ; a call
-        bch     .next           ; a branch: the direction comes from the target
+        bch     .next           ; forward, from the target
 .next:  vmj     0x54            ; a call through the vector at FF54
         vej     0xC0            ; a one-byte call through FFC0
         bzr     START           ; backwards
@@ -1276,28 +1808,28 @@ START:  ldi     a, 0x41         ; a byte
 ```text
      5  40C8  AE 7A 00             sta     (0x7A00)        ; memory at an address
      6  40CB  FD AE F0 0A          sta     #(0xF00A)       ; ME1: the second address space
-     9  40D4  8E 00                bch     .next           ; a branch: the direction comes from the target
+     9  40D4  8E 00                bch     .next           ; forward, from the target
     12  40D9  99 16                bzr     START           ; backwards
 ```
 
-- **Registers:** `a`, `x`, `y`, `u`, `v`, `s`, `p` and the halves `xl`, `xh`, `yl`, `yh`, `ul`, `uh`, `vl`, `vh`;
-  they cannot be symbols.
-- **Memory:** `(x)` and `(0x7A00)` are memory (ME0); `#(x)` and `#(0xF00A)` the second address space, ME1, where
-  the PC-1500 has its I/O. ME1 addresses are never printed by name in a disassembly.
-- **Branches** (`bch`, `bzr`, `bzs`, …) are written without a direction: cuasm picks forward or backward from the
-  target. The distance is one byte.
-- **Vector calls:** `vej 0xC0` … `vej 0xFE` (even; the opcode is the vector itself, through FFC0 … FFFE;
-  `0xF8` … `0xFE` are undocumented), `vmj N` and the conditional `vcr`, … through FFxx.
-- Machines: `.machine pc1500` (`.cpu lh5801`) and `.machine pc1600` (`.cpu lh5803`): sde sends the program as a
-  CE-158 file, whose header carries `.entry` (§5.3).
+- **Registers.** The registers are `a`, `x`, `y`, `u`, `v`, `s` and `p`. The halves are `xl`, `xh`, `yl`, `yh`,
+  `ul`, `uh`, `vl` and `vh`. None of them can be a symbol.
+- **Memory.** `(x)` and `(0x7A00)` address the memory, ME0. `#(x)` and `#(0xF00A)` address the second address
+  space, ME1, where the PC-1500 has its I/O. A disassembly never prints an ME1 address by name.
+- **Branches** such as `bch`, `bzr` and `bzs` have no direction in their name. Calc-U-Asm picks forward or backward
+  from the target. The distance is one byte.
+- **Vector calls.** `vej 0xC0` to `vej 0xFE` take an even value. The opcode is the vector itself, and the call goes
+  through FFC0 to FFFE. `0xF8` to `0xFE` are undocumented. `vmj N` and the conditional `vcr` call through FFxx.
+- **Machines.** `.machine pc1500` and `pc1500a` with `.cpu lh5801`, and `.machine pc1600` with `.cpu lh5801` or
+  `lh5803`. `sde` sends the program as a CE-158 file, whose header carries `.entry`.
 
-## 21 Z80
+### 34 Z80
 
-`.cpu z80` assembles the documented instructions in Zilog's spelling; `.cpu z80u` adds the undocumented ones.
-Little-endian words.
+`.cpu z80` assembles the documented instructions in the Zilog spelling. `.cpu z80u` adds the undocumented
+instructions. Words are little-endian.
 
-<!-- check: cpu z80u -->
 ```asm
+        .cpu    z80u
         .org    0x8000
         ld      a, (ix + 0x12)  ; an index and a displacement, -128..127
         ld      (iy - 1), b
@@ -1312,32 +1844,204 @@ Little-endian words.
         sll     b               ; z80u only
 ```
 
-- **Spelling:** Zilog's, with a comma and a space: `ld a, (hl)`, `jr nz, .loop`, `ex de, hl`, `(ix + d)`.
-  Conditions `nz z nc c po pe p m`.
-- **Undocumented instructions** (`ixh`, `ixl`, `iyh`, `iyl`, `sll`, `in (c)`, `out (c), 0`, the DD CB register
-  copies such as `rlc (ix + 2), b`) assemble under `z80u`; `.cpu z80` names them:
+- **Spelling.** Calc-U-Asm uses the Zilog spelling, with a comma and a space: `ld a, (hl)`, `jr nz, .loop`,
+  `ex de, hl`, `(ix + d)`. The conditions are `nz`, `z`, `nc`, `c`, `po`, `pe`, `p` and `m`.
+- **Undocumented instructions** assemble under `z80u`. They include `ixh`, `ixl`, `iyh`, `iyl`, `sll`, `in (c)`,
+  `out (c), 0`, and the DD CB register copies such as `rlc (ix + 2), b`. Under `.cpu z80`, the error names them:
 
   ```text
-  z.asm:12:9: error: `ld a, ixh` is undocumented; `.cpu z80u` assembles it
+  undoc.asm:2:2: error: `ld a, ixh` is undocumented; `.cpu z80u` assembles it
   ```
 
-  `ixh`, `ixl`, `iyh`, `iyl` are registers under both, so they cannot be symbols.
-- **One opcode per instruction.** Of an instruction the CPU runs from several opcodes (`neg` is ED 44 and ED 4C),
-  only the documented one assembles.
-- **Far calls:** the PC-1600's banked ROM routines are constants with a bank, called with `farcall` (§13).
-- Machine: `.machine pc1600`: sde sends the program as a PC-1600 file, with a 24-bit load and run address; the
-  load bank is the output's `number=` (§5.3).
+  `ixh`, `ixl`, `iyh` and `iyl` are register names under both CPUs, so they cannot be symbols.
+- **Ranges.** `(ix + d)` takes −128..127, `rst` a multiple of 8 in 0x00..0x38, and `im` 0..2.
+- **One opcode per instruction.** The CPU runs some instructions from several opcodes. For example, `neg` is ED 44
+  and ED 4C. Only the documented opcode assembles.
+- **Far calls.** The banked ROM routines of the PC-1600 are constants with a bank number. Call them with `farcall`
+  ([Call a routine in another ROM bank](#12-call-a-routine-in-another-rom-bank-of-the-pc-1600)).
+- **Machine.** `.machine pc1600`. `sde` sends the program as a PC-1600 file, with a 24-bit load address and a
+  24-bit run address. The load bank is the `number=` of the output.
 
 ---
 
-# Appendices
+## Part IV: Explanation
 
-## A Coming from another assembler
+### 35 Why Calc-U-Asm assembles in three stages
 
-cuasm has one spelling for each thing, and an error that names it for the others'. `cuasm convert` (§7) does the
-rewriting for sc61, sdas, TASM and zasm sources.
+Calc-U-Asm reads the source, then runs pass 1, then pass 2. Each stage knows more than the stage before it, and
+most rules about what you can write where follow from that order.
 
-| Elsewhere | cuasm |
+```mermaid
+flowchart LR
+    F["files<br/>.include, -I"] --> L["read and lex<br/>decide .if<br/>expand macros"]
+    L --> P1["pass 1<br/>sizes and addresses:<br/>every label gets its value"]
+    P1 --> P2["pass 2<br/>operands, .db/.dw,<br/>.assert, range checks"]
+    P2 --> O["outputs<br/>.bin · .lst<br/>.sym · .dbg.json"]
+```
+
+1. **Reading.** Calc-U-Asm reads the source and its includes line by line. It decides the conditions and expands
+   the macros on the way. At this stage, a line knows only what stands above it.
+2. **Pass 1** places every statement. It needs the size of each instruction, and each `.org` address, `.ds` count,
+   `.bank` option and `.phase` address. At the end of pass 1, every label has its address.
+3. **Pass 2** computes the operands and the data, checks every range and every `.assert`, and writes the bytes.
+   Forward references work here, because every label has its address.
+
+**Why a condition sees only the lines above it.** A condition that could test a label would create a loop. The
+condition could remove code above the label, which would move the label, and the move could change the condition.
+An assembler that allows this needs extra passes, and some sources never settle. Calc-U-Asm avoids the loop: a
+condition is decided when its line is read, from values that are already fixed. To check an address, `.assert`
+runs in pass 2 and changes no bytes.
+
+**Why pass 1 needs names defined above.** Pass 1 cannot place the bytes after an `.org` without its address. A name
+defined further down has no value yet at that point, so the values that pass 1 needs come from names defined above.
+All other values wait for pass 2.
+
+**Why an error writes no file.** A partial `.bin` file looks like a valid program, and it fails on the machine. A
+build that stops with exit code 1 and no file is the safer failure.
+
+### 36 Why Calc-U-Asm writes no loadable files
+
+A *loadable file* is a program in the form that its machine loads: a `CSAVE M` tape for the PC-1403, a CE-158 file
+for the PC-1500, a PC-1600 file with a 24-bit load address. Calc-U-Asm writes none of them. It writes the plain
+bytes, and Sharp-Data-Exchange adds the header.
+
+```mermaid
+flowchart LR
+    asm[X.asm] --> lib["the Calc-U-Asm library:<br/>the plain bytes"]
+    lib --> bin["cuasm: X.bin"]
+    lib --> sde["sde: the header<br/>of .machine"]
+    sde --> load["X.tap · X.ce158.bin ·<br/>X.pc1600.bin"]
+```
+
+The header is about the transfer, not about the program. It holds a file name, a run address and, on the PC-1600, a
+bank, and each machine has its own layout. `sde` already needs all of that to send a file, and it reads the same
+`.machine`, `.org` and `.entry` through the Calc-U-Asm library. Keeping the header code in one program means that a `.bin`
+from `cuasm` and an `.asm` sent by `sde` can't drift apart. The plain bytes are also what a ROM image, the debugger and
+`cuasm disasm` need.
+
+The cost is one more command when you want a file to keep: `sde convert X.asm`. That is why `-f load` and `--name`
+are errors that name the `sde` command, instead of options that quietly do nothing. Earlier versions wrote the
+files themselves. [Syntax §9.3](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#93-loadable-files-not-supported-at-present)
+keeps their description.
+
+### 37 Why Calc-U-Asm never cuts a value
+
+Many assemblers keep the low byte of a value that doesn't fit and go on. A program built that way assembles
+without a message and does something else on the machine. In the tutorial, `-D COUNT=300` would make the loop count
+from 44, because 300 is 0x12C and its low byte is 0x2C.
+
+Calc-U-Asm stops instead, with `300 (0x12C) does not fit in a byte operand (-128..255); write lo(x) or x & 0xFF to
+truncate`. The range admits both signed and unsigned bytes, because both are common in real sources: `-1` and
+`0xFF` are the same byte. When you want the low byte, `lo(x)` says so in the source, and the next reader sees it.
+
+### 38 Why the disassembler writes some instructions as data
+
+`cuasm disasm` promises one thing: its output assembles to the same bytes under the same `.cpu`. Every choice in
+the output follows from that promise.
+
+- **Two opcodes, one mnemonic.** The Z80 runs `neg` from ED 44 and from ED 4C. The assembler writes ED 44 for
+  `neg`, so ED 4C can't come back as `neg`. It becomes `.db 0xED, 0x4C`, with `neg` in the comment.
+- **Undocumented instructions** under `.cpu z80` become `.db` with the instruction in the comment, because only
+  `z80u` assembles them. Disassemble with `--cpu z80u` to see them as instructions.
+- **Data.** A linear sweep decodes every byte as code, because it can't know where a table starts. Text then turns
+  into strange instructions, and an instruction can swallow the first byte of the code after the table. `--data`
+  tells the sweep where the data is.
+- **Local labels.** The names leave out local labels, because their scope is gone in a binary. A jump to one prints
+  its address.
+
+A tracer that follows jumps could tell code from data by itself. The sweep is simpler and never guesses: where it
+is wrong, you see it, and `--data` corrects it.
+
+---
+
+## Appendices
+
+### A Troubleshooting
+
+The messages are shown as `cuasm` prints them, after `file:line:col:` or `cuasm:`.
+
+**Command line**
+
+| Message | What to do |
+|---|---|
+| `error: unknown option --bogus` | A misspelled option: check it against [Assembler options](#17-assembler-options). |
+| `error: no source file given` | No source name: add it. |
+| `error: one source file only` | Two names: `cuasm` assembles one file, which includes the others. |
+| `error: --cpu needs a value` | The value is missing: write `--cpu z80`. |
+| `error: cannot read nofile.asm: not found (tried nofile.asm)` | The source does not exist at that path: check the name and the current folder. |
+| `error: cannot write nodir/x.bin: No such file or directory (os error 2)` | The folder of `-o` does not exist: create it. |
+| `error: -o NOPE=…: the source has no bank NOPE with bytes` | `-o BANK=FILE` names a bank that is missing or empty: check the name in `.bank`. |
+| `error: -f load: cuasm writes no loadable files …` | Loadable files come from `sde`: run `sde convert X.asm` ([Why](#36-why-calc-u-asm-writes-no-loadable-files)). |
+| `error: unknown warning -Wfoo; known: cross-bank, no-cross-bank` | Use `-Wno-cross-bank` or `-Wcross-bank`. `-W size` no longer exists and gives this error too. |
+| `` error: include: write `cuasm include`, `cuasm include NAME` or `cuasm include --export DIR` `` | `cuasm include` takes one name at most: run it once per file. |
+| `error: -D X=y+: expected a value` | The `-D` value is not a number or an expression: fix it. |
+| `` warning: -D NOTUSED: the source has no `NOTUSED ?= …` `` | No `?=` line and no condition uses the name: check the spelling, or add `NOTUSED ?= …`. |
+| `` error: unknown cpu `foo`; known: none, sc61860, … `` | Use one of the names listed. |
+
+**Source**
+
+| Message | What to do |
+|---|---|
+| `` error: no cpu: start the source with `.cpu NAME` or pass --cpu `` | No CPU: add `.cpu` at the top. |
+| `` error: undefined symbol `COUNTER` `` | A typo, or a missing include: fix the name, or add the `.include` that defines it. |
+| `` error: undefined symbol `START.lop` `` | A local label that the scope lacks: fix the name, or write the full name `OTHER.lop`. |
+| `error: cannot include nope.inc: not found (tried nope.inc)` | The file is not beside the source or in an `-I` folder: add `-I DIR`, or check `cuasm include`. |
+| `` error: `START` is already defined `` | Two labels with one name: rename one. The note shows the first. |
+| `` error: `b` is a register of cpu z80; it cannot be a symbol `` | A register name as a label: rename it. Under `z80`, `l` and `m` are taken too. |
+| `` error: unknown instruction `mov` for cpu z80 `` | Not a mnemonic of this CPU: check the `.cpu` and the CPU section. |
+| `` error: no form of `ld` takes these operands; the forms with this first operand: … `` (or `its forms: …`) | The operands don't fit: pick one of the listed forms. Without a match on the first operand, the list shows at most 12 forms and ends with `and N more`. |
+| `` error: `ld a, ixh` is undocumented; `.cpu z80u` assembles it `` | Write `.cpu z80u`. |
+| `error: 300 (0x12C) does not fit in a byte operand (-128..255); …` | The value is too large: fix it, or write `lo(x)` for the low byte ([Range checks](#243-range-checks)). |
+| `error: 70000 (0x11170) does not fit in a word (-32768..65535); …` | Write `x & 0xFFFF` if you mean the low word. |
+| `error: jump target out of range: 4094 bytes from the next instruction, -128..127` | A relative jump is too far: use the absolute jump of the CPU. |
+| `` error: the value of `Y` is needed in pass 1 but is defined later (line 4) `` | An `.org`, a `.ds` count or a `.bank` option uses a name defined further down: move the definition up. |
+| `` error: `X` is not defined above this line; `.ifdef X` tests whether it is `` | A condition uses a name defined further down: move the definition up. |
+| `` error: `START` is a label: its address is known only after the conditions are decided; … `` | A condition tests a label: use `.assert` for addresses. |
+| `error: bytes at 0x8002 lie beyond the size of bank ROM (0x8000..0x8002)` | The code grew past `size=`: shorten it, or raise `size=`. |
+| `error: bytes at 0x8001 overwrite bytes already written (line 3)` | A backward `.org` lands on written bytes: check the addresses. |
+| `` error: local label `.x` has no global label before it `` | Add a global label above it. |
+| `` error: -D X cannot override `X = …`; declare it with `?=` `` | Write `X ?= …` in the source. |
+| `` error: hex is written 0x7C here (not `7CH`) `` | The form of another assembler: see [Coming from another assembler](#b-coming-from-another-assembler). The same holds for `binary is written …`, `` a constant is written `X = value` `` and `` `org` is `.org` here ``. |
+| `` error: `.machine pc1403` needs cpu sc61860 `` | The machine and the CPU disagree: fix `.cpu` or `.machine`. |
+| `` error: `.cpu sc61860` disagrees with --cpu z80 `` | Drop `--cpu`, or make it match. |
+| `` error: `.cpu` must come before the first byte `` | Move `.cpu` to the top. |
+| `` error: `.phase` without `.dephase` `` | Close the phase with `.dephase`. |
+| `` error: `.if` is not closed in ifopen.asm `` | Add the `.endif` in the same file. |
+| `` error: macro `MAC` calls itself: MAC → MAC `` | Remove the recursion. |
+| `error: assertion failed: too low` | Your own `.assert` failed: its text says why. |
+| `` warning: `.entry` without `.machine`: the run address is for the file a loader (sde) makes for a machine, and none is named `` | Add `.machine` or pass `--machine`, or drop `.entry`. |
+| `` warning: `.usage` without `.machine`: the text is for the file a loader (sde) makes for a machine, and none is named `` | Add `.machine` or pass `--machine`, or drop `.usage`. |
+| `warning: the source produced no bytes; no binary written` | Only constants or skipped lines: check the conditions. |
+| `warning: bank B2 refers to B1:ONE directly, and the two banks share addresses; …` | Switch the bank in before the call, or call through a stub. Turn it off with `-Wno-cross-bank`. |
+| `note: too many errors; stopped reporting after 100` | Fix the first errors and assemble again, or raise `--max-errors`. |
+
+**`cuasm disasm` and `cuasm convert`**
+
+| Message | What to do |
+|---|---|
+| `error: cannot read PC1600.inc: No such file or directory (os error 2)` | `--names` needs a file: write a copy with `cuasm include PC1600.inc > PC1600.inc`. |
+| `error: disasm: empty.bin is empty` | The image has no bytes: check the file name, or the step that made the file. |
+| `error: disasm: --cpu NAME is needed (none, sc61860, …)` | Add `--cpu`. |
+| `error: disasm: --at needs --json` | Add `--json`, or drop `--at`. |
+| `` error: TASM reads `a + b * c` left to right, C and cuasm as `a + (b * c)`: … `` | Add parentheses in the TASM source, and convert again. |
+| `cuasm: 1 line refused; nothing written` | Each refused line has its message above: change those lines in the old source. |
+| `` error: unknown dialect `foo`; known: sc61, sdas, tasm, zasm `` | Use one of the names listed. |
+
+**Symptoms**
+
+| What you see | What to do |
+|---|---|
+| A `.bin` file with old bytes after an error | `cuasm` writes nothing on an error. The file is from an earlier run. |
+| The program crashes on the machine, and the listing looks right | Check `.org` against the free memory of the machine, and the `.machine` that `sde` used. |
+| The disassembly shows nonsense in the middle of the code | A table or a text: mark it with `--data A-B`. |
+
+### B Coming from another assembler
+
+Calc-U-Asm has one spelling for each thing. For the spellings of other assemblers, the error message names the
+Calc-U-Asm spelling. `cuasm convert` rewrites sc61, sdas, TASM and zasm sources
+([Convert a source](#14-convert-a-source-from-another-assembler)).
+
+| Other assemblers | Calc-U-Asm |
 |---|---|
 | `$7C01`, `7C01H`, `&7C01` | `0x7C01` |
 | `%1010`, `1010B` | `0b1010` |
@@ -1345,7 +2049,7 @@ rewriting for sc61, sdas, TASM and zasm sources.
 | `ORG 0x8000`, `. = 0x8000` | `.org 0x8000` |
 | `DB`, `DEFB`, `.BYTE`, `.FCB` | `.db` |
 | `DW`, `DEFW`, `.WORD`, `.FDB` | `.dw` |
-| `DS 10`, `DEFS 10`, `.BLKB 10` | `.ds 10` (writes fill bytes; to leave a gap, `.org $ + 10`) |
+| `DS 10`, `DEFS 10`, `.BLKB 10`, `.RMB 10` | `.ds 10`, which writes fill bytes. To leave a gap, write `.org $ + 10`. |
 | `.ASCII "AB"`, `DEFM "AB"`, `.TEXT "AB"` | `.db "AB"` |
 | `.ASCIZ "AB"` | `.db "AB", 0` |
 | `<x`, `>x`, `x.L`, `x.H` | `lo(x)`, `hi(x)` |
@@ -1354,26 +2058,35 @@ rewriting for sc61, sdas, TASM and zasm sources.
 | `#INCLUDE`, `INCLUDE` | `.include "file"` |
 | `#IFDEF X` | `.ifdef X` |
 | `MACRO` … `ENDM`, `#DEFINE F(a)` | `.macro F a` … `.endm` |
-| `END` | (nothing: the source ends at its end) |
+| `END` | Nothing. The source ends at the end of the file. |
 
-Not in cuasm: `.rept`/`.irp` (write the lines, or a macro per case), `.align` (`.org (($ + 15) / 16) * 16`),
-`.area` and relocation (cuasm writes absolute code), `.list`/`.nolist`.
+These features do not exist:
 
-## B Glossary
+- `.rept` and `.irp`. Write the lines out, or write a macro for each case.
+- `.align`. Write `.org (($ + 15) / 16) * 16`.
+- `.area`, `.globl`, `.module` and relocation. Calc-U-Asm writes absolute code.
+- `.list` and `.nolist`.
 
-| Term | |
+### C Words used in this manual
+
+| Word | Meaning |
 |---|---|
-| **bank** | an output of its own, started by `.bank`; also the number (`number=`) a machine switches it in by |
-| **constant** | a name for a value: `NAME = expr` |
-| **entry** | the run address of a program, `.entry` |
-| **fill byte** | what fills the gaps of an output, 0xFF unless `fill=` |
-| **label** | a name for the address where it stands: `NAME:` |
-| **load address** | where the bytes are stored; in a `.phase` it differs from the run address |
-| **loadable file** | a program in the form its machine loads (a tape, a CE-158 file, a PC-1600 file), made by sde (§5.3) |
-| **local label** | `.name`, belonging to the global label before it |
-| **ME0, ME1** | the LH5801's two address spaces: memory, and the I/O space written `#(…)` |
-| **output** | a range of bytes written to one file: the main output and each bank |
-| **pass 1, pass 2** | placing every byte, then computing them (§16) |
-| **phase** | code assembled for another address than where it is stored (`.phase`) |
-| **run address** | where code runs: its labels' values |
-| **written byte** | a byte that a statement put there, as opposed to a gap |
+| **bank** | An output of its own, started by `.bank`. |
+| **bank number** | The number of a bank, set with `number=`. The machine uses it to switch the bank in. A constant can carry a bank number with `@`. |
+| **built-in include** | An include file of a machine that Calc-U-Asm holds: `cuasm include` lists them. |
+| **constant** | A name for a value: `NAME = expr`. |
+| **debug info** | The file `X.dbg.json`: lines, symbols and metadata for a debugger. |
+| **fill byte** | The byte that fills the gaps of an output. 0xFF unless `fill=` sets another value. |
+| **forward reference** | A use of a symbol above its definition. It works wherever the value is needed only in pass 2. |
+| **label** | A name for the address where it stands: `NAME:`. |
+| **linear sweep** | Disassembly from the first byte to the last, one instruction after the other. |
+| **load address** | The address where the bytes are stored. In a `.phase`, it differs from the run address. |
+| **loadable file** | A program in the form that its machine loads: a tape, a CE-158 file or a PC-1600 file. `sde` makes it. |
+| **local label** | A `.name` label, which belongs to the global label above it. |
+| **ME0, ME1** | The two address spaces of the LH5801. ME0 is the memory. ME1 is the I/O space, written `#(…)`. |
+| **output** | A range of bytes that `cuasm` writes to one file. The main output is one output, and each bank is another. |
+| **pass 1, pass 2** | Pass 1 places every byte. Pass 2 computes the bytes. |
+| **phase** | Code that is assembled for another address than the one where it is stored (`.phase`). |
+| **run address** | The address where code runs, which is the value of its labels. `.entry` sets the run address of a program. |
+| **skipped line** | A line in a branch of a condition that is not taken. |
+| **written byte** | A byte that a statement put into an output, as opposed to a gap. |

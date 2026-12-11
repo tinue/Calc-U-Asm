@@ -7,8 +7,23 @@ use cuasm::{FileOptions, FilesError, Options, Resolver, SourceText, normalize_pa
 
 mod disasm;
 
-fn usage() -> &'static str {
-    USAGE
+/// Why a command failed, and so its exit code: an input it cannot read or use (1, as a source with errors), or the
+/// command line and everything else (2). A plain message is the second.
+enum Fail {
+    Input(String),
+    Usage(String),
+}
+
+impl From<String> for Fail {
+    fn from(e: String) -> Fail {
+        Fail::Usage(e)
+    }
+}
+
+impl From<&str> for Fail {
+    fn from(e: &str) -> Fail {
+        Fail::Usage(e.to_string())
+    }
 }
 
 const USAGE: &str = "\
@@ -21,6 +36,8 @@ usage: cuasm [options] SOURCE.asm
 
 options:
   --cpu NAME          the CPU when the source has no .cpu (none)
+  --machine LIST      the machines in place of the source's .machine (pc1500,pc1500a)
+  --mem LIST          the module in place of .mem (ce161; none: no module); --mem1, --mem2 likewise
   -I DIR              look for includes in DIR as well (after the including file's directory, before
                       the built-in includes: `cuasm include` lists them)
   -D NAME=VALUE       set a `NAME ?= default` constant, and NAME for .if/.ifdef; -D NAME is NAME=1
@@ -29,11 +46,11 @@ options:
   --list              also write SOURCE.lst
   --sym               also write SOURCE.sym (`.SYMBOLS:` table)
   --debug             also write SOURCE.dbg.json (calcu-asm-debug)
-  -W size             notes where a shorter instruction would do
   -Wno-cross-bank     no warning for references between banks that share addresses
   --max-errors N      stop reporting after N errors (100)
   -h, --help          this text
   -V, --version       the version
+  A long option's value may also be attached: --cpu=z80, --max-errors=5.
 
 disasm (a linear sweep; the text reassembles to the image's bytes under the same .cpu):
   --cpu CPU           sc61860, lh5801, lh5803, z80, z80u (or none: every byte .db)
@@ -51,7 +68,9 @@ disasm (a linear sweep; the text reassembles to the image's bytes under the same
   Addresses are written as for -D: 0x4000, 16384. The text has `label:` lines, `insn ; AAAA  bytes` lines,
   and `NAME = 0x…` constants for names it uses outside the range or that fall inside an instruction.
 
-Diagnostics go to stderr as file:line:col: error|warning|note: message. Exit code 1 on any error.";
+Diagnostics go to stderr as file:line:col: error|warning|note: message.
+Exit code 0: done; 1: the input has errors or cannot be read, nothing written; 2: the command line is wrong, or
+a file cannot be written.";
 
 struct FsResolver {
     include_dirs: Vec<String>,
@@ -73,10 +92,7 @@ impl FsResolver {
 
 impl Resolver for FsResolver {
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
-        let found = match self.find(from, path) {
-            Ok(found) => found,
-            Err(e) => return from.and_then(|_| cuasm::builtin_include(path)).ok_or(e),
-        };
+        let found = self.find(from, path)?;
         let bytes = std::fs::read(&found).map_err(|e| e.to_string())?;
         let text = String::from_utf8(bytes).map_err(|_| format!("{found} is not UTF-8 text"))?;
         Ok(SourceText { path: found, text })
@@ -111,9 +127,19 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
     };
     while i < argv.len() {
         let arg = argv[i].as_str();
+        // A long option with a value takes `--flag=VALUE` as well as `--flag VALUE`.
+        let (flag, attached) = match arg.split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f, Some(v)),
+            _ => (arg, None),
+        };
+        let long_value = |i: &mut usize| match attached {
+            Some(v) => Ok(v.to_string()),
+            None => value(i, flag, ""),
+        };
+        let slot = flag.strip_prefix("--").and_then(cuasm::machine::Slot::from_name);
         match arg {
             "-h" | "--help" => {
-                println!("{}", usage());
+                println!("{}", USAGE);
                 return Ok(None);
             }
             "-V" | "--version" => {
@@ -127,12 +153,18 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             "--raw" => {}
             _ if arg.starts_with("-f") => cuasm::check_formats(&value(&mut i, "-f", &arg[2..])?)?,
             _ if arg == "--name" || arg.starts_with("--name=") => return Err(format!("{arg}: {}", cuasm::NO_LOADABLE)),
-            "--cpu" => a.opts.cpu = Some(value(&mut i, "--cpu", "")?),
-            "--max-errors" => {
-                let v = value(&mut i, "--max-errors", "")?;
+            _ if flag == "--cpu" => a.opts.cpu = Some(long_value(&mut i)?),
+            _ if flag == "--machine" || slot.is_some() => {
+                let names = Some(cuasm::machine::parse_names(&long_value(&mut i)?));
+                match slot {
+                    Some(s) => a.opts.mems[s.index()] = names,
+                    None => a.opts.machines = names,
+                }
+            }
+            _ if flag == "--max-errors" => {
+                let v = long_value(&mut i)?;
                 a.opts.max_errors = v.parse().map_err(|_| format!("--max-errors: `{v}` is not a number"))?;
             }
-            _ if arg.starts_with("--cpu=") => a.opts.cpu = Some(arg["--cpu=".len()..].to_string()),
             _ if arg.starts_with("-I") => a.include_dirs.push(value(&mut i, "-I", &arg[2..])?),
             _ if arg.starts_with("-D") => {
                 let def = value(&mut i, "-D", &arg[2..])?;
@@ -148,11 +180,9 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             _ if arg.starts_with("-W") => {
                 let w = value(&mut i, "-W", &arg[2..])?;
                 match w.as_str() {
-                    "size" => a.opts.warnings.size = true,
-                    "no-size" => a.opts.warnings.size = false,
                     "cross-bank" => a.opts.warnings.cross_bank = true,
                     "no-cross-bank" => a.opts.warnings.cross_bank = false,
-                    _ => return Err(format!("unknown warning -W{w}; known: size, cross-bank (and no-…)")),
+                    _ => return Err(format!("unknown warning -W{w}; known: cross-bank, no-cross-bank")),
                 }
             }
             _ if arg.starts_with('-') && arg.len() > 1 => return Err(format!("unknown option {arg}")),
@@ -173,7 +203,7 @@ fn write(path: &Path, data: &[u8]) -> Result<(), String> {
     std::fs::write(path, data).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
-fn run(argv: &[String]) -> Result<ExitCode, String> {
+fn run(argv: &[String]) -> Result<ExitCode, Fail> {
     match argv.first().map(String::as_str) {
         Some("convert") => return convert(&argv[1..]),
         Some("disasm") => return disasm::run(&argv[1..]),
@@ -192,7 +222,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
     // The library decides every file (the WASM build gets the same), the CLI only writes them.
     let files = match asm.files(&a.source, &slashes(&cwd), &a.files) {
         Ok(f) => f,
-        Err(FilesError::Usage(e)) => return Err(e),
+        Err(FilesError::Usage(e)) => return Err(e.into()),
     };
     for f in &files.files {
         write(Path::new(&f.path), &f.bytes)?;
@@ -201,7 +231,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
 }
 
 /// `cuasm include [NAME | --export DIR]`: the built-in includes.
-fn include(argv: &[String]) -> Result<ExitCode, String> {
+fn include(argv: &[String]) -> Result<ExitCode, Fail> {
     match argv {
         [] => {
             for b in cuasm::builtin_includes() {
@@ -218,15 +248,15 @@ fn include(argv: &[String]) -> Result<ExitCode, String> {
         [flag] if flag == "--export" => return Err("--export needs a value".into()),
         [name] if !name.starts_with('-') => match cuasm::builtin_include(name) {
             Some(s) => print!("{}", s.text),
-            None => return Err(format!("{name} is no built-in include (`cuasm include` lists them)")),
+            None => return Err(format!("{name} is no built-in include (`cuasm include` lists them)").into()),
         },
-        _ => return Err("usage: cuasm include [NAME | --export DIR]".into()),
+        _ => return Err("include: write `cuasm include`, `cuasm include NAME` or `cuasm include --export DIR`".into()),
     }
     Ok(ExitCode::SUCCESS)
 }
 
 /// `cuasm convert --from DIALECT IN.asm [-o OUT.asm]`
-fn convert(argv: &[String]) -> Result<ExitCode, String> {
+fn convert(argv: &[String]) -> Result<ExitCode, Fail> {
     let (mut from, mut input, mut output) = (None, None, None);
     let mut i = 0;
     while i < argv.len() {
@@ -239,7 +269,7 @@ fn convert(argv: &[String]) -> Result<ExitCode, String> {
             "--from" => from = Some(next("--from")?),
             "-o" => output = Some(next("-o")?),
             _ if arg.starts_with("--from=") => from = Some(arg["--from=".len()..].to_string()),
-            _ if arg.starts_with('-') && arg.len() > 1 => return Err(format!("unknown option {arg}")),
+            _ if arg.starts_with('-') && arg.len() > 1 => return Err(format!("unknown option {arg}").into()),
             _ if input.is_some() => return Err("convert: one source file only".into()),
             _ => input = Some(arg.to_string()),
         }
@@ -248,8 +278,8 @@ fn convert(argv: &[String]) -> Result<ExitCode, String> {
     let from =
         from.ok_or_else(|| format!("convert: --from DIALECT is needed ({})", cuasm::convert::DIALECTS.join(", ")))?;
     let input = input.ok_or("no source file given")?;
-    let bytes = std::fs::read(&input).map_err(|e| format!("cannot read {input}: {e}"))?;
-    let text = String::from_utf8(bytes).map_err(|_| format!("{input} is not UTF-8 text"))?;
+    let bytes = std::fs::read(&input).map_err(|e| Fail::Input(format!("cannot read {input}: {e}")))?;
+    let text = String::from_utf8(bytes).map_err(|_| Fail::Input(format!("{input} is not UTF-8 text")))?;
     // Included files are looked up beside the source (TASM looks in the folder it runs in, the source's).
     let dir = Path::new(&input).parent().map(Path::to_path_buf).unwrap_or_default();
     let read = |name: &str| std::fs::read(dir.join(name)).ok().and_then(|b| String::from_utf8(b).ok());
@@ -284,14 +314,18 @@ fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     match run(&argv) {
         Ok(c) => c,
-        Err(e) => {
+        Err(Fail::Input(e)) => {
+            eprintln!("cuasm: error: {e}\ncuasm: nothing written");
+            ExitCode::FAILURE
+        }
+        Err(Fail::Usage(e)) => {
             eprintln!("cuasm: error: {e}");
             if e.contains("needs a value")
                 || e.starts_with("unknown option")
                 || e.starts_with("no source")
                 || e.starts_with("no image")
             {
-                eprintln!("{}", usage());
+                eprintln!("{}", USAGE);
             }
             ExitCode::from(2)
         }

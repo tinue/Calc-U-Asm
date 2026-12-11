@@ -83,6 +83,7 @@ impl Asm<'_> {
                         Dir::Assert(e, msg) => self.pass2_assert(e, msg.as_deref(), cx),
                         Dir::Entry(e) => self.pass2_entry(e, *span, cx),
                         Dir::Usage(parts) => self.pass2_usage(parts, *span, cx),
+                        Dir::Breakpoint(es) => self.pass2_breakpoint(es, cx),
                         _ if p.ok && p.size > 0 => bytes = self.pass2_data(i, dir, cx),
                         _ => {}
                     }
@@ -212,20 +213,35 @@ impl Asm<'_> {
             );
             return;
         }
-        let v = match self.syms.eval(e, cx) {
-            Ok(v) => v,
-            Err(d) => return self.diags.push(d),
-        };
-        let Ok(v) = u16::try_from(v) else {
-            return self.diags.error(e.span, format!("`.entry` {v:#X} is not a 16-bit address"));
-        };
-        if self.machine.is_none() {
-            self.diags.warning(span, "`.entry` without `.machine`: there is no loadable file to hold it");
+        let Some((v, bank)) = self.address16(e, "entry", cx) else { return };
+        if self.machines.is_empty() {
+            self.diags.warning(span, "`.entry` without `.machine`: the run address is for the file a loader (sde) makes for a machine, and none is named");
         }
-        self.entry = Some((v as u32, self.place(span)));
-        // A bare symbol with a bank gives the run address its bank (the PC-1600 file); a label in a bank
-        // without a number has none here.
-        self.entry_bank = e.as_sym().and_then(|n| self.syms.bank_of(n, e.span, cx).ok().flatten());
+        self.entry = Some((v, self.place(span)));
+        self.entry_bank = bank;
+    }
+
+    /// The 16-bit address of `.dir`'s `e`, with `bank()` of `e` when it is a bare symbol with a bank (the PC-1600
+    /// file; a label in a bank without a number has none here); None after an error (reported).
+    fn address16(&mut self, e: &Expr, dir: &str, cx: Ctx) -> Option<(u32, Option<i64>)> {
+        let v = self.diags.take(self.syms.eval(e, cx))?;
+        let Ok(v) = u16::try_from(v) else {
+            let shown = if v < 0 { v.to_string() } else { format!("{v:#X}") };
+            self.diags.error(e.span, format!("`.{dir}` {shown} is not a 16-bit address"));
+            return None;
+        };
+        let bank = e.as_sym().and_then(|n| self.syms.bank_of(n, e.span, cx).ok().flatten());
+        Some((v as u32, bank))
+    }
+
+    /// `.breakpoint`: each a 16-bit address, with `bank()` of a bare symbol, in source order. Metadata only.
+    pub(super) fn pass2_breakpoint(&mut self, es: &[Expr], cx: Ctx) {
+        for e in es {
+            if let Some((addr, bank)) = self.address16(e, "breakpoint", cx) {
+                let span = self.place(e.span);
+                self.breakpoints.push(crate::Breakpoint { addr, bank, span });
+            }
+        }
     }
 
     /// `.usage`: one line, its `{…}` values written in hex (at least 4 digits) or decimal.
@@ -251,8 +267,8 @@ impl Asm<'_> {
                 }
             }
         }
-        if self.usage.is_empty() && self.machine.is_none() {
-            self.diags.warning(span, "`.usage` without `.machine`: there is no loadable file to start");
+        if self.usage.is_empty() && self.machines.is_empty() {
+            self.diags.warning(span, "`.usage` without `.machine`: the text is for the file a loader (sde) makes for a machine, and none is named");
         }
         self.usage.push((line, self.place(span)));
     }
@@ -427,10 +443,12 @@ impl Asm<'_> {
         references.dedup();
         Assembly {
             cpu: self.cpu.map(|c| c.name().to_string()),
-            machine: self.machine.as_ref().map(|(m, _)| m.clone()),
+            machines: names(std::mem::take(&mut self.machines)),
+            mems: std::mem::take(&mut self.mems).map(names),
             entry: self.entry,
             entry_bank: self.entry_bank,
             usage: std::mem::take(&mut self.usage),
+            breakpoints: std::mem::take(&mut self.breakpoints),
             outputs,
             symbols,
             lines: records,
@@ -443,4 +461,9 @@ impl Asm<'_> {
             rows,
         }
     }
+}
+
+/// The names of a `.machine` or `.mem` list, without where they stand.
+fn names(l: Vec<(String, Span)>) -> Vec<String> {
+    l.into_iter().map(|(n, _)| n).collect()
 }

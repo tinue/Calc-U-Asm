@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.9.2] - 2026-12-11
+- **Each machine by name:** `.machine` names one model each (`pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`,
+  `pc1500`, `pc1500a`, `pc1600`) and takes a list. `pc1500` no longer includes the PC-1500A, nor `pc1403` the
+  PC-1403H: name each machine the program runs on.
+- **`.mem`, `.mem1`, `.mem2`** name the memory module a slot needs (`.mem ce161`); `machine(NAME)` and
+  `mem(MODULE)` ask for them in a condition, so `.org` can follow from the machine and the module.
+- **`--machine`, `--mem`, `--mem1`, `--mem2`** (and the request's `machine`, `mem`, `mem1`, `mem2`) stand in for the
+  source's `.machine` and slot directives: one source, assembled for the machine and module a preset names.
+- **The program's metadata for the loaders:** the request answer's `program` gives `machines` (for `machine`) and
+  `mem`; the debug info (`.dbg.json`) gives `machines`, `mem`, `entry`, `entry_bank` and `usage`.
+- **`.breakpoint ADDR [, ADDR…]`:** where a debugger stops, each once; metadata in the debug info (`breakpoints`) and
+  the request answer's `program`, no bytes. Calc-U's debugger sets them when it loads the program.
+- **`--max-errors=N`** works like `--max-errors N`, as `--cpu=`, `--machine=` and `--mem…=` already did.
+- **"too many errors; stopped reporting after N"** is a note, no longer an error: the summary counts the errors shown
+  (`--max-errors 2` gave "3 errors" after two).
+- **Exit codes alike in every command:** an input that cannot be read (`disasm`'s image or `--names` file,
+  `convert`'s source) or an empty image exits with 1, as the assembler's missing source does; 2 stays for a wrong
+  command line and a file that cannot be written. `--help` lists the three codes.
+- **The warnings for `.entry` and `.usage` without `.machine`** say what is missing: the machine a loader such as sde
+  makes its file for (they spoke of a loadable file, which cuasm no longer writes).
+- **"no form of `ld` takes these operands"** lists only the forms that take the first operand as written, when
+  there are any, and at most 12 forms, then how many more (`ld (hl), (hl)` listed all 132 forms of `ld`).
+- **`-W size` and the request's `warn_size` are gone:** no check ever gave the notes they promised. `-W size` is now
+  an unknown warning, and a request with `warn_size` is refused.
+
 ## [0.9.1] - 2026-12-09
 - **Built-in includes:** cuasm holds the machines' include files (`PC1403.inc`, `PC1500.inc`, `PC1600.inc` and
   the rest of the SDK's `machines/*/include/`), so `.include "PC1600.inc"` assembles without `-I` and without the

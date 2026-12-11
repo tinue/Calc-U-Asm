@@ -270,7 +270,110 @@ fn cpu_selection() {
         "`.cpu none` disagrees with --cpu test8"
     );
     assert_eq!(first_error(".cpu none\n.case 1, 2"), "`.case` is for cpu sc61860 only");
-    assert_eq!(first_error(".machine pc1600"), "`.machine pc1600` needs cpu lh5803 or z80 or z80u");
+    assert_eq!(first_error(".machine pc1600"), "`.machine pc1600` needs cpu lh5801 or lh5803 or z80 or z80u");
+}
+
+#[test]
+fn machines_and_modules() {
+    let a = asm(".cpu lh5801\n.machine pc1500, PC1500A\n.machine pc1600\n.mem ce161, CE163F\n.mem2 ce1601m");
+    assert!(a.ok(), "{}", a.render_diagnostics());
+    assert_eq!(a.machines, ["pc1500", "pc1500a", "pc1600"]);
+    assert_eq!(a.mems, [vec!["ce161".to_string(), "ce163f".into()], vec![], vec!["ce1601m".into()]]);
+    assert!(a.debug_json().contains("  \"machines\": [\"pc1500\", \"pc1500a\", \"pc1600\"],\n"));
+    assert!(a.debug_json().contains("  \"mem\": {\"mem\": [\"ce161\", \"ce163f\"], \"mem2\": [\"ce1601m\"]},\n"));
+    assert!(asm(".cpu sc61860\n.machine pc1401, pc1402, pc1403, pc1403h, pc1421").ok());
+
+    let e = |src: &str| first_error(&format!(".cpu lh5801\n{src}"));
+    assert_eq!(e(".machine pc1401"), "`.machine pc1401` needs cpu sc61860");
+    assert_eq!(e(".machine pc1500, pc1500"), "`.machine` names `pc1500` twice");
+    assert_eq!(e(".machine pc1500\n.machine pc1500"), "`.machine` names `pc1500` twice");
+    assert!(e(".machine pc1350").starts_with("unknown machine `pc1350`; known: pc1401, pc1402,"));
+    assert_eq!(
+        first_error(".cpu lh5803\n.machine pc1500"),
+        "`.machine pc1500` needs cpu lh5801",
+        "the LH5803 is the PC-1600's"
+    );
+    assert_eq!(
+        e(".machine pc1500\n.mem ce1600m"),
+        "unknown module `ce1600m` for `.mem`; known: ce151, ce155, ce161, ce1638, ce163f"
+    );
+    assert_eq!(e(".machine pc1500\n.mem ce161, ce161"), "`.mem` names `ce161` twice");
+    assert_eq!(e(".machine pc1600\n.mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
+    assert_eq!(e(".machine pc1500\n.mem1 ce161"), "`.mem1` needs `.machine` `pc1600`");
+    assert_eq!(e(".mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
+    assert!(e(".machine pc1600\n.mem1 superramr4").starts_with("unknown module `superramr4` for `.mem1`"));
+    assert_eq!(e(".machine"), "expected a machine name");
+    // The PC-1401's ROM sources have a local label `.mem`: it stays one.
+    let a = asm(".cpu lh5801\nL: nop\nbch .mem\n.mem: nop\n.mem1: .dw .mem1");
+    assert!(a.ok(), "{}", a.render_diagnostics());
+}
+
+#[test]
+fn given_machine_and_modules_replace_the_directives() {
+    use crate::machine::parse_names;
+    let src = ".cpu lh5801\n.machine pc1500\n.mem ce163f\n.if machine(pc1500a)\n.org 0x7C01\n\
+               .elif mem(ce163f) || mem(ce1638)\n.org 0x0112\n.elif mem(ce155)\n.org 0x38C5\n.else\n.org 0x40C5\n.endif\nnop";
+    let with = |machine: Option<&str>, mem: Option<&str>| {
+        let opts = Options {
+            machines: machine.map(parse_names),
+            mems: [mem.map(parse_names), None, None],
+            ..Default::default()
+        };
+        asm_with(&[("m.asm", src)], &opts)
+    };
+    let a = with(None, None);
+    assert_eq!((a.outputs[0].start, a.machines.clone()), (0x0112, vec!["pc1500".to_string()]));
+    let a = with(Some("pc1500a"), None);
+    assert!(a.ok(), "{}", a.render_diagnostics());
+    assert_eq!(
+        (a.outputs[0].start, a.machines.clone(), a.mems[0].clone()),
+        (0x7C01, vec!["pc1500a".into()], vec!["ce163f".into()])
+    );
+    let a = with(None, Some("ce155"));
+    assert_eq!((a.outputs[0].start, a.mems[0].clone()), (0x38C5, vec!["ce155".to_string()]));
+    let a = with(None, Some("none"));
+    assert_eq!((a.outputs[0].start, a.mems[0].len()), (0x40C5, 0));
+    assert_eq!(with(Some("PC1500, pc1500a"), Some("CE1638")).machines, ["pc1500", "pc1500a"]);
+    // Checked where they are given: known, with the CPU, the slot with a machine that has it.
+    let says = |m: Option<&str>, mem: Option<&str>, text: &str| {
+        let a = with(m, mem);
+        assert!(a.diagnostics.iter().any(|d| d.message.starts_with(text)), "{text}: {}", a.render_diagnostics());
+    };
+    says(Some("pc1350"), None, "--machine: unknown machine `pc1350`");
+    says(Some("pc1403"), None, "--machine: `.machine pc1403` needs cpu sc61860");
+    says(None, Some("ce1601m"), "--mem: unknown module `ce1601m` for `.mem`");
+    says(Some("pc1600"), Some("ce161"), "--mem: `.mem` needs `.machine` `pc1500` or `pc1500a`");
+}
+
+#[test]
+fn conditions_ask_for_machine_and_modules() {
+    // memtest's placement, derived from the machine and the module.
+    let pick = "\n.if machine(pc1500a)\n.org 0x7C01\n.elif mem(ce163f)\n.org 0x0112\n.elif mem(ce161)\n.org 0x00C5\n\
+                .elif mem(ce155)\n.org 0x38C5\n.else\n.org 0x40C5\n.endif\nnop";
+    for (setting, start) in [
+        (".machine pc1500a\n.mem ce161", 0x7C01),
+        (".machine pc1500\n.mem ce163f", 0x0112),
+        (".machine pc1500\n.mem ce161", 0x00C5),
+        (".machine pc1500\n.mem ce155", 0x38C5),
+        (".machine pc1500", 0x40C5),
+    ] {
+        let a = asm(&format!(".cpu lh5801\n{setting}{pick}"));
+        assert!(a.ok(), "{setting}: {}", a.render_diagnostics());
+        assert_eq!(a.outputs[0].start, start, "{setting}");
+    }
+    // Only what is given above the condition counts; a name must exist.
+    assert!(asm(".cpu lh5801\n.if machine(pc1500)\n.assert 0\n.endif\n.machine pc1500").ok());
+    assert!(asm(".cpu lh5801\n.machine pc1600\n.mem2 ce161\n.if mem2(CE161) && !mem1(ce161)\nnop\n.endif").ok());
+    assert_eq!(
+        first_error(".cpu none\n.if machine(pc1350)\n.endif").split(';').next(),
+        Some("unknown machine `pc1350`")
+    );
+    assert!(first_error(".cpu none\n.if mem(ce1600m)\n.endif").starts_with("unknown module `ce1600m` for `.mem`"));
+    assert_eq!(first_error(".cpu none\n.if machine(0x10)\n.endif"), "`machine()` takes a machine name");
+    assert_eq!(
+        first_error(".cpu none\nX = machine(pc1500)"),
+        "`machine()` can only be used in a condition (`.if`, `.elif`)"
+    );
 }
 
 #[test]
@@ -294,6 +397,23 @@ fn instructions_through_a_cpu() {
 }
 
 #[test]
+fn entry_and_usage_want_a_machine() {
+    let warnings = |src: &str| -> Vec<String> {
+        let a = asm(src);
+        assert!(a.ok(), "{}", a.render_diagnostics());
+        a.diagnostics.iter().filter(|d| d.severity == Severity::Warning).map(|d| d.message.clone()).collect()
+    };
+    assert_eq!(
+        warnings(".cpu test8\n.entry S\n.usage \"CALL &{S}\"\n.usage \"again\"\nS: nop"),
+        [
+            "`.entry` without `.machine`: the run address is for the file a loader (sde) makes for a machine, and none is named",
+            "`.usage` without `.machine`: the text is for the file a loader (sde) makes for a machine, and none is named",
+        ]
+    );
+    assert!(warnings(".cpu z80\n.machine pc1600\n.entry S\n.usage \"CALL &{S}\"\nS: nop").is_empty());
+}
+
+#[test]
 fn cross_bank_warning() {
     let src =
         ".cpu test8\n.bank B08, number=8\n.org 0x4000\nP: nop\n.bank B09\n.org 0x4000\n.db lo(P)\n.dw bank(P) + 0 * P";
@@ -309,7 +429,7 @@ fn cross_bank_warning() {
         "bank B09 refers to B08:P directly, and the two banks share addresses; use the slot or stub"
     );
     assert_eq!(w[0].span.unwrap().line, 7);
-    let opts = Options { warnings: crate::Warnings { cross_bank: false, ..Default::default() }, ..Default::default() };
+    let opts = Options { warnings: crate::Warnings { cross_bank: false }, ..Default::default() };
     let src = ".cpu test8\n.bank B08\n.org 0x4000\nP: nop\n.bank B09\n.org 0x4000\njp P";
     assert!(asm_with(&[("m.asm", src)], &opts).diagnostics.is_empty());
     // Banks at different addresses do not warn.
@@ -335,8 +455,13 @@ fn errors_continue_and_stop_at_the_limit() {
     let src: String = (0..150).map(|i| format!(".db {}\n", 1000 + i)).collect();
     let opts = Options { max_errors: 100, ..Default::default() };
     let a = asm_with(&[("m.asm", &src)], &opts);
-    assert_eq!(a.error_count(), 101); // 100 and "too many errors"
-    assert_eq!(a.diagnostics.last().unwrap().message, "too many errors; stopped reporting after 100");
+    assert_eq!(a.error_count(), 100); // the ones shown; "too many errors" is a note
+    let last = a.diagnostics.last().unwrap();
+    assert_eq!(
+        (last.severity, last.message.as_str()),
+        (Severity::Note, "too many errors; stopped reporting after 100")
+    );
+    assert!(!a.ok());
 }
 
 #[test]
@@ -654,6 +779,27 @@ fn the_editor_lists_agree_with_the_assembler() {
     assert!(crate::cpu::by_name("sc61860").unwrap().mnemonics().len() > 100);
 }
 
+// ---------------------------------------------------------------- .breakpoint
+
+#[test]
+fn breakpoint_is_metadata_in_source_order() {
+    let src = ".cpu none\n.org 0x10\n.breakpoint LATER, 0x10\n.db 1\nLATER: .db 2\n.breakpoint 0x12\n";
+    // No bytes of its own.
+    assert_eq!(bytes(src), vec![1, 2]);
+    let a = asm(src);
+    let got: Vec<(u32, Option<i64>)> = a.breakpoints.iter().map(|b| (b.addr, b.bank)).collect();
+    assert_eq!(got, [(0x11, None), (0x10, None), (0x12, None)]);
+    assert!(a.debug_json().contains("\"breakpoints\": [{\"value\": 17, \"bank\": null}, {\"value\": 16, \"bank\": null}, {\"value\": 18, \"bank\": null}],"));
+    assert!(asm(".cpu none\n.db 1").debug_json().contains("\"breakpoints\": [],"));
+}
+
+#[test]
+fn breakpoint_needs_16_bit_addresses() {
+    assert_eq!(first_error(".breakpoint 0x10000"), "`.breakpoint` 0x10000 is not a 16-bit address");
+    assert_eq!(first_error(".breakpoint -1"), "`.breakpoint` -1 is not a 16-bit address");
+    assert_eq!(first_error(".breakpoint NOWHERE"), "undefined symbol `NOWHERE`");
+}
+
 // ---------------------------------------------------------------- golden files
 
 /// The references and includes, one per line: `file:line:col text -> what it stands for (where it is defined)`.
@@ -774,6 +920,7 @@ fn fuzz_no_panic() {
         ".machine",
         ".entry",
         ".usage",
+        ".breakpoint",
         "\"{X}\"",
         "none",
         "test8",

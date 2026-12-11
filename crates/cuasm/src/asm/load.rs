@@ -1,6 +1,8 @@
 //! Reading the sources: includes, conditions (syntax §10), macros (syntax §11), and the
 //! registration of every definition.
 
+use std::borrow::Cow;
+
 use super::*;
 
 /// An open `.if` while lines are read.
@@ -54,14 +56,15 @@ pub(super) struct Expansion {
 /// a `.usage` line also inside its `{…}` values (syntax §11).
 pub(super) fn substitute(text: &str, params: &[String], args: &[String]) -> String {
     let Ok(toks) = crate::lexer::lex_line(text) else { return text.to_string() };
-    let usage = toks.iter().any(|t| matches!(&t.tok, Tok::Ident(n) if n.eq_ignore_ascii_case(".usage")));
+    let usage = matches!(toks.get(crate::parser::label_end(&toks)).map(|t| &t.tok),
+        Some(Tok::Ident(n)) if n.eq_ignore_ascii_case(".usage"));
     let mut out = String::new();
     let mut at = 0;
     for t in &toks {
         let a = t.col as usize - 1;
         let replaced = match &t.tok {
-            Tok::Ident(n) => params.iter().position(|p| p == n).map(|k| args[k].clone()),
-            Tok::Str(_) if usage => Some(substitute_values(&text[a..a + t.len as usize], params, args)),
+            Tok::Ident(n) => params.iter().position(|p| p == n).map(|k| Cow::Borrowed(args[k].as_str())),
+            Tok::Str(_) if usage => Some(Cow::Owned(substitute_values(&text[a..a + t.len as usize], params, args))),
             _ => None,
         };
         if let Some(r) = replaced {
@@ -229,7 +232,7 @@ impl Asm<'_> {
         let span = *span;
         // Only these act at load; cloning just them spares copying every `.db` and its expressions.
         let dir = match dir {
-            Dir::Include(..) | Dir::Incbin { .. } | Dir::Cpu(..) | Dir::Machine(..) => dir.clone(),
+            Dir::Include(..) | Dir::Incbin { .. } | Dir::Cpu(..) | Dir::Machine(..) | Dir::Mem(..) => dir.clone(),
             _ => return,
         };
         match dir {
@@ -242,7 +245,8 @@ impl Asm<'_> {
                     return;
                 }
                 let path = self.path_of(src, line_no);
-                match self.resolver.load(Some(&path), &file) {
+                // No file of that name: the built-in include, if there is one.
+                match self.resolver.load(Some(&path), &file).or_else(|e| crate::builtin_include(&file).ok_or(e)) {
                     Ok(t) => {
                         if self.include_stack.contains(&t.path) {
                             self.diags.error(file_span, format!("`{}` includes itself", t.path));
@@ -274,17 +278,39 @@ impl Asm<'_> {
                 }
             }
             Dir::Cpu(name, name_span) => self.set_cpu(&name, name_span, span),
-            Dir::Machine(name, _) => match &self.machine {
-                Some((_, prev)) => {
-                    let prev = *prev;
-                    self.diags.push(
-                        Diagnostic::error(Some(span), "`.machine` is given twice")
-                            .with_note(Some(prev), "first given here"),
-                    )
+            // Known at once, so that the conditions below can ask for them (`machine()`, `mem()`).
+            Dir::Machine(_) if self.opts.machines.is_some() => {}
+            Dir::Mem(slot, _) if self.opts.mems[slot.index()].is_some() => {}
+            Dir::Machine(names) => {
+                for (name, name_span) in names {
+                    if let Some(e) = machine::check_name(&name) {
+                        self.diags.error(name_span, e);
+                    } else {
+                        Self::add_name(&mut self.diags, &mut self.machines, "machine", name, name_span);
+                    }
                 }
-                None => self.machine = Some((name, span)),
-            },
+            }
+            Dir::Mem(slot, modules) => {
+                for (module, module_span) in modules {
+                    if let Some(e) = machine::check_module(slot, &module) {
+                        self.diags.error(module_span, e);
+                    } else {
+                        Self::add_name(&mut self.diags, &mut self.mems[slot.index()], slot.name(), module, module_span);
+                    }
+                }
+            }
             _ => {}
+        }
+    }
+
+    /// Adds a `.machine` or `.mem` name, unless the directive gave it before.
+    fn add_name(diags: &mut Diags, list: &mut Vec<(String, Span)>, dir: &str, name: String, span: Span) {
+        match list.iter().find(|(n, _)| *n == name) {
+            Some((_, prev)) => diags.push(
+                Diagnostic::error(Some(span), format!("`.{dir}` names `{name}` twice"))
+                    .with_note(Some(*prev), "first named here"),
+            ),
+            None => list.push((name, span)),
         }
     }
 
@@ -381,7 +407,8 @@ impl Asm<'_> {
                     return None;
                 }
                 e.for_each_name(&mut |name, span| self.cond_ref(name, span));
-                let cx = Ctx { dollar: 0, limit: Some(idx), load: Some(opts.defines.as_slice()) };
+                let load = Load { defines: &opts.defines, machines: &self.machines, mems: &self.mems };
+                let cx = Ctx { dollar: 0, limit: Some(idx), load: Some(load) };
                 self.diags.take(self.syms.eval(&e, cx)).map(|v| v != 0)
             }
             Cond::Ifdef(not, mut name, span) => {
@@ -600,7 +627,7 @@ impl Asm<'_> {
                 let (a, b) = (t.col as usize - 1, (t.col + t.len) as usize - 1);
                 text.push_str(&raw[at..a]);
                 match &t.tok {
-                    Tok::Ident(n) if !is_directive(n) => {
+                    Tok::Ident(n) if !is_reserved_directive(n) => {
                         let mut n = n.clone();
                         if let Err(m) = qualify(scope, &mut n, "name") {
                             self.diags.error(Span::new(src, line_no, t.col, t.len), m);
@@ -744,12 +771,12 @@ impl Asm<'_> {
                             q(e)
                         }
                     }),
-                    Dir::Dw(es) => es.iter_mut().for_each(q),
+                    Dir::Dw(es) | Dir::Breakpoint(es) => es.iter_mut().for_each(q),
                     Dir::Ds(n, fill) => {
                         q(n);
                         fill.iter_mut().for_each(q);
                     }
-                    Dir::Cpu(..) | Dir::Machine(..) | Dir::Dephase | Dir::Include(..) => {}
+                    Dir::Cpu(..) | Dir::Machine(..) | Dir::Mem(..) | Dir::Dephase | Dir::Include(..) => {}
                 }
             }
         }

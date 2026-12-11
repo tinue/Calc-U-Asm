@@ -26,7 +26,10 @@ pub struct BankOpt {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Dir {
     Cpu(String, Span),
-    Machine(String, Span),
+    /// `.machine NAME, …`: each name (lower case) and where it stands.
+    Machine(Vec<(String, Span)>),
+    /// `.mem`, `.mem1`, `.mem2` `MODULE, …`: the slot, each module (lower case) and where it stands.
+    Mem(crate::machine::Slot, Vec<(String, Span)>),
     Case(Expr, Expr),
     Org(Expr),
     Bank {
@@ -51,6 +54,8 @@ pub enum Dir {
     Entry(Expr),
     /// `.usage "TEXT"`: one line of how to start the program, its `{…}` values evaluated in pass 2.
     Usage(Vec<UsagePart>),
+    /// `.breakpoint EXPR, …`: addresses where a debugger stops once, metadata only.
+    Breakpoint(Vec<Expr>),
 }
 
 /// A piece of a `.usage` text: literal text, or a `{expr}` (hex) or `{expr:d}` (decimal) value.
@@ -112,14 +117,14 @@ impl Line {
                         f(e)
                     }
                 }),
-                Dir::Dw(es) => es.iter().for_each(f),
+                Dir::Dw(es) | Dir::Breakpoint(es) => es.iter().for_each(f),
                 Dir::Ds(n, fill) => std::iter::once(n).chain(fill).for_each(f),
                 Dir::Usage(parts) => parts.iter().for_each(|p| {
                     if let UsagePart::Value { expr, .. } = p {
                         f(expr)
                     }
                 }),
-                Dir::Cpu(..) | Dir::Machine(..) | Dir::Dephase | Dir::Include(..) => {}
+                Dir::Cpu(..) | Dir::Machine(..) | Dir::Mem(..) | Dir::Dephase | Dir::Include(..) => {}
             },
         }
     }
@@ -137,15 +142,25 @@ impl From<ParseError> for Diagnostic {
     }
 }
 
+#[rustfmt::skip] // one item per line otherwise: `".breakpoint"` is past the short-item width
 pub const DIRECTIVES: &[&str] = &[
-    ".cpu", ".machine", ".case", ".org", ".bank", ".phase", ".dephase", ".include", ".incbin", ".db", ".byte", ".dw",
-    ".word", ".ds", ".assert", ".entry", ".usage", ".if", ".elif", ".else", ".endif", ".ifdef", ".ifndef", ".macro",
-    ".endm",
+    ".cpu", ".machine", ".mem", ".mem1", ".mem2", ".case", ".org", ".bank", ".phase", ".dephase", ".include", ".incbin",
+    ".db", ".byte", ".dw", ".word", ".ds", ".assert", ".entry", ".usage", ".breakpoint", ".if", ".elif", ".else",
+    ".endif", ".ifdef", ".ifndef", ".macro", ".endm",
 ];
 
 /// Whether `name` (any case) is one of [`DIRECTIVES`].
 pub fn is_directive(name: &str) -> bool {
     DIRECTIVES.iter().any(|d| d.eq_ignore_ascii_case(name))
+}
+
+/// Directives whose names ROM sources already use as local labels (`.mem:`, `jrzp .mem` in the PC-1401's): only a
+/// statement's first word is the directive, so as a label or a value they stay names.
+const ALSO_LOCAL_NAMES: &[&str] = &[".mem", ".mem1", ".mem2"];
+
+/// Whether `name` (any case) is a directive that cannot be a label or a value.
+pub fn is_reserved_directive(name: &str) -> bool {
+    is_directive(name) && !ALSO_LOCAL_NAMES.iter().any(|d| d.eq_ignore_ascii_case(name))
 }
 
 /// The condition directives (syntax §10), which the loader handles.
@@ -335,7 +350,7 @@ impl<'a> Cursor<'a> {
                     let span = here.to(self.prev_span());
                     return Ok(Expr { kind: ExprKind::Call(f, Box::new(arg)), span });
                 }
-                if name.starts_with('.') && is_directive(name) {
+                if name.starts_with('.') && is_reserved_directive(name) {
                     return self.error(here, format!("`{name}` is a directive, not a value"));
                 }
                 ExprKind::Sym(name.clone())
@@ -451,6 +466,11 @@ impl<'a> Cursor<'a> {
         }
     }
 
+    /// A name, in lower case.
+    fn lower_name(&mut self, what: &str) -> PResult<(String, Span)> {
+        self.name(what).map(|(n, s)| (n.to_ascii_lowercase(), s))
+    }
+
     fn list<T>(&mut self, mut item: impl FnMut(&mut Self) -> PResult<T>) -> PResult<Vec<T>> {
         let mut v = vec![item(self)?];
         while self.eat(P::Comma) {
@@ -462,12 +482,13 @@ impl<'a> Cursor<'a> {
     fn directive(&mut self, word: &str, span: Span) -> PResult<Dir> {
         let dir = match word {
             ".cpu" => {
-                let (n, s) = self.name("a CPU name")?;
-                Dir::Cpu(n.to_ascii_lowercase(), s)
+                let (n, s) = self.lower_name("a CPU name")?;
+                Dir::Cpu(n, s)
             }
-            ".machine" => {
-                let (n, s) = self.name("a machine name")?;
-                Dir::Machine(n.to_ascii_lowercase(), s)
+            ".machine" => Dir::Machine(self.list(|c| c.lower_name("a machine name"))?),
+            ".mem" | ".mem1" | ".mem2" => {
+                let slot = crate::machine::Slot::from_name(&word[1..]).expect("a slot directive");
+                Dir::Mem(slot, self.list(|c| c.lower_name("a module name, e.g. ce161"))?)
             }
             ".case" => {
                 let k = self.expr()?;
@@ -519,6 +540,7 @@ impl<'a> Cursor<'a> {
                 Dir::Assert(e, msg)
             }
             ".entry" => Dir::Entry(self.expr()?),
+            ".breakpoint" => Dir::Breakpoint(self.list(|c| c.expr())?),
             ".usage" => {
                 let (text, span) = self.string("the text")?;
                 Dir::Usage(self.usage_parts(&text, span)?)
@@ -571,7 +593,7 @@ pub fn parse_line_ext(text: &str, source: SourceId, line: u32, internal: bool) -
     let mut labels = Vec::new();
     while let (Some(Tok::Ident(name)), Some(Tok::Punct(P::Colon))) = (c.peek(), c.peek_at(1)) {
         let span = c.here();
-        if is_directive(name) {
+        if is_reserved_directive(name) {
             return c.error(span, format!("`{name}` is a directive, not a label"));
         }
         labels.push(Label { name: name.clone(), span });

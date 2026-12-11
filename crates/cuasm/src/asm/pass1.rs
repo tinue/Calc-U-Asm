@@ -187,9 +187,25 @@ impl Asm<'_> {
                 }
                 (true, 0, false)
             }
-            Dir::Machine(name, name_span) => {
-                if let Some(e) = machine::check(name, self.cpu.map(|c| c.name())) {
-                    self.diags.error(*name_span, e);
+            // Replaced by --machine, --mem…: checked where they are given.
+            Dir::Machine(_) if self.opts.machines.is_some() => (true, 0, false),
+            Dir::Mem(slot, _) if self.opts.mems[slot.index()].is_some() => (true, 0, false),
+            Dir::Machine(names) => {
+                let mut ok = true;
+                for (name, name_span) in names {
+                    if let Some(e) = machine::check(name, self.cpu.map(|c| c.name())) {
+                        self.diags.error(*name_span, e);
+                        ok = false;
+                    }
+                }
+                if !ok {
+                    return fail;
+                }
+                (true, 0, false)
+            }
+            Dir::Mem(slot, _) => {
+                if let Some(e) = self.slot_without_machine(*slot) {
+                    self.diags.error(span, e);
                     return fail;
                 }
                 (true, 0, false)
@@ -239,7 +255,9 @@ impl Asm<'_> {
                 self.phases.push(Phase { output: p.out, load: p.load, run: p.run, size });
                 (true, 0, true)
             }
-            Dir::Include(..) | Dir::Assert(..) | Dir::Entry(..) | Dir::Usage(..) => (true, 0, false),
+            Dir::Include(..) | Dir::Assert(..) | Dir::Entry(..) | Dir::Usage(..) | Dir::Breakpoint(..) => {
+                (true, 0, false)
+            }
             Dir::Incbin { offset, len, .. } => {
                 let Some(total) = self.lines[i].incbin.as_ref().map(|b| b.len()) else { return fail };
                 let off = match offset {

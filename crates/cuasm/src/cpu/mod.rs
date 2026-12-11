@@ -82,18 +82,34 @@ pub(crate) fn eval_all<'e>(env: &mut dyn Env, exprs: impl Iterator<Item = &'e Ex
     if failed { Err(InsnError::Reported) } else { Ok(got) }
 }
 
-/// The error for operands that no row of `mnem` takes, at the first operand: each row's operand forms (`forms`,
-/// in table order, `, `-joined) listed once.
-pub(crate) fn no_form(mnem: &str, ops: &[Operand], forms: impl Iterator<Item = String>) -> InsnError {
+/// The most forms [`no_form`] lists; the rest it counts.
+const FORMS_LISTED: usize = 12;
+
+/// The error for operands that no row of `mnem` takes, at the first operand. `forms` gives each row's operand forms
+/// (in table order, `, `-joined) and whether the row takes the first operand as written. When some rows do, only
+/// they are listed; each form once, at most [`FORMS_LISTED`], then how many more there are.
+pub(crate) fn no_form(mnem: &str, ops: &[Operand], forms: impl Iterator<Item = (String, bool)>) -> InsnError {
+    let forms: Vec<(String, bool)> = forms.collect();
+    let narrowed = !ops.is_empty() && forms.iter().any(|(_, first)| *first);
     let mut listed = Vec::new();
-    for form in forms {
+    for (form, first) in forms {
+        if narrowed && !first {
+            continue;
+        }
         let form = if form.is_empty() { format!("`{mnem}`") } else { format!("`{mnem} {form}`") };
         if !listed.contains(&form) {
             listed.push(form);
         }
     }
+    let more = listed.len().saturating_sub(FORMS_LISTED);
+    listed.truncate(FORMS_LISTED);
+    let mut text = listed.join(", ");
+    if more > 0 {
+        text.push_str(&format!(" and {more} more"));
+    }
+    let which = if narrowed { "the forms with this first operand" } else { "its forms" };
     let span = ops.first().map(Operand::span);
-    InsnError::At(span, format!("no form of `{mnem}` takes these operands; its forms: {}", listed.join(", ")))
+    InsnError::At(span, format!("no form of `{mnem}` takes these operands; {which}: {text}"))
 }
 
 /// `0x12C`, `-0x81`.

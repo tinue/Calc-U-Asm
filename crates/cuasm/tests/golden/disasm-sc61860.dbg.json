@@ -3,6 +3,12 @@
   "version": 1,
   "tool": "cuasm {VERSION}",
   "cpu": "sc61860",
+  "machines": [],
+  "mem": {},
+  "entry": null,
+  "entry_bank": null,
+  "usage": [],
+  "breakpoints": [],
   "sources": [
     {"id": 0, "path": "disasm-sc61860.asm", "md5": "d4d495f9563a09b2f19e1ef4bc4daee9"}
   ],

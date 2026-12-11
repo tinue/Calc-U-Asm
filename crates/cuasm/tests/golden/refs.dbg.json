@@ -3,6 +3,12 @@
   "version": 1,
   "tool": "cuasm {VERSION}",
   "cpu": "test8",
+  "machines": [],
+  "mem": {},
+  "entry": null,
+  "entry_bank": null,
+  "usage": [],
+  "breakpoints": [],
   "sources": [
     {"id": 0, "path": "refs.asm", "md5": "c6a462256b46aec3a1799f5d64921957"},
     {"id": 1, "path": "refs.inc", "md5": "e3e56820f0866fb00b4a3e30127327d8"}

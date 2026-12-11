@@ -13,9 +13,11 @@
 //! (`file`, `sources`, `includes[].path`, the debug info), not absolute, and not for the host to read.
 //!
 //! Request: `{"source": "/abs/main.asm", "cwd": "/abs", "cpu": null, "defines": ["NAME=1"], "include_dirs": [],
-//! "max_errors": 100, "warn_size": false, "warn_cross_bank": true, "out": null, "bank_outs": [["B", "b.bin"]],
+//! "max_errors": 100, "warn_cross_bank": true, "out": null, "bank_outs": [["B", "b.bin"]],
 //! "list": false, "sym": false, "debug": true, "files": true}`; only `source` is required, `cwd` takes relative paths
-//! (default: the source's directory). `"files": false` only assembles, for diagnostics while typing. `"formats"` is
+//! (default: the source's directory). `"machine"`, `"mem"`, `"mem1"`, `"mem2"` (comma lists, `"none"` for no
+//! module) stand in for the source's `.machine` and slot directives, as `--machine` and `--mem…` do.
+//! `"files": false` only assembles, for diagnostics while typing. `"formats"` is
 //! still accepted with `"bin"`, the one format (cuasm writes no loadable files); `"load"` and a `"name"` are a bad
 //! request that says sde adds the header.
 //!
@@ -26,9 +28,11 @@
 //! "includes"}`. Lines and columns are 1-based, columns in bytes; a diagnostic about the whole run has no file.
 //!
 //! `program` is what a tool needs to make the file a machine loads from the plain outputs (sde adds the header;
-//! cuasm writes none), null when no file is returned: `{"machine", "cpu", "stem" (the main source's name without
+//! cuasm writes none), null when no file is returned: `{"machines" (the `.machine` names in source order, `[]` without
+//! one), "mem" (`{"mem": [...], "mem1": [...], "mem2": [...]}`, the modules of the slot directives the source gives),
+//! "cpu", "stem" (the main source's name without
 //! directory and extension), "entry" and "entry_bank" (`.entry` and `bank()` of its symbol, or null), "usage" (the
-//! `.usage` lines), "outputs": [{"path" (absolute, one of `files`), "start", "number" (the bank's `number=`, or
+//! `.usage` lines), "breakpoints" (`[{"value", "bank"}]`, the `.breakpoint` addresses), "outputs": [{"path" (absolute, one of `files`), "start", "number" (the bank's `number=`, or
 //! null), "sized" (it has a `size=`: a ROM image)}]}`, the outputs in the order of `files`.
 //!
 //! `symbols`, `references` and `includes` are for the editor, also after errors, from what was read. Their places name
@@ -53,10 +57,13 @@ struct Request {
     source: String,
     cwd: Option<String>,
     cpu: Option<String>,
+    machine: Option<String>,
+    mem: Option<String>,
+    mem1: Option<String>,
+    mem2: Option<String>,
     defines: Vec<String>,
     include_dirs: Vec<String>,
     max_errors: Option<usize>,
-    warn_size: Option<bool>,
     warn_cross_bank: Option<bool>,
     out: Option<String>,
     bank_outs: Vec<(String, String)>,
@@ -68,8 +75,8 @@ struct Request {
     files: Option<bool>,
 }
 
-/// What this build assembles: `{"version", "cpus": [...], "machines": [...], "syntax"}`, the `.cpu` and `.machine`
-/// names. The extension checks only sources that name one of them, so a new CPU reaches it with no change there.
+/// What this build assembles: `{"version", "cpus": [...], "machines": [...], "modules", "syntax"}`, the `.cpu` and
+/// `.machine` names, and `"modules": {"mem": [...], "mem1": [...], "mem2": [...]}` the module names of each slot. The extension checks only sources that name one of them, so a new CPU reaches it with no change there.
 /// `"syntax": {"directives": [...], "functions": [...], "cpus": {"<cpu>": {"mnemonics": [...], "registers": [...]}}}`,
 /// all lower case, for the editor's highlighting grammar.
 pub fn capabilities() -> String {
@@ -81,7 +88,11 @@ pub fn capabilities() -> String {
         .collect();
     let syntax =
         json!({"directives": crate::DIRECTIVES, "functions": crate::Func::ALL.map(crate::Func::name), "cpus": cpus});
-    json!({"version": crate::VERSION, "cpus": crate::cpu::KNOWN, "machines": machines, "syntax": syntax}).to_string()
+    let modules: serde_json::Map<String, Value> =
+        crate::machine::Slot::ALL.into_iter().map(|s| (s.name().to_string(), json!(s.modules()))).collect();
+    json!({"version": crate::VERSION, "cpus": crate::cpu::KNOWN, "machines": machines, "modules": modules,
+           "syntax": syntax})
+    .to_string()
 }
 
 /// Assembles as `cuasm` would: `request` and the answer are JSON, as the module documentation describes. `read`
@@ -118,10 +129,7 @@ impl CallbackResolver<'_> {
 
 impl Resolver for CallbackResolver<'_> {
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
-        let (found, bytes) = match self.find(from, path) {
-            Ok(found) => found,
-            Err(e) => return from.and_then(|_| crate::builtin_include(path)).ok_or(e),
-        };
+        let (found, bytes) = self.find(from, path)?;
         let text = String::from_utf8(bytes).map_err(|_| format!("{found} is not UTF-8 text"))?;
         Ok(SourceText { path: found, text })
     }
@@ -141,14 +149,19 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
         Some(c) => c.replace('\\', "/"),
         None => crate::dir_of(&source).to_string(),
     };
-    let mut opts = Options { cpu: req.cpu, ..Options::default() };
+    let names = |l: &Option<String>| l.as_deref().map(crate::machine::parse_names);
+    let mut opts = Options {
+        cpu: req.cpu,
+        machines: names(&req.machine),
+        mems: [names(&req.mem), names(&req.mem1), names(&req.mem2)],
+        ..Options::default()
+    };
     for d in &req.defines {
         opts.defines.push(crate::parse_define(d).map_err(|e| bad_request(format!("-D {d}: {e}")))?);
     }
     if let Some(m) = req.max_errors {
         opts.max_errors = m;
     }
-    opts.warnings.size = req.warn_size.unwrap_or(opts.warnings.size);
     opts.warnings.cross_bank = req.warn_cross_bank.unwrap_or(opts.warnings.cross_bank);
     let want_files = req.files.unwrap_or(true);
     if let Some(f) = &req.formats {
@@ -162,7 +175,6 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
 
     let mut resolver = CallbackResolver { cwd: cwd.clone(), include_dirs: req.include_dirs, read };
     let asm = crate::assemble(&source, &mut resolver, &opts);
-    let diags: Vec<Diagnostic> = asm.diagnostics.clone();
     let mut rendered = asm.render_diagnostics();
     // A path from cwd; a built-in include's (`<cuasm>/…`) as it is.
     let host_path =
@@ -187,39 +199,38 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
             .collect();
         v
     };
-    let nothing_written = |n: usize| crate::nothing_written(n) + "\n";
     let mut files = Vec::new();
     let mut program = Value::Null;
-    let mut exit = 0;
+    let exit = if asm.ok() { 0 } else { 1 };
     if !asm.ok() {
-        rendered.push_str(&nothing_written(asm.error_count()));
-        exit = 1;
+        rendered.push_str(&(crate::nothing_written(asm.error_count()) + "\n"));
     } else if want_files {
         match asm.files(&source, &cwd, &file_opts) {
             Ok(f) => {
+                let paths: Vec<String> = f.files.iter().map(|o| normalize_path(&join_path(&cwd, &o.path))).collect();
                 // The files start with one per output, in order (Assembly::files).
                 let outputs: Vec<Value> = asm
                     .outputs
                     .iter()
-                    .zip(&f.files)
-                    .map(|(o, file)| {
-                        json!({"path": normalize_path(&join_path(&cwd, &file.path)), "start": o.start,
-                               "number": o.number, "sized": o.sized})
-                    })
+                    .zip(&paths)
+                    .map(|(o, path)| json!({"path": path, "start": o.start, "number": o.number, "sized": o.sized}))
                     .collect();
                 program = json!({
-                    "machine": asm.machine,
+                    "machines": asm.machines,
+                    "mem": asm.named_mems().map(|(s, l)| (s.name().to_string(), json!(l))).collect::<serde_json::Map<_, _>>(),
                     "cpu": asm.cpu,
                     "stem": asm.stem(),
                     "entry": asm.entry.map(|(a, _)| a),
                     "entry_bank": asm.entry_bank,
                     "usage": asm.usage.iter().map(|(l, _)| l).collect::<Vec<_>>(),
+                    "breakpoints": asm.breakpoints.iter().map(|b| json!({"value": b.addr, "bank": b.bank})).collect::<Vec<_>>(),
                     "outputs": outputs,
                 });
                 files = f
                     .files
                     .iter()
-                    .map(|o| json!({"path": normalize_path(&join_path(&cwd, &o.path)), "base64": base64(&o.bytes)}))
+                    .zip(paths)
+                    .map(|(o, path)| json!({"path": path, "base64": base64(&o.bytes)}))
                     .collect();
             }
             Err(FilesError::Usage(e)) => return Err(bad_request(e)),
@@ -240,7 +251,7 @@ fn answer(request: &str, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Resul
         "ok": exit == 0,
         "exit": exit,
         "error": null,
-        "diagnostics": diags.iter().map(to_json).collect::<Vec<_>>(),
+        "diagnostics": asm.diagnostics.iter().map(to_json).collect::<Vec<_>>(),
         "sources": (0..asm.sources.len() as u32).filter_map(absolute).collect::<Vec<_>>(),
         "rendered": rendered,
         "files": files,
@@ -340,7 +351,8 @@ mod tests {
     #[test]
     fn capabilities_name_the_cpus_and_machines() {
         let c: Value = serde_json::from_str(&capabilities()).unwrap();
-        assert_eq!((c["cpus"][1].as_str(), c["machines"][0].as_str()), (Some("sc61860"), Some("pc1403")));
+        assert_eq!((c["cpus"][1].as_str(), c["machines"][0].as_str()), (Some("sc61860"), Some("pc1401")));
+        assert_eq!(c["modules"]["mem2"][5].as_str(), Some("superramr4"));
         let m = c["syntax"]["cpus"]["sc61860"]["mnemonics"].as_array().unwrap();
         assert!(m.iter().any(|x| x == "lia") && m.iter().any(|x| x == "jrnz"), "{m:?}");
         assert!(c["syntax"]["directives"].as_array().unwrap().iter().any(|d| d == ".macro"));
@@ -425,19 +437,35 @@ mod tests {
     #[test]
     fn program_names_banks_and_entry() {
         let src = ".cpu z80\n.machine pc1600\n.org 0x8000\nnop\n.bank B, base=0xC000, number=2\nGO: ret\n.entry GO\n\
-                   .usage \"CALL {GO}\"\n";
+                   .usage \"CALL {GO}\"\n.breakpoint GO, 0x8000\n";
         let a = call(json!({"source": "/w/p.asm"}), &[("/w/p.asm", src)]);
         assert_eq!(a["exit"], 0, "{a}");
         assert_eq!(
             a["program"],
-            json!({"machine": "pc1600", "cpu": "z80", "stem": "p", "entry": 0xC000, "entry_bank": 2,
-                   "usage": ["CALL C000"], "outputs": [
+            json!({"machines": ["pc1600"], "mem": {}, "cpu": "z80", "stem": "p", "entry": 0xC000, "entry_bank": 2,
+                   "usage": ["CALL C000"], "breakpoints": [{"value": 0xC000, "bank": 2}, {"value": 0x8000, "bank": null}],
+                   "outputs": [
                        {"path": "/w/p.bin", "start": 0x8000, "number": null, "sized": false},
                        {"path": "/w/p-B.bin", "start": 0xC000, "number": 2, "sized": false}]})
         );
         // No files, no program.
         let a = call(json!({"source": "/w/p.asm", "files": false}), &[("/w/p.asm", src)]);
         assert_eq!(a["program"], Value::Null);
+    }
+
+    #[test]
+    fn machine_and_mem_stand_in_for_the_directives() {
+        let src =
+            ".cpu lh5801\n.machine pc1500\n.mem ce161\n.if mem(ce155)\n.org 0x38C5\n.else\n.org 0x40C5\n.endif\nrtn\n";
+        let a = call(json!({"source": "/w/p.asm", "machine": "pc1500, pc1500a", "mem": "ce155"}), &[("/w/p.asm", src)]);
+        assert_eq!(a["exit"], 0, "{a}");
+        assert_eq!(
+            (&a["program"]["machines"], &a["program"]["mem"]),
+            (&json!(["pc1500", "pc1500a"]), &json!({"mem": ["ce155"]}))
+        );
+        assert_eq!(a["program"]["outputs"][0]["start"], 0x38C5);
+        let a = call(json!({"source": "/w/p.asm", "mem": "none"}), &[("/w/p.asm", src)]);
+        assert_eq!((&a["program"]["mem"], &a["program"]["outputs"][0]["start"]), (&json!({}), &json!(0x40C5)));
     }
 
     #[test]
@@ -452,8 +480,8 @@ mod tests {
         // What sde needs for the header.
         assert_eq!(
             a["program"],
-            json!({"machine": "pc1403", "cpu": "sc61860", "stem": "main", "entry": null, "entry_bank": null,
-                   "usage": [], "outputs": [{"path": "/w/main.bin", "start": 0x8030, "number": null, "sized": false}]})
+            json!({"machines": ["pc1403"], "mem": {}, "cpu": "sc61860", "stem": "main", "entry": null, "entry_bank": null,
+                   "usage": [], "breakpoints": [], "outputs": [{"path": "/w/main.bin", "start": 0x8030, "number": null, "sized": false}]})
         );
         assert_eq!(a["sources"], json!(["/w/main.asm", "/w/x.inc"]));
 

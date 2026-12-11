@@ -51,7 +51,8 @@ pub struct SourceText {
     pub text: String,
 }
 
-/// The virtual file system: the library itself never touches the disk.
+/// The virtual file system: the library itself never touches the disk. An `.include` that the resolver cannot
+/// load takes the built-in file of that name ([`builtin_include`]); a resolver need not offer them.
 pub trait Resolver {
     /// `from` is the path of the including file (None for the main source).
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String>;
@@ -95,10 +96,7 @@ impl MemResolver {
 
 impl Resolver for MemResolver {
     fn load(&mut self, from: Option<&str>, path: &str) -> Result<SourceText, String> {
-        let (p, bytes) = match self.find(from, path) {
-            Ok(found) => found,
-            Err(e) => return from.and_then(|_| builtin_include(path)).ok_or(e),
-        };
+        let (p, bytes) = self.find(from, path)?;
         let text = String::from_utf8(bytes.clone()).map_err(|_| format!("{path} is not UTF-8 text"))?;
         Ok(SourceText { path: p, text })
     }
@@ -173,15 +171,13 @@ pub fn relative_path(path: &str, dir: &str) -> String {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Warnings {
-    /// "`call X` could be `cal`" and the like (`-W size`). Off by default.
-    pub size: bool,
     /// Code in one bank naming a label of another bank with an overlapping range (`-Wno-cross-bank`). On by default.
     pub cross_bank: bool,
 }
 
 impl Default for Warnings {
     fn default() -> Warnings {
-        Warnings { size: false, cross_bank: true }
+        Warnings { cross_bank: true }
     }
 }
 
@@ -193,11 +189,24 @@ pub struct Options {
     pub defines: Vec<(String, i64)>,
     pub max_errors: usize,
     pub warnings: Warnings,
+    /// `--machine`: the machines in place of every `.machine` of the source (a preset or a build naming the
+    /// setting); lower case.
+    pub machines: Option<Vec<String>>,
+    /// `--mem`, `--mem1`, `--mem2` (by [`machine::Slot::index`]): the modules in place of that slot's directives;
+    /// empty: no module.
+    pub mems: [Option<Vec<String>>; 3],
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { cpu: None, defines: Vec::new(), max_errors: 100, warnings: Warnings::default() }
+        Options {
+            cpu: None,
+            defines: Vec::new(),
+            max_errors: 100,
+            warnings: Warnings::default(),
+            machines: None,
+            mems: Default::default(),
+        }
     }
 }
 
@@ -348,11 +357,22 @@ pub(crate) struct Row {
     pub expansion: Option<(String, u32)>,
 }
 
+/// A `.breakpoint` address: its value, `bank()` of its symbol when it names one with a bank, and where it is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Breakpoint {
+    pub addr: u32,
+    pub bank: Option<i64>,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug)]
 pub struct Assembly {
     pub cpu: Option<String>,
-    /// The `.machine`: metadata for tools such as sde, which choose the form the machine loads by it.
-    pub machine: Option<String>,
+    /// The `.machine` names, in source order: metadata for the tools that load the program (sde chooses the form
+    /// the machine loads by them; an emulator can check its model against them).
+    pub machines: Vec<String>,
+    /// The `.mem`, `.mem1` and `.mem2` modules (by [`machine::Slot::index`]), in source order: metadata only.
+    pub mems: [Vec<String>; 3],
     /// `.entry`: the run address, and the directive. Metadata only, for tools such as sde (the run address of the
     /// header it adds; with `.machine pc1403`, whose tape has none, the address of its CALL hint).
     pub entry: Option<(u32, Span)>,
@@ -361,6 +381,8 @@ pub struct Assembly {
     /// `.usage`: how to start the program, one line per directive in source order, its values filled in; and each
     /// directive. Metadata only: no output holds it (for tools such as sde, which show it after loading).
     pub usage: Vec<(String, Span)>,
+    /// `.breakpoint`: where a debugger stops once, in source order. Metadata only: no output holds it.
+    pub breakpoints: Vec<Breakpoint>,
     pub outputs: Vec<Output>,
     pub symbols: Vec<Symbol>,
     pub lines: Vec<LineRecord>,
@@ -427,6 +449,11 @@ impl Assembly {
     /// Every diagnostic, rendered GCC style.
     pub fn render_diagnostics(&self) -> String {
         self.diagnostics.iter().map(|d| d.render(&self.sources)).collect()
+    }
+
+    /// The `.mem`, `.mem1`, `.mem2` slots the source names modules for, with them.
+    pub fn named_mems(&self) -> impl Iterator<Item = (machine::Slot, &[String])> {
+        machine::Slot::ALL.into_iter().map(|s| (s, self.mems[s.index()].as_slice())).filter(|(_, l)| !l.is_empty())
     }
 
     /// The main source's file name without directory and extension: `COUNT` for `src/COUNT.asm`.
