@@ -10,9 +10,6 @@ Open items of cuasm. Items of the apps are in Calc-U's TODO files, the SDK's in 
 
 ## cuasm
 
-- **SHA-1 mirror:** Rust consumers fetch cuasm from `github.com/tinue/Calc-U-Asm-sha1` (`tools/sha1-mirror.sh` after
-  every release), because Cargo cannot fetch SHA-256 repositories. Retire it once stable Cargo can: watch
-  rust-lang/cargo#14942 (git2 0.22, libgit2 v2) and cargo#16939 (`-Zgit=sha256` on nightly first).
 - **Relative jumps across the end of memory:** `jrp 0x10002` at FFFC is written unwrapped; it reassembles, and
   Calc-U's tests rely on that. Decide whether a target past FFFF wraps or is an error.
 - **LH5801 FD 08 / FD 4A:** cuasm assembles and decodes them as `ldx x` / `stx x`; Calc-U's LH5801 core treats them
