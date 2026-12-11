@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.9.3] - work in progress
+
 ## [0.9.2] - 2026-12-11
 - **Each machine by name:** `.machine` names one model each (`pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`,
   `pc1500`, `pc1500a`, `pc1600`) and takes a list. `pc1500` no longer includes the PC-1500A, nor `pc1403` the
