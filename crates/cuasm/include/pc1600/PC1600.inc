@@ -439,7 +439,7 @@ CRSRHOME6     = 0x8321 @ 6 ; [B6] Cursor home: CRSRX := CRSRY := 0
 ISKANJIM      = 0x8329 @ 6 ; [B6] Test for the kanji (16x16) matrix (LCDWK1 b0): NZ = yes
 IS40COL       = 0x8331 @ 6 ; [B6] Test for 40-column mode (LCDWK1 b1): NZ = yes
 ISLCDWK1B2    = 0x8339 @ 6 ; [B6] Test LCDWK1 b2
-LWIDTH_B6     = 0x8341 @ 6 ; [B6] (010FH) Set 26 / 40 columns: A b0 = 1 for 40 (LWIDTH)
+LWIDTH_B6     = 0x8341 @ 6 ; [B6] (010FH) Set 26 / 40 columns: meant to take A b0 = 1 for 40 (LWIDTH)
 CRSRSET_B6    = 0x8357 @ 6 ; [B6] (0115H) Set the text cursor (CRSRSET)
 RVSCHR_B6     = 0x83A7 @ 6 ; [B6] (011BH) Invert A character cells from (D,E) along the row (RVSCHR)
 RVSSPLITL     = 0x846D @ 6 ; [B6] Invert the ANK cell in column 10 (x 60-65): 4 columns of chip 58H, 2 of chip 54H

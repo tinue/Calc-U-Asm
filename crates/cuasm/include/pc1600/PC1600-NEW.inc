@@ -1655,7 +1655,7 @@ CRSRHOME6      = 0x8321 @ 6 ; [B6] Cursor home: CRSRX := CRSRY := 0
 ISKANJIM       = 0x8329 @ 6 ; [B6] Test for the kanji (16x16) matrix (LCDWK1 b0): NZ = yes
 IS40COL        = 0x8331 @ 6 ; [B6] Test for 40-column mode (LCDWK1 b1): NZ = yes
 ISLCDWK1B2     = 0x8339 @ 6 ; [B6] Test LCDWK1 b2
-LWIDTH_B6      = 0x8341 @ 6 ; [B6] (010FH) Set 26 / 40 columns: A b0 = 1 for 40 (LWIDTH)
+LWIDTH_B6      = 0x8341 @ 6 ; [B6] (010FH) Set 26 / 40 columns: meant to take A b0 = 1 for 40 (LWIDTH)
 CRSRSET_B6     = 0x8357 @ 6 ; [B6] (0115H) Set the text cursor (CRSRSET)
 RVSCHR_B6      = 0x83A7 @ 6 ; [B6] (011BH) Invert A character cells from (D,E) along the row (RVSCHR)
 RVSSPLITL      = 0x846D @ 6 ; [B6] Invert the ANK cell in column 10 (x 60-65): 4 columns of chip 58H, 2 of chip 54H
@@ -1671,7 +1671,7 @@ CRSROFF        = 0x8924 @ 6 ; [B6] Hide the cursor (if shown) - every output rou
 CRSRON         = 0x8946 @ 6 ; [B6] Show the cursor (and set its blink state)
 CRSRSTAT_B6    = 0x8969 @ 6 ; [B6] (011EH) Set the cursor style (CRSRSTAT)
 CGMODE_B6      = 0x897C @ 6 ; [B6] (0133H) Select the character set (CGMODE)
-CGSET80_B6     = 0x898A @ 6 ; [B6] (0136H) User CG for 80H..FFH at DE (bank A) (CGSET80)
+CGSET80_B6     = 0x898A @ 6 ; [B6] (0136H) User CG for 80H..FFH at DE (CGSET80)
 SMBLREAD_B6    = 0x899A @ 6 ; [B6] (0139H) Read a status-symbol byte (SMBLREAD)
 SMBLSET_B6     = 0x89AF @ 6 ; [B6] (013CH) Set a status-symbol byte (SMBLSET)
 INS1LN_B6      = 0x89CC @ 6 ; [B6] (0142H) Insert an empty text row at row A (INS1LN)
