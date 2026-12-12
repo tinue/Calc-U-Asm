@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.9.4] - work in progress
+
 ## [0.9.3] - 2026-12-11
 - **Fetch from Calc-U-Asm itself:** the repository is SHA-1, so Cargo and uv take it as a git dependency
   (`cuasm = { git = "https://github.com/tinue/Calc-U-Asm", tag = "…" }`); the mirror `Calc-U-Asm-sha1` is gone.
