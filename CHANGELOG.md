@@ -1,6 +1,7 @@
 # Changelog
 
 ## [0.9.4] - work in progress
+- **PC-1600 includes:** the descriptions of `LWIDTH` and `CGSET80` are corrected; no name or address changes.
 
 ## [0.9.3] - 2026-12-11
 - **Fetch from Calc-U-Asm itself:** the repository is SHA-1, so Cargo and uv take it as a git dependency
