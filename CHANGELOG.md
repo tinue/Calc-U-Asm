@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.9.5] - work in progress
+
 ## [0.9.4] - 2026-12-12
 - **PC-1600 includes:** the descriptions of `LWIDTH` and `CGSET80` are corrected; no name or address changes.
 

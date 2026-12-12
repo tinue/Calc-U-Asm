@@ -16,7 +16,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "cuasm"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "serde",
  "serde_json",
@@ -24,14 +24,14 @@ dependencies = [
 
 [[package]]
 name = "cuasm-cli"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "cuasm",
 ]
 
 [[package]]
 name = "cuasm-wasm"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "cuasm",
  "js-sys",
