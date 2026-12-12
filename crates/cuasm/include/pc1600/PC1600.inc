@@ -442,8 +442,9 @@ ISLCDWK1B2    = 0x8339 @ 6 ; [B6] Test LCDWK1 b2
 LWIDTH_B6     = 0x8341 @ 6 ; [B6] (010FH) Set 26 / 40 columns: meant to take A b0 = 1 for 40 (LWIDTH)
 CRSRSET_B6    = 0x8357 @ 6 ; [B6] (0115H) Set the text cursor (CRSRSET)
 RVSCHR_B6     = 0x83A7 @ 6 ; [B6] (011BH) Invert A character cells from (D,E) along the row (RVSCHR)
-RVSSPLITL     = 0x846D @ 6 ; [B6] Invert the ANK cell in column 10 (x 60-65): 4 columns of chip 58H, 2 of chip 54H
-RVSSPLITR     = 0x84D0 @ 6 ; [B6] Invert the ANK cell in column 21 (x 126-131): 2 columns of chip 54H, 4 of 58H
+RVSNEXT       = 0x8451 @ 6 ; [B6] Next cell of RVSCHR
+RVSSPLITL     = 0x846D @ 6 ; [B6] Invert the ANK cell in column 10 (x 60-65)
+RVSSPLITR     = 0x84D0 @ 6 ; [B6] Invert the ANK cell in column 21 (x 126-131)
 LCDOUTHL      = 0x8537 @ 6 ; [B6] Write L then H to the LCD data port C
 LCDOUTA       = 0x853C @ 6 ; [B6] Write A to the LCD data port C
 CRSRDRAW      = 0x8543 @ 6 ; [B6] Draw the cursor at (CRSRX, CRSRY) in style A

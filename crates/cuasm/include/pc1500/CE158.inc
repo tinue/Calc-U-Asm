@@ -114,7 +114,7 @@ INPUT_NUM            = 0x9660   ; [LOW] INPUT# - Jumped to from 8307 via High Ba
 SUB_INPUT_NUM        = 0x9661   ; [HIGH] Jumped to from 831C from Command Vector Table @ 8331
 SUB_INPUT_NUM_ALT_E1 = 0x9687   ; [HIGH]
 FEED                 = 0x9820   ; [LOW] Jumped to from 8307 via High Bank
-DELAY500MS           = 0x9B8A   ; [LOW] Time delay of 500ms, default.
+DELAY500MS           = 0x9B8A   ; [LOW] Time delay of 500ms, default
 DELAY_A_MS           = 0x9B8C   ; [LOW]
 SET_DTR_RTS          = 0x9FD0   ; [HIGH] Called from 8D10, 8AA0
 

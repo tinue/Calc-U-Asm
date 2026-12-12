@@ -58,2079 +58,2339 @@
 
 ; ---- P0-B0: RST vectors and the fixed jump table 0000H-0322H ----
 
-RESET          = 0x0000     ; [P0-B0] RST 00: warm start
-APO            = 0x0005     ; [P0-B0] auto power-off
-RST08          = 0x0008     ; [P0-B0] RST 08: jump to the vector held at F0CEH
-CRSRPOS_IMPL   = 0x000B     ; [P0-B0]
-RST10          = 0x0010     ; [P0-B0]
-EXROMCAL       = 0x0015     ; [P0-B0] ROM-bit call; bit pattern in DE
-BANKJP         = 0x0018     ; [P0-B0] RST 18: bank jump
-JPHLA          = 0x001B     ; [P0-B0] jump to address HL, bank A
-BANKCAL        = 0x0020     ; [P0-B0] RST 20: bank call
-CHKMSG         = 0x0023     ; [P0-B0] for check/error messages
-RST28          = 0x0028     ; [P0-B0] RST 28: jump to the vector held at F0D1H
-APOTST         = 0x002B     ; [P0-B0] test whether Auto Power On is possible
-RST30          = 0x0030     ; [P0-B0] RST 30: jump to the vector held at F0D4H
-POCLOS         = 0x0035     ; [P0-B0] close all open files + power off
-RST38          = 0x0038     ; [P0-B0] RST 38: jump to the vector held at F0D7H (e.g. for IMI)
-SSLOTMP        = 0x003B     ; [P0-B0] set the system address for memory/program modules
-SETPRSLOT      = 0x003E     ; [P0-B0] set the system address F050H–F05BH
-WAKES          = 0x0041     ; [P0-B0] WAKE$
-WAKESLET       = 0x0044     ; [P0-B0] WAKE$=
-CALLCMD        = 0x0047     ; [P0-B0] CALL
-OUTCMD         = 0x004A     ; [P0-B0] OUT
-POKECMD        = 0x004D     ; [P0-B0] POKE
-JAPAN0050      = 0x0050     ; [P0-B0] Japan-mode only
-JAPAN0053      = 0x0053     ; [P0-B0] Japan-mode only
-EXROMAWK       = 0x0056     ; [P0-B0] RAM allocation for ROM bank 3, address 6000H
-UNUSED0059     = 0x0059     ; [P0-B0] *(unused)*
-POWERCMD       = 0x005C     ; [P0-B0] POWER
-USGCNT         = 0x005F     ; [P0-B0] convert a number in XX (FA10H–FA37H) with USING format — same routine as 0298H SUSING calls into, per the source's own "wie 005F" note at 029EH
-TOKLEN         = 0x0062     ; [P0-B0] length in ASCII characters of the token in DE → A
-NMI            = 0x0066     ; [P0-B0] non-maskable interrupt (PC-1500 LCD emulation)
-SUSING_ENT     = 0x006B     ; [P0-B0]
-SUSING2        = 0x006D     ; [P0-B0] set USING parameters
-DSPRAM00       = 0x0070     ; [P0-B0] RAM-relocated calls for the display routines
-PRTRAM00       = 0x00BB     ; [P0-B0] RAM-relocated calls for the print routines
-KEYRAM00       = 0x00C1     ; [P0-B0] RAM-relocated calls for the keyboard routines
-CRCVI          = 0x00D9     ; [P0-B0] RAM-relocated call for the COM routine CRCVI
-FILLCONT       = 0x00DC     ; [P0-B0] after (DE) := value: if BC <> 0 copy (DE) over the next BC bytes (LDIR fill)
-BSPCTR         = 0x00E5     ; [P0-B0] display on/off
-SLOTST         = 0x00E8     ; [P0-B0] header test
-PRTASTR        = 0x00EB     ; [P0-B0] print -A, normal matrix only
-PRTGSTR        = 0x00EE     ; [P0-B0] Gprint character (DE)−A
-PRTBSTR        = 0x00F1     ; [P0-B0] print -A
-LOC            = 0x00F4     ; [P0-B0] LOC
-LOF            = 0x00F7     ; [P0-B0] LOF
-EOF            = 0x00FA     ; [P0-B0] EOF
-DSKF           = 0x00FD     ; [P0-B0] DSKF
-PRTANK         = 0x0100     ; [P0-B0] print character A
-PRTDBL         = 0x0103     ; [P0-B0] print double-width character DE
-PRTASTRO       = 0x0106     ; [P0-B0] print -00, normal matrix only
-SETANK         = 0x0109     ; [P0-B0] home + clear cursor
-DBLMATR        = 0x010C     ; [P0-B0] possibly 16×8 matrix
-LWIDTH         = 0x010F     ; [P0-B0] 26/40-character mode
-CLS            = 0x0112     ; [P0-B0] clear screen
-CRSRSET        = 0x0115     ; [P0-B0] set X/Y coordinates
-CRSRPOS        = 0x0118     ; [P0-B0] get cursor coordinates
-RVSCHR         = 0x011B     ; [P0-B0] invert character
-CRSRSTAT       = 0x011E     ; [P0-B0] set cursor blink status
-LINE           = 0x0121     ; [P0-B0] draw a line
-BOX            = 0x0124     ; [P0-B0] draw a filled area
-DOTSET         = 0x0127     ; [P0-B0] set a point
-DOTREAD        = 0x012A     ; [P0-B0] read a 1-bit point
-UPSCRL         = 0x012D     ; [P0-B0] scroll forward
-DOWNSCRL       = 0x0130     ; [P0-B0] scroll backward
-CGMODE         = 0x0133     ; [P0-B0] IBM / PC-1500 character set
-CGSET80        = 0x0136     ; [P0-B0] set character set for codes ≥80H
-SMBLREAD       = 0x0139     ; [P0-B0] read status symbols
-SMBLSET        = 0x013C     ; [P0-B0] set status symbols
-ERSSTR         = 0x013F     ; [P0-B0] print a space
-INS1LN         = 0x0142     ; [P0-B0] insert a line
-ERS1LN         = 0x0145     ; [P0-B0] clear a line, without removing it
-GCRSRPOS       = 0x0148     ; [P0-B0] get graphics cursor
-GCRSRSET       = 0x014B     ; [P0-B0] set graphics cursor
-PRTGCHR        = 0x014E     ; [P0-B0] Gprint one character
-PRTGSTRO       = 0x0151     ; [P0-B0] Gprint character -00
-PRTGPTN        = 0x0154     ; [P0-B0] Gprint
-CPY150LCD      = 0x0157     ; [P0-B0] PC-1500 LCD emulation
-GPTNREAD       = 0x015A     ; [P0-B0] read an 8-bit point
-SAVELCD        = 0x015D     ; [P0-B0] copy a line into RAM
-LOADLCD        = 0x0160     ; [P0-B0] copy a line from RAM
-PRTBSTRO       = 0x0163     ; [P0-B0] print -00
-KEYGET         = 0x0166     ; [P0-B0] wait for a key
-KEYGETR        = 0x0169     ; [P0-B0] INKEY
-KBUFSET        = 0x016C     ; [P0-B0] set the keyboard buffer
-BREAKCHK       = 0x016F     ; [P0-B0] check for BREAK
-CURUDCHK       = 0x0172     ; [P0-B0] vertical cursor keys
-KEYDIRECT      = 0x0175     ; [P0-B0] currently-pressed key
-KEYSTRB        = 0x0178     ; [P0-B0] scan the key matrix
-KEYAUX         = 0x017B     ; [P0-B0] set the input source
-KEYSTATSET     = 0x017E     ; [P0-B0] click + repeat
-KEYSTATREAD    = 0x0181     ; [P0-B0] read key status
-OFFCHK         = 0x0184     ; [P0-B0] check the OFF key
-KEYGETND       = 0x0187     ; [P0-B0] INKEY, keeps the buffer
-BREAKRESET     = 0x018A     ; [P0-B0] clear the keyboard buffer
-MEMORYCHK      = 0x018D     ; [P0-B0] test whether memory is present
-BANKSET        = 0x0190     ; [P0-B0] bank select
-BANKREAD       = 0x0193     ; [P0-B0] read the selected bank
-SLOT1MAP       = 0x0196     ; [P0-B0] remap slot 1
-SLOT2MAP       = 0x0199     ; [P0-B0] remap slot 2
-BANKJUMP       = 0x019C     ; [P0-B0] jump to another bank
-BANKCALL       = 0x019F     ; [P0-B0] call a subroutine on another bank
-RSLT150        = 0x01A2     ; [P0-B0] subroutine for printing the result on the CE-150
-FOTOK1500      = 0x01A5     ; [P0-B0] search the PC-1500 token table for commands with token F0..
-TOK1500        = 0x01A8     ; [P0-B0] as above, for other commands
-EXCOMM1500     = 0x01AB     ; [P0-B0] subroutine for 01AEH
-COMM1500       = 0x01AE     ; [P0-B0] PC-1500 commands (e.g. XCALL)
-BANKCPY        = 0x01B1     ; [P0-B0] OUT 31,B + LDIR
-BOUT           = 0x01B4     ; [P0-B0] beep — see PC-1600-IO-Ports.md §6.1
-SOUT           = 0x01B7     ; [P0-B0] beep once — see PC-1600-IO-Ports.md §6.1
-SWAIT          = 0x01BA     ; [P0-B0] wait
-BONOFF         = 0x01BD     ; [P0-B0] beep on/off
-BON            = 0x01C0     ; [P0-B0] beep on
-BUZON          = 0x01C3     ; [P0-B0] buzzer on
-CALLH          = 0x01C6     ; [P0-B0] activate the second CPU (LH-5803)
-PAOFF_ENT      = 0x01C9     ; [P0-B0] for Power Off / Auto-Power-Off
-INT150         = 0x01CC     ; [P0-B0] interrupt routine for PC-1500 peripherals
-NMI2           = 0x01CF     ; [P0-B0] non-maskable interrupt (distinct from 0066H's NMI entry)
-USCNVL         = 0x01D2     ; [P0-B0] convert the number in XX with USING format, address in HL
-TIMER          = 0x01D5     ; [P0-B0] sub-CPU (RTC/timer/analog) routines — dispatcher, PC-1600-IO-Ports.md §7
-COM            = 0x01D8     ; [P0-B0] serial-interface routines — dispatcher, PC-1600-IOCS.md §3.6
-JAPAN01DB      = 0x01DB     ; [P0-B0] Japan-mode only
-FILE           = 0x01DE     ; [P0-B0] file routines — dispatcher, PC-1600-Filesystem.md §3
-WPCHK          = 0x01E1     ; [P0-B0] RAM-disk write-protect: slot in A → B; v80 = write-protected
-SETMDSKSIZ     = 0x01E4     ; [P0-B0] set RAM-disk size, F055H/F05BH
-INITMDSK       = 0x01E7     ; [P0-B0] init slot A, "F"
-POFF           = 0x01EA     ; [P0-B0] for Power Off
-PAOFF          = 0x01ED     ; [P0-B0] for Auto-Power-Off
-JAPAN01F0      = 0x01F0     ; [P0-B0] Japan-mode only
-OPPOWER        = 0x01F3     ; [P0-B0] ^ (exponent)
-OPAND          = 0x01F6     ; [P0-B0] AND
-OPOR           = 0x01F9     ; [P0-B0] OR
-CMPNUM         = 0x01FC     ; [P0-B0] numeric comparison
-CMPSTR         = 0x01FF     ; [P0-B0] string comparison
-FUNC           = 0x0202     ; [P0-B0] BASIC functions
-HEXNUM         = 0x0205     ; [P0-B0] & (hex numbers)
-CRSRVS         = 0x0208     ; [P0-B0] cursor, possibly inverted (on interrupt)
-CGNORM80       = 0x020B     ; [P0-B0] normal character set, codes ≥80H
-STATSYMGET     = 0x020E     ; [P0-B0] read status symbols
-STATSYMSET     = 0x0211     ; [P0-B0] set status symbols
-KEYSCAN        = 0x0214     ; [P0-B0] key query on interrupt
-KEYNORM        = 0x0217     ; [P0-B0] normal key table
-OPADD          = 0x021A     ; [P0-B0] +
-OPSUB          = 0x021D     ; [P0-B0] -
-OPMUL          = 0x0220     ; [P0-B0] *
-OPDIV          = 0x0223     ; [P0-B0] /
-OPMOD          = 0x0226     ; [P0-B0] MOD
-OPIDIV         = 0x0229     ; [P0-B0] \
-CHRCNV0        = 0x022C     ; [P0-B0] code conversion (bank 6 80CFH), used by the kana input in P1-B0 (Systemhandbuch: unused)
-CHRCNV1        = 0x022F     ; [P0-B0] code conversion (bank 6 80D2H), used by the kana input in P1-B0 (Systemhandbuch: unused)
-CHRCNV2        = 0x0232     ; [P0-B0] code conversion (bank 6 80D5H), used by the kana input in P1-B0 (Systemhandbuch: unused)
-BANKPEEK       = 0x0235     ; [P0-B0] PEEK#(HL)
-BANKPOKE       = 0x0238     ; [P0-B0] POKE#(HL)
-SYSRESET       = 0x023B     ; [P0-B0] total reset of system RAM
-ASCBIN         = 0x023E     ; [P0-B0] ASCII (HL) → integer, DE
-BCBINS         = 0x0241     ; [P0-B0] BCD XX → two's complement, DE
-GETRESULT      = 0x0244     ; [P0-B0] get the last result (XX) as a string, (DE)
-BCDBIN         = 0x0247     ; [P0-B0] BCD XX → integer, DE
-BI2BCD         = 0x024A     ; [P0-B0] integer DE → XX (BCD)
-SCONT          = 0x024D     ; [P0-B0] set the CONT address
-SCA            = 0x0250     ; [P0-B0] for the CA key
-RESCA          = 0x0253     ; [P0-B0] CA after reset
-TOKENIZE       = 0x0256     ; [P0-B0] process the BASIC buffer — see Sharp1500-1600-Ref PC-1500/Basic-Programming/reference/Tokenizer-Analysis.md for the PC-1500 sibling routine
-ARRAYIND       = 0x0259     ; [P0-B0] compute an array index address
-EOCHK2         = 0x025C     ; [P0-B0] test statement-end code (CR, ":", else)
-LINLIST        = 0x025F     ; [P0-B0] read the line starting at (HL), with the cursor address in BC → input buffer F21DH–F31CH
-DATSKP         = 0x0262     ; [P0-B0] skip, from the processing pointer HL, the rest of the line
-EOCHK3         = 0x0265     ; [P0-B0] test statement-end
-BUFCLR         = 0x0268     ; [P0-B0] clear the input buffer, cursor position 00
-EOCHK2B        = 0x026B     ; [P0-B0] same as 025CH
-EOSCHK         = 0x026E     ; [P0-B0] test the attribute at 027DH against the statement-end code
-SERROR         = 0x0271     ; [P0-B0] set the error address
-EXPRESS        = 0x0274     ; [P0-B0] numeric or string parameter → XX
-EXPREX         = 0x0277     ; [P0-B0] as 0274H, but partial expressions are also evaluated
-ALLCLOSE       = 0x027A     ; [P0-B0] close all open files
-GETCDI         = 0x027D     ; [P0-B0] read the attribute of (HL) → B: b0 = single ASCII code → A; b1 = BASIC token → DE; b2 = binary-coded line number → DE; b3 = double-width ASCII; b4 = insert character
-BASTACKRES     = 0x0280     ; [P0-B0] reset the BASIC stack
-STRCNV         = 0x0283     ; [P0-B0] integer HL → string (DE)
-SLIST          = 0x0286     ; [P0-B0] set the LIST start
-VARPAR         = 0x0289     ; [P0-B0] variable parameter (HL) → address DE
-LINSRH         = 0x028C     ; [P0-B0] find the line DE or the next one → F8A6H–F8A9H
-AUTORUN        = 0x028F     ; [P0-B0] for ARUN
-VARNAME        = 0x0292     ; [P0-B0] variable name (HL) → encoding in DE
-RUNSET         = 0x0295     ; [P0-B0] set system addresses for RUN
-SUSING         = 0x0298     ; [P0-B0] USING (HL)
-CMPTOK         = 0x029B     ; [P0-B0] compare token DE against (HL)
-USGCNT2        = 0x029E     ; [P0-B0] (= 005FH)
-VARLET         = 0x02A1     ; [P0-B0] value in XX → copy into variable
-VARGET         = 0x02A4     ; [P0-B0] variable (HL) → copy into BASIC register DE
-VARPEEK        = 0x02A7     ; [P0-B0] peek logical address (HL) → A
-POPDAT         = 0x02AA     ; [P0-B0] pop data off the BASIC stack (DE)
-VARLET2        = 0x02AD     ; [P0-B0] copy BASIC register (HL) → variable (DE)
-VARPOKE        = 0x02B0     ; [P0-B0] poke logical address (HL), A
-VARADR         = 0x02B3     ; [P0-B0] address of the variable DE → HL
-TOKSRH         = 0x02B6     ; [P0-B0] token of the command ASCII (HL) → DE, code → C, length → A
-TOK2ASC        = 0x02B9     ; [P0-B0] token DE → ASCII (HL)
-COMMADR        = 0x02BC     ; [P0-B0] token DE → jump address HL, bank-out → C, code → A
-EXROMCOM       = 0x02BF     ; [P0-B0] as 02BCH, but ROM-bit only (F1BFH)
-EXROMBANK      = 0x02C2     ; [P0-B0] bank-select the ROM module in C
-LINSRH2        = 0x02C5     ; [P0-B0] find line BC from address DE
-LINSRHREL      = 0x02C8     ; [P0-B0] find line BC relative from address (F89CH) — e.g. for GOTO
-EXCOMMEXE      = 0x02CB     ; [P0-B0] execute the command token (F35FH) of a ROM module
-LABSCH         = 0x02CE     ; [P0-B0] find label (HL), length BC, in all slots
-LBSCH2         = 0x02D1     ; [P0-B0] as 02CEH, but only in the slot currently selected via TITLE
-TADCNV         = 0x02D4     ; [P0-B0] bank-select logical bank C
-LOGADR         = 0x02D7     ; [P0-B0] convert logical address DE → physical address, BC, bank-out → A
-LOGEND         = 0x02DA     ; [P0-B0] logical address of the BASIC program end → DE
-EXROM3WK       = 0x02DD     ; [P0-B0] allocate DE bytes of ROM module 3's work area (for own use) — see PC-1600-Work-Area-Map.md §2.4
-EXROMWK        = 0x02DF     ; [P0-B0] allocate DE bytes of the work area of the ROM module in C; RAM address → HL
-DIRCOMEXE      = 0x02E2     ; [P0-B0] execute a direct-command token DE, processing pointer HL
-PRGEXE         = 0x02E5     ; [P0-B0] run the program from (FE00H), after calling 02BCH
-INPUT1         = 0x02E8     ; [P0-B0] the INPUT statement (P1-B0:INPUT1_I)
-NXTADR         = 0x02EB     ; [P0-B0] the PRINT statement (P1-B0:K_PRINT; Systemhandbuch: "INPUT1 (NXTADR) for PRINT")
-UNDOC02EE      = 0x02EE     ; [P0-B0]
-PASWPTST       = 0x02F1     ; [P0-B0] test password and write-protect for the slot selected via TITLE → sc
-PRGADR         = 0x02F4     ; [P0-B0] set the BASIC start/end addresses, FE3CH–FE41H
-EXROMCOMC      = 0x02F7     ; [P0-B0] find the same token in another ROM module
-RAMODSET       = 0x02FA     ; [P0-B0] set the system addresses of the RAM modules, A = mode (00/01)
-ALLOFF2        = 0x02FD     ; [P0-B0] plotter motors off
-LPRTASTR2      = 0x0300     ; [P0-B0] LPRINT B* (HL)
-BINBCD         = 0x0303     ; [P0-B0] DE → BCD, BASIC register (HL)
-EOF2           = 0x0306     ; [P0-B0] for EOF
-JAPAN0309      = 0x0309     ; [P0-B0] Japan-mode only
-EDRESET        = 0x030C     ; [P0-B0] editor reset
-PRTWAITK       = 0x030F     ; [P0-B0] print (DE)−0D and wait for a keypress
-BASPARES       = 0x0312     ; [P0-B0] set BASIC parameters after reset
-RSTEXT1        = 0x0315     ; [P0-B0] Four extra entries used only by the reset routine (NEW ROM revision); they
-RSTEXT2        = 0x0318     ; [P0-B0]
-RSTEXT3        = 0x031B     ; [P0-B0]
-RSTEXT4        = 0x031E     ; [P0-B0]
-IM2VEC         = 0x0321     ; [P0-B0] IM2 vector table (I=03H, port 39H=21H) -> interrupt handler
+RESET            = 0x0000     ; [P0-B0] RST 00: warm start
+APO              = 0x0005     ; [P0-B0] auto power-off
+RST08            = 0x0008     ; [P0-B0] RST 08: jump to the vector held at F0CEH
+CRSRPOS_IMPL     = 0x000B     ; [P0-B0]
+RST10            = 0x0010     ; [P0-B0]
+EXROMCAL         = 0x0015     ; [P0-B0] ROM-bit call; bit pattern in DE
+BANKJP           = 0x0018     ; [P0-B0] RST 18: bank jump
+JPHLA            = 0x001B     ; [P0-B0] jump to address HL, bank A
+BANKCAL          = 0x0020     ; [P0-B0] RST 20: bank call
+CHKMSG           = 0x0023     ; [P0-B0] for check/error messages
+RST28            = 0x0028     ; [P0-B0] RST 28: jump to the vector held at F0D1H
+APOTST           = 0x002B     ; [P0-B0] test whether Auto Power On is possible
+RST30            = 0x0030     ; [P0-B0] RST 30: jump to the vector held at F0D4H
+POCLOS           = 0x0035     ; [P0-B0] close all open files + power off
+RST38            = 0x0038     ; [P0-B0] RST 38: jump to the vector held at F0D7H (e.g. for IMI)
+SSLOTMP          = 0x003B     ; [P0-B0] set the system address for memory/program modules
+SETPRSLOT        = 0x003E     ; [P0-B0] set the system address F050H–F05BH
+WAKES            = 0x0041     ; [P0-B0] WAKE$
+WAKESLET         = 0x0044     ; [P0-B0] WAKE$=
+CALLCMD          = 0x0047     ; [P0-B0] CALL
+OUTCMD           = 0x004A     ; [P0-B0] OUT
+POKECMD          = 0x004D     ; [P0-B0] POKE
+JAPAN0050        = 0x0050     ; [P0-B0] Japan-mode only
+JAPAN0053        = 0x0053     ; [P0-B0] Japan-mode only
+EXROMAWK         = 0x0056     ; [P0-B0] RAM allocation for ROM bank 3, address 6000H
+UNUSED0059       = 0x0059     ; [P0-B0] *(unused)*
+POWERCMD         = 0x005C     ; [P0-B0] POWER
+USGCNT           = 0x005F     ; [P0-B0] convert a number in XX (FA10H–FA37H) with USING format — same routine as 0298H SUSING calls into, per the source's own "wie 005F" note at 029EH
+TOKLEN           = 0x0062     ; [P0-B0] length in ASCII characters of the token in DE → A
+NMI              = 0x0066     ; [P0-B0] non-maskable interrupt (PC-1500 LCD emulation)
+SUSING_ENT       = 0x006B     ; [P0-B0]
+SUSING2          = 0x006D     ; [P0-B0] set USING parameters
+DSPRAM00         = 0x0070     ; [P0-B0] RAM-relocated calls for the display routines
+PRTRAM00         = 0x00BB     ; [P0-B0] RAM-relocated calls for the print routines
+KEYRAM00         = 0x00C1     ; [P0-B0] RAM-relocated calls for the keyboard routines
+CRCVI            = 0x00D9     ; [P0-B0] RAM-relocated call for the COM routine CRCVI
+FILLCONT         = 0x00DC     ; [P0-B0] after (DE) := value: if BC <> 0 copy (DE) over the next BC bytes (LDIR fill)
+BSPCTR           = 0x00E5     ; [P0-B0] display on/off
+SLOTST           = 0x00E8     ; [P0-B0] header test
+PRTASTR          = 0x00EB     ; [P0-B0] print -A, normal matrix only
+PRTGSTR          = 0x00EE     ; [P0-B0] Gprint character (DE)−A
+PRTBSTR          = 0x00F1     ; [P0-B0] print -A
+LOC              = 0x00F4     ; [P0-B0] LOC
+LOF              = 0x00F7     ; [P0-B0] LOF
+EOF              = 0x00FA     ; [P0-B0] EOF
+DSKF             = 0x00FD     ; [P0-B0] DSKF
+PRTANK           = 0x0100     ; [P0-B0] print character A
+PRTDBL           = 0x0103     ; [P0-B0] print double-width character DE
+PRTASTRO         = 0x0106     ; [P0-B0] print -00, normal matrix only
+SETANK           = 0x0109     ; [P0-B0] home + clear cursor
+DBLMATR          = 0x010C     ; [P0-B0] possibly 16×8 matrix
+LWIDTH           = 0x010F     ; [P0-B0] 26/40-character mode
+CLS              = 0x0112     ; [P0-B0] clear screen
+CRSRSET          = 0x0115     ; [P0-B0] set X/Y coordinates
+CRSRPOS          = 0x0118     ; [P0-B0] get cursor coordinates
+RVSCHR           = 0x011B     ; [P0-B0] invert character
+CRSRSTAT         = 0x011E     ; [P0-B0] set cursor blink status
+LINE             = 0x0121     ; [P0-B0] draw a line
+BOX              = 0x0124     ; [P0-B0] draw a filled area
+DOTSET           = 0x0127     ; [P0-B0] set a point
+DOTREAD          = 0x012A     ; [P0-B0] read a 1-bit point
+UPSCRL           = 0x012D     ; [P0-B0] scroll forward
+DOWNSCRL         = 0x0130     ; [P0-B0] scroll backward
+CGMODE           = 0x0133     ; [P0-B0] IBM / PC-1500 character set
+CGSET80          = 0x0136     ; [P0-B0] set character set for codes ≥80H
+SMBLREAD         = 0x0139     ; [P0-B0] read status symbols
+SMBLSET          = 0x013C     ; [P0-B0] set status symbols
+ERSSTR           = 0x013F     ; [P0-B0] print a space
+INS1LN           = 0x0142     ; [P0-B0] insert a line
+ERS1LN           = 0x0145     ; [P0-B0] clear a line, without removing it
+GCRSRPOS         = 0x0148     ; [P0-B0] get graphics cursor
+GCRSRSET         = 0x014B     ; [P0-B0] set graphics cursor
+PRTGCHR          = 0x014E     ; [P0-B0] Gprint one character
+PRTGSTRO         = 0x0151     ; [P0-B0] Gprint character -00
+PRTGPTN          = 0x0154     ; [P0-B0] Gprint
+CPY150LCD        = 0x0157     ; [P0-B0] PC-1500 LCD emulation
+GPTNREAD         = 0x015A     ; [P0-B0] read an 8-bit point
+SAVELCD          = 0x015D     ; [P0-B0] copy a line into RAM
+LOADLCD          = 0x0160     ; [P0-B0] copy a line from RAM
+PRTBSTRO         = 0x0163     ; [P0-B0] print -00
+KEYGET           = 0x0166     ; [P0-B0] wait for a key
+KEYGETR          = 0x0169     ; [P0-B0] INKEY
+KBUFSET          = 0x016C     ; [P0-B0] set the keyboard buffer
+BREAKCHK         = 0x016F     ; [P0-B0] check for BREAK
+CURUDCHK         = 0x0172     ; [P0-B0] vertical cursor keys
+KEYDIRECT        = 0x0175     ; [P0-B0] currently-pressed key
+KEYSTRB          = 0x0178     ; [P0-B0] scan the key matrix
+KEYAUX           = 0x017B     ; [P0-B0] set the input source
+KEYSTATSET       = 0x017E     ; [P0-B0] click + repeat
+KEYSTATREAD      = 0x0181     ; [P0-B0] read key status
+OFFCHK           = 0x0184     ; [P0-B0] check the OFF key
+KEYGETND         = 0x0187     ; [P0-B0] INKEY, keeps the buffer
+BREAKRESET       = 0x018A     ; [P0-B0] clear the keyboard buffer
+MEMORYCHK        = 0x018D     ; [P0-B0] test whether memory is present
+BANKSET          = 0x0190     ; [P0-B0] bank select
+BANKREAD         = 0x0193     ; [P0-B0] read the selected bank
+SLOT1MAP         = 0x0196     ; [P0-B0] remap slot 1
+SLOT2MAP         = 0x0199     ; [P0-B0] remap slot 2
+BANKJUMP         = 0x019C     ; [P0-B0] jump to another bank
+BANKCALL         = 0x019F     ; [P0-B0] call a subroutine on another bank
+RSLT150          = 0x01A2     ; [P0-B0] subroutine for printing the result on the CE-150
+FOTOK1500        = 0x01A5     ; [P0-B0] search the PC-1500 token table for commands with token F0..
+TOK1500          = 0x01A8     ; [P0-B0] as above, for other commands
+EXCOMM1500       = 0x01AB     ; [P0-B0] subroutine for 01AEH
+COMM1500         = 0x01AE     ; [P0-B0] PC-1500 commands (e.g. XCALL)
+BANKCPY          = 0x01B1     ; [P0-B0] OUT 31,B + LDIR
+BOUT             = 0x01B4     ; [P0-B0] beep — see PC-1600-IO-Ports.md §6.1
+SOUT             = 0x01B7     ; [P0-B0] beep once — see PC-1600-IO-Ports.md §6.1
+SWAIT            = 0x01BA     ; [P0-B0] wait
+BONOFF           = 0x01BD     ; [P0-B0] beep on/off
+BON              = 0x01C0     ; [P0-B0] beep on
+BUZON            = 0x01C3     ; [P0-B0] buzzer on
+CALLH            = 0x01C6     ; [P0-B0] activate the second CPU (LH-5803)
+PAOFF_ENT        = 0x01C9     ; [P0-B0] for Power Off / Auto-Power-Off
+INT150           = 0x01CC     ; [P0-B0] interrupt routine for PC-1500 peripherals
+NMI2             = 0x01CF     ; [P0-B0] non-maskable interrupt (distinct from 0066H's NMI entry)
+USCNVL           = 0x01D2     ; [P0-B0] convert the number in XX with USING format, address in HL
+TIMER            = 0x01D5     ; [P0-B0] sub-CPU (RTC/timer/analog) routines — dispatcher, PC-1600-IO-Ports.md §7
+COM              = 0x01D8     ; [P0-B0] serial-interface routines — dispatcher, PC-1600-IOCS.md §3.6
+JAPAN01DB        = 0x01DB     ; [P0-B0] Japan-mode only
+FILE             = 0x01DE     ; [P0-B0] file routines — dispatcher, PC-1600-Filesystem.md §3
+WPCHK            = 0x01E1     ; [P0-B0] RAM-disk write-protect: slot in A → B; v80 = write-protected
+SETMDSKSIZ       = 0x01E4     ; [P0-B0] set RAM-disk size, F055H/F05BH
+INITMDSK         = 0x01E7     ; [P0-B0] init slot A, "F"
+POFF             = 0x01EA     ; [P0-B0] for Power Off
+PAOFF            = 0x01ED     ; [P0-B0] for Auto-Power-Off
+JAPAN01F0        = 0x01F0     ; [P0-B0] Japan-mode only
+OPPOWER          = 0x01F3     ; [P0-B0] ^ (exponent)
+OPAND            = 0x01F6     ; [P0-B0] AND
+OPOR             = 0x01F9     ; [P0-B0] OR
+CMPNUM           = 0x01FC     ; [P0-B0] numeric comparison
+CMPSTR           = 0x01FF     ; [P0-B0] string comparison
+FUNC             = 0x0202     ; [P0-B0] BASIC functions
+HEXNUM           = 0x0205     ; [P0-B0] & (hex numbers)
+CRSRVS           = 0x0208     ; [P0-B0] cursor, possibly inverted (on interrupt)
+CGNORM80         = 0x020B     ; [P0-B0] normal character set, codes ≥80H
+STATSYMGET       = 0x020E     ; [P0-B0] read status symbols
+STATSYMSET       = 0x0211     ; [P0-B0] set status symbols
+KEYSCAN          = 0x0214     ; [P0-B0] key query on interrupt
+KEYNORM          = 0x0217     ; [P0-B0] normal key table
+OPADD            = 0x021A     ; [P0-B0] +
+OPSUB            = 0x021D     ; [P0-B0] -
+OPMUL            = 0x0220     ; [P0-B0] *
+OPDIV            = 0x0223     ; [P0-B0] /
+OPMOD            = 0x0226     ; [P0-B0] MOD
+OPIDIV           = 0x0229     ; [P0-B0] \
+CHRCNV0          = 0x022C     ; [P0-B0] code conversion (bank 6 80CFH), used by the kana input in P1-B0 (Systemhandbuch: unused)
+CHRCNV1          = 0x022F     ; [P0-B0] code conversion (bank 6 80D2H), used by the kana input in P1-B0 (Systemhandbuch: unused)
+CHRCNV2          = 0x0232     ; [P0-B0] code conversion (bank 6 80D5H), used by the kana input in P1-B0 (Systemhandbuch: unused)
+BANKPEEK         = 0x0235     ; [P0-B0] PEEK#(HL)
+BANKPOKE         = 0x0238     ; [P0-B0] POKE#(HL)
+SYSRESET         = 0x023B     ; [P0-B0] total reset of system RAM
+ASCBIN           = 0x023E     ; [P0-B0] ASCII (HL) → integer, DE
+BCBINS           = 0x0241     ; [P0-B0] BCD XX → two's complement, DE
+GETRESULT        = 0x0244     ; [P0-B0] get the last result (XX) as a string, (DE)
+BCDBIN           = 0x0247     ; [P0-B0] BCD XX → integer, DE
+BI2BCD           = 0x024A     ; [P0-B0] integer DE → XX (BCD)
+SCONT            = 0x024D     ; [P0-B0] set the CONT address
+SCA              = 0x0250     ; [P0-B0] for the CA key
+RESCA            = 0x0253     ; [P0-B0] CA after reset
+TOKENIZE         = 0x0256     ; [P0-B0] process the BASIC buffer — see Sharp1500-1600-Ref PC-1500/Basic-Programming/reference/Tokenizer-Analysis.md for the PC-1500 sibling routine
+ARRAYIND         = 0x0259     ; [P0-B0] compute an array index address
+EOCHK2           = 0x025C     ; [P0-B0] test statement-end code (CR, ":", else)
+LINLIST          = 0x025F     ; [P0-B0] read the line starting at (HL), with the cursor address in BC → input buffer F21DH–F31CH
+DATSKP           = 0x0262     ; [P0-B0] skip, from the processing pointer HL, the rest of the line
+EOCHK3           = 0x0265     ; [P0-B0] test statement-end
+BUFCLR           = 0x0268     ; [P0-B0] clear the input buffer, cursor position 00
+EOCHK2B          = 0x026B     ; [P0-B0] same as 025CH
+EOSCHK           = 0x026E     ; [P0-B0] test the attribute at 027DH against the statement-end code
+SERROR           = 0x0271     ; [P0-B0] set the error address
+EXPRESS          = 0x0274     ; [P0-B0] numeric or string parameter → XX
+EXPREX           = 0x0277     ; [P0-B0] as 0274H, but partial expressions are also evaluated
+ALLCLOSE         = 0x027A     ; [P0-B0] close all open files
+GETCDI           = 0x027D     ; [P0-B0] read the attribute of (HL) → B: b0 = single ASCII code → A; b1 = BASIC token → DE; b2 = binary-coded line number → DE; b3 = double-width ASCII; b4 = insert character
+BASTACKRES       = 0x0280     ; [P0-B0] reset the BASIC stack
+STRCNV           = 0x0283     ; [P0-B0] integer HL → string (DE)
+SLIST            = 0x0286     ; [P0-B0] set the LIST start
+VARPAR           = 0x0289     ; [P0-B0] variable parameter (HL) → address DE
+LINSRH           = 0x028C     ; [P0-B0] find the line DE or the next one → F8A6H–F8A9H
+AUTORUN          = 0x028F     ; [P0-B0] for ARUN
+VARNAME          = 0x0292     ; [P0-B0] variable name (HL) → encoding in DE
+RUNSET           = 0x0295     ; [P0-B0] set system addresses for RUN
+SUSING           = 0x0298     ; [P0-B0] USING (HL)
+CMPTOK           = 0x029B     ; [P0-B0] compare token DE against (HL)
+USGCNT2          = 0x029E     ; [P0-B0] (= 005FH)
+VARLET           = 0x02A1     ; [P0-B0] value in XX → copy into variable
+VARGET           = 0x02A4     ; [P0-B0] variable (HL) → copy into BASIC register DE
+VARPEEK          = 0x02A7     ; [P0-B0] peek logical address (HL) → A
+POPDAT           = 0x02AA     ; [P0-B0] pop data off the BASIC stack (DE)
+VARLET2          = 0x02AD     ; [P0-B0] copy BASIC register (HL) → variable (DE)
+VARPOKE          = 0x02B0     ; [P0-B0] poke logical address (HL), A
+VARADR           = 0x02B3     ; [P0-B0] address of the variable DE → HL
+TOKSRH           = 0x02B6     ; [P0-B0] token of the command ASCII (HL) → DE, code → C, length → A
+TOK2ASC          = 0x02B9     ; [P0-B0] token DE → ASCII (HL)
+COMMADR          = 0x02BC     ; [P0-B0] token DE → jump address HL, bank-out → C, code → A
+EXROMCOM         = 0x02BF     ; [P0-B0] as 02BCH, but ROM-bit only (F1BFH)
+EXROMBANK        = 0x02C2     ; [P0-B0] bank-select the ROM module in C
+LINSRH2          = 0x02C5     ; [P0-B0] find line BC from address DE
+LINSRHREL        = 0x02C8     ; [P0-B0] find line BC relative from address (F89CH) — e.g. for GOTO
+EXCOMMEXE        = 0x02CB     ; [P0-B0] execute the command token (F35FH) of a ROM module
+LABSCH           = 0x02CE     ; [P0-B0] find label (HL), length BC, in all slots
+LBSCH2           = 0x02D1     ; [P0-B0] as 02CEH, but only in the slot currently selected via TITLE
+TADCNV           = 0x02D4     ; [P0-B0] bank-select logical bank C
+LOGADR           = 0x02D7     ; [P0-B0] convert logical address DE → physical address, BC, bank-out → A
+LOGEND           = 0x02DA     ; [P0-B0] logical address of the BASIC program end → DE
+EXROM3WK         = 0x02DD     ; [P0-B0] allocate DE bytes of ROM module 3's work area (for own use) — see PC-1600-Work-Area-Map.md §2.4
+EXROMWK          = 0x02DF     ; [P0-B0] allocate DE bytes of the work area of the ROM module in C; RAM address → HL
+DIRCOMEXE        = 0x02E2     ; [P0-B0] execute a direct-command token DE, processing pointer HL
+PRGEXE           = 0x02E5     ; [P0-B0] run the program from (FE00H), after calling 02BCH
+INPUT1           = 0x02E8     ; [P0-B0] the INPUT statement (P1-B0:INPUT1_I)
+NXTADR           = 0x02EB     ; [P0-B0] the PRINT statement (P1-B0:K_PRINT; Systemhandbuch: "INPUT1 (NXTADR) for PRINT")
+UNDOC02EE        = 0x02EE     ; [P0-B0]
+PASWPTST         = 0x02F1     ; [P0-B0] test password and write-protect for the slot selected via TITLE → sc
+PRGADR           = 0x02F4     ; [P0-B0] set the BASIC start/end addresses, FE3CH–FE41H
+EXROMCOMC        = 0x02F7     ; [P0-B0] find the same token in another ROM module
+RAMODSET         = 0x02FA     ; [P0-B0] set the system addresses of the RAM modules, A = mode (00/01)
+ALLOFF2          = 0x02FD     ; [P0-B0] plotter motors off
+LPRTASTR2        = 0x0300     ; [P0-B0] LPRINT B* (HL)
+BINBCD           = 0x0303     ; [P0-B0] DE → BCD, BASIC register (HL)
+EOF2             = 0x0306     ; [P0-B0] for EOF
+JAPAN0309        = 0x0309     ; [P0-B0] Japan-mode only
+EDRESET          = 0x030C     ; [P0-B0] editor reset
+PRTWAITK         = 0x030F     ; [P0-B0] print (DE)−0D and wait for a keypress
+BASPARES         = 0x0312     ; [P0-B0] set BASIC parameters after reset
+RSTEXT1          = 0x0315     ; [P0-B0] Four extra entries used only by the reset routine (NEW ROM revision); they
+RSTEXT2          = 0x0318     ; [P0-B0]
+RSTEXT3          = 0x031B     ; [P0-B0]
+RSTEXT4          = 0x031E     ; [P0-B0]
+IM2VEC           = 0x0321     ; [P0-B0] IM2 vector table (I=03H, port 39H=21H) -> interrupt handler
 
 ; ---- P0-B0: other routines (always mapped) ----
 
-RESETGO        = 0x0323     ; [P0-B0] Reset / power-on entry (from 0002H)
-RSTSAVE        = 0x0368     ; [P0-B0] Store the start cause in A and continue the boot
-PWROFF         = 0x04D8     ; [P0-B0] Switch the power off through the LH-5803
-ROMAT80        = 0x06A1     ; [P0-B0] Test for ROM (MEMORYCHK = 3) at bank 0, 8000H: Z = yes
-ROMATDE        = 0x06A4     ; [P0-B0] Test for ROM at bank D, high byte E: Z = yes
-RAMAT80        = 0x06AA     ; [P0-B0] Test for RAM (MEMORYCHK = 1) at bank 0, 8000H: Z = yes
-RAMATDE        = 0x06AD     ; [P0-B0] Test for RAM at bank D, high byte E: Z = yes
-BOOTSYS0       = 0x06B3     ; [P0-B0] Start the system module in bank 0 page 2 if there is one
-BOOTSYSA       = 0x06B4     ; [P0-B0] Start the system module (type F2H) in bank A page 2
-EOCHKINT       = 0x06C1     ; [P0-B0] Get the write-protect state (C, from PASWPTST) or A = INTFLG b7-5 (ext)
-SETTITLE       = 0x06CB     ; [P0-B0] Set TITLE from the slot bits of the current logical bank
-ALLRESET       = 0x06DD     ; [P0-B0] ALL RESET: initialise the whole system work area
-VECINIT        = 0x072E     ; [P0-B0] Set the default vectors, character generator and key tables
-DELAY30K       = 0x076C     ; [P0-B0] Busy-wait, DE = 3000H loops (about 40 ms)
-WAITONUP       = 0x0775     ; [P0-B0] Wait until the ON/BREAK key is released, clear the LH-5811 IF latches
-SELJROM        = 0x077E     ; [P0-B0] Map the JAPAN (kanji) ROM: port 3DH = 02H, page 2 := bank 4
-CPCINIT        = 0x078C     ; [P0-B0] Program the TC8576 CPC
-PONFLAG        = 0x07AB     ; [P0-B0] Get A = 0 for a reset, 1 for a power-on (RSTCAUSE >= 2)
-ISSYSMOD       = 0x07B5     ; [P0-B0] Test for a system module in bank A (page 2): NC = yes
-SCANMODS       = 0x07C5     ; [P0-B0] Scan banks 1-7 at HL (4000H or 6000H) for ROM modules
-SIGCHK         = 0x07E6     ; [P0-B0] Test for the auto-power-off signature A5H x4 at ZZ: C = present
-SIGCLR         = 0x07FE     ; [P0-B0] Invalidate the power-off signature (FA08H := 0)
-LCDWAIT        = 0x0806     ; [P0-B0] Wait until neither HD61202 is busy (status b7 of ports 59H and 55H)
-LCDSETPG       = 0x0814     ; [P0-B0] HD61202: set page (X) address, A=page, C=port
-LCDSETY        = 0x0820     ; [P0-B0] HD61202: set Y (column) address, A=column, C=port
-INTHND         = 0x082C     ; [P0-B0] IM2 maskable interrupt handler (all sources)
-CALLMODS       = 0x0851     ; [P0-B0] Call entry L of every ROM module present (EXROMCAL, 0015H)
-CALLMODS1      = 0x0859     ; [P0-B0] Call (HL) in each bank whose bit is set in E
-JPHL           = 0x087D     ; [P0-B0] Jump to (HL)
-JPHLA_I        = 0x087E     ; [P0-B0] Jump to HL in bank A (001BH)
-BANKJUMP_I     = 0x088A     ; [P0-B0] Jump to HL' in bank A' (BANKJUMP, 019CH)
-ROMSELN        = 0x08A5     ; [P0-B0] Select the normal bank 3 ROM (port 3DH := 04H), A preserved
-BANKCAL_I      = 0x08AF     ; [P0-B0] Call a routine in another bank (BANKCAL, RST 20H)
-BANKCALL_I     = 0x08BC     ; [P0-B0] Call HL' in bank A' (BANKCALL, 019FH)
-BCRET          = 0x08DB     ; [P0-B0] Return path of BANKCALL: restore ports 3DH and 31H (BCRESTORE)
-BMODEL         = 0x08DE     ; [P0-B0] Get the port 3DH value for a handler at page 80H (BANKMODE variant)
-BANKSET_I      = 0x08E7     ; [P0-B0] Select bank A in page B (BANKSET, 0190H)
-PAGEBITS       = 0x08F3     ; [P0-B0] Get the port-31H bits for bank A in the page of H (b7-6)
-BANKBITS       = 0x0900     ; [P0-B0] Get the port-31H bits for bank A in page B (0-3)
-MEMORYCHK_I    = 0x091F     ; [P0-B0] Test for memory at bank D, high byte E (MEMORYCHK, 018DH)
-MCSEL          = 0x09BE     ; [P0-B0] Map bank A at the page of H (1 or 2)
-MCSAVE         = 0x09CE     ; [P0-B0] Push the 8 bytes at H00H..H07H (below the return address)
-MCPAT          = 0x09DF     ; [P0-B0] Write 05H,15H,...,75H to H00H..H07H
-MCTEST         = 0x09EA     ; [P0-B0] Test whether H00H..H07H hold the test pattern: NC = yes
-MCREST         = 0x09FC     ; [P0-B0] Restore the 8 bytes saved by MCSAVE
-MCCMP          = 0x0A0B     ; [P0-B0] Compare with the bytes saved by MCSAVE and drop them
-BANKREAD_I     = 0x0A31     ; [P0-B0] Get the current bank of page B (BANKREAD, 0193H)
-SLOT1MAP_I     = 0x0A4D     ; [P0-B0] Map slot 1b also at 4000H-7FFFH of bank 1 (SLOT1MAP, 0196H)
-SLOT2MAP_I     = 0x0A6D     ; [P0-B0] Map slot II also into bank 1 (SLOT2MAP, 0199H)
-BANKJP_I       = 0x0A92     ; [P0-B0] Jump into another bank and back (BANKJP, RST 18H)
-BJPRET         = 0x0AE4     ; [P0-B0] Return trampoline pushed by BANKJP (restores ports 31H/3DH)
-BANKCPY_I      = 0x0AF9     ; [P0-B0] Copy C bytes from HL to DE with port 31H := B (BANKCPY, 01B1H)
-POFF_I         = 0x0B07     ; [P0-B0] Switch off (POFF, 01EAH): OFF key / POWER OFF
-PAOFF_I        = 0x0B46     ; [P0-B0] Auto power-off with every register preserved (PAOFF, 01EDH)
-APO_I          = 0x0B66     ; [P0-B0] Auto power-off (APO, 0005H)
-APORESUME      = 0x0BBD     ; [P0-B0] Resume after auto power-off
-RETONLY2       = 0x0BE1     ; [P0-B0] Return at once (dummy hook)
-BANKPEEK_I     = 0x0BE2     ; [P0-B0] Read (HL) in bank C (BANKPEEK, 0235H); BANKPOKE (0238H) writes A
-SELBANKC       = 0x0BF2     ; [P0-B0] Select bank C for the page of HL
-BASBOOT        = 0x0C04     ; [P0-B0] default boot vector (F0DC/F0DD = bank 0, 0C04H): BASIC cold/warm start
-BASREADY       = 0x0EB8     ; [P0-B0] Reset LIST pointer + BASIC parameters, enter command mode (RESCA)
-PC15ADR        = 0x0EC2     ; [P0-B0] Convert a PC-1500 style pointer in HL to a Z-80 address
-PUTCHC         = 0x0ECA     ; [P0-B0] Store C at (DE), DE+1
-CLRPRGMEM      = 0x0ECF     ; [P0-B0] ALL RESET: fill all S0 program memory with FFH, then reset system RAM
-FILLHL         = 0x0F1E     ; [P0-B0] Fill DE-HL bytes at HL with C
-PRGMODSEL      = 0x0F2A     ; [P0-B0] Set F860H-F863H to the descriptor of the S1/S2 program module
-PRGMODS1       = 0x0F4E     ; [P0-B0]
-PRGMODS2       = 0x0F54     ; [P0-B0]
-SYMDEFLT       = 0x0F74     ; [P0-B0] Set the default status-line symbols
-SYMSET2        = 0x0F7D     ; [P0-B0] Set status symbol byte 0 to A and clear byte 2
-JPHL2          = 0x0F82     ; [P0-B0] Jump to (HL)
-ARUNCHK        = 0x0F83     ; [P0-B0] Test whether a program is non-empty and starts with ARUN
-SELADTBL       = 0x0F9F     ; [P0-B0] Select the bank of ADTBL entry A (bits 6-4) in page 2
-UIWAKE         = 0x0FB7     ; [P0-B0] default WAKE$ interrupt handler: set F127H.7
-UITIME         = 0x0FBD     ; [P0-B0] Default ON TIME$ interrupt handler: set F127H.6
-UIALARM        = 0x0FC3     ; [P0-B0] Default ALARM$ interrupt handler: set F127H.5 + F07AH.4
-RETONLY        = 0x0FCE     ; [P0-B0] Return at once
-PERPOLL0       = 0x0FCF     ; [P0-B0] Ask the attached peripherals whether they want attention (B = 0)
-PERPOLL1       = 0x0FD6     ; [P0-B0]
-POCLOS_I       = 0x101A     ; [P0-B0] (0035H) Close all files and switch off, unless POWER OFF is disabled
-BI2BCD_I       = 0x1027     ; [P0-B0] (024AH) Convert the integer in DE to BCD in XX
-INT2BCD        = 0x103D     ; [P0-B0] Convert unsigned integer DE to BCD in XX (1901H with page 1 = bank 0)
-SETMDSKSIZ_I   = 0x1051     ; [P0-B0] (01E4H) RAM-disk entries of the jump table (SETMDSKSIZ, WPCHK, INITMDSK)
-FILE_I         = 0x105F     ; [P0-B0] (01DEH) File IOCS dispatcher
-GOHANDLER      = 0x10B0     ; [P0-B0] Enter (HL) with the caller's registers
-SETDMA         = 0x10B8     ; [P0-B0] IOCS 1AH SET DMA: store DE at FC46H
-FILEERR        = 0x10C3     ; [P0-B0] Report error 9BH: no module knows the device (A := 80H)
-CMPNB          = 0x10D6     ; [P0-B0] Compare B bytes at (DE) with (HL): Z = equal
-GOROM3B        = 0x1109     ; [P0-B0] Select bank 3b in page 1 and jump to 7E08H
-EXROMCOM_I     = 0x111A     ; [P0-B0] (02BFH) Find the handler of the command token DE (EXROMCOM)
-COMMADR_I      = 0x112F     ; [P0-B0] (02BCH) Find the handler of the command token DE, all modules enabled
-TOKFIND        = 0x11D6     ; [P0-B0] Search a token in one token table
-EXROMBANK_I    = 0x11F3     ; [P0-B0] (02C2H) Select the next ROM module with a number >= C
-NEXTMOD        = 0x11FB     ; [P0-B0] Select the next ROM module >= C without resetting ROMBIT
-NEXTTOKT       = 0x1236     ; [P0-B0] Find the next module (from C) with a token table
-TOKLEN_I       = 0x1248     ; [P0-B0] (0062H) Get the keyword length of token DE, searched in all tables
-BANKMODE       = 0x1274     ; [P0-B0] Get the port 3DH value for a handler (A = its address high byte)
-TOK2ASC_I      = 0x127C     ; [P0-B0] (02B9H) Convert token DE to its keyword text
-TOKFAIL        = 0x12B9     ; [P0-B0] Restore ports 31H/3DH, CY = not found
-SKIPLINE       = 0x12C5     ; [P0-B0] Move DE to the next program line
-LINSRHREL_I    = 0x12E1     ; [P0-B0] (02C8H) Find line BC for GOTO / GOSUB
-LINSRH2_I      = 0x1325     ; [P0-B0] (02C5H) Find line BC (or the next higher) from DE in logical bank L
-LBSCH2_I       = 0x136A     ; [P0-B0] (02D1H) Find the label (HL), length BC, only in the TITLE slot
-LABINBANK      = 0x13A9     ; [P0-B0] Search the label at F3DBH from DE in logical bank C
-LABCOPY        = 0x13E9     ; [P0-B0] Copy the label (HL), BC chars, to F3DBH, 0-terminated
-LINELABEL      = 0x13F5     ; [P0-B0] Test whether the line at HL starts with the label "..." held at F3DBH
-LABCMP         = 0x1414     ; [P0-B0] Compare (HL) with F3DBH up to the closing '"' or CR: C = equal
-SRCHTITLE      = 0x1432     ; [P0-B0] Search the TITLE slot (SRCHSLOT := TITLE)
-LABSCH_I       = 0x1439     ; [P0-B0] (02CEH) Find label (HL), length BC, in S2, S1 and S0 in turn
-SETSRCH        = 0x1478     ; [P0-B0] Set the search start: LBSRCH := C, SRCHTOP := DE (hi^80H, lo)
-SLOTPRG        = 0x1489     ; [P0-B0] Get the program start of slot A (0/1/2)
-NEXTSBANK      = 0x14C2     ; [P0-B0] Advance to the next bank of the slot's program (C = more to search)
-SLOTENDBK      = 0x14E9     ; [P0-B0] Get the last bank index of the searched slot -> A
-SLOTEND        = 0x1500     ; [P0-B0] Get the program end address of the searched slot -> HL
-SELPG2         = 0x151C     ; [P0-B0] Select the bank in A bits 6-4 in page 2
-TADCNV_I       = 0x1529     ; [P0-B0] (02D4H) Get the page-2 bank bits of logical bank C for address DE
-LOGADR_I       = 0x1553     ; [P0-B0] (02D7H) Convert logical address DE to physical address and bank bits
-LOGEND_I       = 0x157C     ; [P0-B0] (02DAH) Get the logical address of the BASIC program end
-EXCOMMEXE_I    = 0x15A8     ; [P0-B0] (02CBH) Execute the command token CMDTOK (F35FH) through the ROM modules
-EXCMDRET       = 0x15F2     ; [P0-B0] Return point of a module command handler
-EXCMD1500      = 0x160E     ; [P0-B0] No module (left) handles the token: E858H COM$ / E859H INSTAT go to FUNC,
-SET3D_HL       = 0x1636     ; [P0-B0] Set port 3DH to A and load HL from EXCMDPTR
-RAMODSET_I     = 0x163F     ; [P0-B0] (02FAH) Set the system addresses of the RAM modules
-PC15MAPCLR     = 0x1662     ; [P0-B0] Reset the PC-1500 program descriptor: F860H-F862H := FFH, F863H := S0 base
-PC15MAP        = 0x1676     ; [P0-B0] Choose the program area the LH-5803 sees in MODE 1
-PC15MAPMOD     = 0x168C     ; [P0-B0] S0 is in internal RAM: take a one-bank program module from S1, else S2.
-ADTBLONE       = 0x16D1     ; [P0-B0] Keep only ADTBL entry A, clear the rest
-PC15MAPS0      = 0x16E2     ; [P0-B0] S0 is a RAM bank module: one-bank program module in S1 or S2 for the view, else S0 only.
-ADTBLCLR3      = 0x1729     ; [P0-B0] Clear ADTBL entries 1-3
-ISMOD4         = 0x1733     ; [P0-B0] Test for a one-bank program module at entry 4 (HL -> xMTB): Z = yes
-PC15MAPSET     = 0x173B     ; [P0-B0] Copy descriptor HL of the chosen slot to F860H-F862H
-S2NOPRG        = 0x175A     ; [P0-B0] Mark S2 as holding no program (S2MTB := FFH)
-S1NOPRG        = 0x1760     ; [P0-B0] Mark S1 as holding no program (S1MTB := FFH)
-LPRTASTR2_I    = 0x1766     ; [P0-B0] (0300H) LPRINT through the CE-1600P (bank 4 402CH), preserving PROCPTR (FE00H)
-NOCE1600P      = 0x177A     ; [P0-B0] Report error 1BH: no CE-1600P
-ALLOFF2_I      = 0x177E     ; [P0-B0] (02FDH) CE-1600P "all off" / clean-up call (bank 4 4029H)
-HASCE1600P     = 0x1788     ; [P0-B0] Test for the CE-1600P ROM (bank 4 module at 4000H): NZ = present
-TOKFINDB6      = 0x178E     ; [P0-B0] Enable all modules, search DE in the built-in table (bank 6 B6DEH)
-TOKADDR        = 0x17A5     ; [P0-B0] Get the handler address of the entry TOKFIND found
-BCDBIN_I       = 0x17B0     ; [P0-B0] NUMBER CONVERSION, INTERPRETER HELPERS, VARIABLES
-ERR13          = 0x17CE     ; [P0-B0] Report error 13H: value out of range (CY)
-BCD2INT        = 0x17D8     ; [P0-B0] Convert the mantissa digits at HL (exponent B) to DE: Z = value 0
-BCBINS_I       = 0x1814     ; [P0-B0] (0241H) Convert XX to a signed integer (-32768..32767)
-NEGDE          = 0x1848     ; [P0-B0] Negate DE
-MUL16          = 0x1850     ; [P0-B0] Multiply DE by BC into HL, C = overflow
-CMPFEFF        = 0x1868     ; [P0-B0] Compare DE with FEFFH (flags of FEFFH - DE, HL preserved)
-CMPHLDE        = 0x186E     ; [P0-B0] Compare HL with DE (flags of HL - DE, HL preserved)
-PRGEMPTY       = 0x1874     ; [P0-B0] Test whether the BASIC program area is empty: Z = yes
-PRGADR_I       = 0x188B     ; [P0-B0] (02F4H) Set the BASIC start / end addresses (FE3CH-FE41H) of TITLE
-PRGADRA        = 0x1895     ; [P0-B0] Set the BASIC start / end addresses of slot A (0 S0, 1 S1, 2 S2)
-CLRN           = 0x18E4     ; [P0-B0] Clear A bytes at HL
-EOCHK2_I       = 0x18EB     ; [P0-B0] (025CH/026BH) Test for a statement end at (HL): CR, ':' or ELSE (F283H)
-INT2BCD_I      = 0x1901     ; [P0-B0] Convert unsigned integer DE to a BCD number at XX
-INT2BCDHL      = 0x1904     ; [P0-B0]
-ASC2NUM        = 0x1953     ; [P0-B0] Convert decimal text at HL ("123.45E-6") to a number in XX
-NUMOVFL        = 0x1A5C     ; [P0-B0] Report error 10H: exponent overflow
-BCDNIB         = 0x1A62     ; [P0-B0] Store one BCD digit (C counts nibbles)
-GETRESULT_I    = 0x1A70     ; [P0-B0] (0244H) Convert the number in XX to text at (DE), without USING
-CE150POLL      = 0x1A8D     ; [P0-B0] Poll the PC-1500 peripheral through RSLT150 (DE = 7BB0H)
-EXROMWK_I      = 0x1A9D     ; [P0-B0] (02DFH) Allocate DE bytes of work area for ROM module C
-GETRES2        = 0x1AA9     ; [P0-B0] Restore the USING state, copy the formatted text from YY to (DE)
-B0DISPATCH1    = 0x1AC1     ; [P0-B0] Continue in P1-B0 at 5EF4H (A <> 1), 5EFAH or 5F1CH (ext)
-ERSEOL         = 0x1B06     ; [P0-B0] Erase from the cursor to the end of the line (ext)
-SYMSETA2       = 0x1B0F     ; [P0-B0] Set status symbol byte B to A and clear byte 2
-STRPTRFIX      = 0x1B18     ; [P0-B0] Fix the string buffer pointer and select bank 3b
-EDREADY        = 0x1B2A     ; [P0-B0] Reset the editor, then enter BASIC command mode
-BRKSAVE        = 0x1B30     ; [P0-B0] Save the BREAK position (SAVEBRK) and clear FE67H.4 (ext)
-BRKREST        = 0x1B39     ; [P0-B0] Restore the BREAK position; with FE46H.3 also the PRINT cursor (ext)
-MULB1          = 0x1B48     ; [P0-B0] Multiply BC by B+1 into HL
-CALL3E39       = 0x1B56     ; [P0-B0] Call NEXTPOS with port 31H preserved (ext)
-LNTOKCHK       = 0x1B60     ; [P0-B0]
-XXISINT        = 0x1B85     ; [P0-B0] Test for the integer form of XX (XX+4 = B2H): C = no
-KANACHK        = 0x1B98     ; [P0-B0] Test whether A is the first byte of a two-byte character
-TOCASHDR       = 0x1BAF     ; [P0-B0] Copy BC bytes from HL to the cassette header buffer FB60H (DE = FB60H)
-SKIPSTMT       = 0x1BB7     ; [P0-B0]
-DATSKP_I       = 0x1BD6     ; [P0-B0] (0262H) Skip the rest of the statement from HL
-CALLVAR        = 0x1C0A     ; [P0-B0] Get the word at the address of variable (HL) into DE (ext)
-SYSRESET_I     = 0x1C18     ; [P0-B0] (023BH) Total reset of the BASIC system RAM
-SCA_I          = 0x1C49     ; [P0-B0] (0250H) The CA key: reset the run state, AUTO 10,10
-RUNSET_I       = 0x1C60     ; [P0-B0] (0295H) Prepare the system addresses for RUN
-BASPARES_I     = 0x1C79     ; [P0-B0] (0312H) Set BASIC parameters after reset (then RUNSET3)
-RUNSET3        = 0x1C7C     ; [P0-B0] PRINT wait mode F871H := 3 (until ENTER) in MODE 0, 0 in MODE 1.
-RUNSET4        = 0x1C89     ; [P0-B0] RUNSET tail from INTFLG := A
-RUNSET5        = 0x1C8D     ; [P0-B0] RUNSET tail: ON ERROR off, clear USING / error / interrupt state
-BASTACKRES_I   = 0x1CCD     ; [P0-B0]
-PRGSTRT        = 0x1CF4     ; [P0-B0] Get the start of the active program
-WALKLIST       = 0x1D20     ; [P0-B0]
-INTSLOT        = 0x1D6A     ; [P0-B0]
-SLOTINFO       = 0x1D85     ; [P0-B0]
-WPTITLE        = 0x1DCC     ; [P0-B0]
-WPSLOT         = 0x1DD1     ; [P0-B0] Check write protection of slot A (1 / 2)
-INT2NUM        = 0x1DF0     ; [P0-B0] Convert a 16-bit integer in XX (XX+4 = B2H) to BCD in place
-INT2NUMHL      = 0x1DF3     ; [P0-B0]
-NEWLINE2       = 0x1E1C     ; [P0-B0]
-NEWLINE        = 0x1E20     ; [P0-B0] Editor: advance the cursor to the next line (ext)
-CLRINBUF       = 0x1E5F     ; [P0-B0] Fill the input buffer F21DH with CR (256 bytes)
-CLRFE10        = 0x1E70     ; [P0-B0] Clear FE10H-FE13H and FE05H
-PASWPTST_I     = 0x1E81     ; [P0-B0] (02F1H) Test whether the TITLE slot must not be written
-MODWP          = 0x1E8F     ; [P0-B0] Test whether the module in slot A (1/2) is write protected: C = yes
-FINDADT        = 0x1EB8     ; [P0-B0] Find the ADTBL entry whose slot bits (b1-0) = A -> HL
-SLOTSTAT       = 0x1EC7     ; [P0-B0] Get the status of slot A
-SELPRG         = 0x1EEF     ; [P0-B0] Make slot A (0 S0, 1 S1, 2 S2) the current program area
-ERR65          = 0x1F54     ; [P0-B0] Report error 101 (65H): the slot holds no program module
-HEX2DE         = 0x1F5C     ; [P0-B0]
-DESHL4         = 0x1F76     ; [P0-B0] Shift DE left by 4 bits
-HEXDIG         = 0x1F7D     ; [P0-B0] Convert hex digit A -> C (NC); CY = not a hex digit
-GETCDI_I       = 0x1F98     ; [P0-B0] (027DH) Classify the program / buffer element at (HL) and step over it
-LISTELEM       = 0x1FEC     ; [P0-B0] Convert the element at (HL) to printable form
-CTRLCHK        = 0x204F     ; [P0-B0] Test for a control character: C if A < 17H and not 07H/08H/0FH/10H
-INBCHRB        = 0x2060     ; [P0-B0]
-INBCHRA        = 0x2061     ; [P0-B0] Classify INBUF character A (ext)
-INBCHR         = 0x206A     ; [P0-B0] Classify the character at (HL) (ext)
-CHRCLASS       = 0x206B     ; [P0-B0] Classify character A (ext)
-ASCBIN_I       = 0x208C     ; [P0-B0] (023EH) Convert decimal digits at (HL) to an integer
-ASCBINIX       = 0x2096     ; [P0-B0] Convert decimal digits at (IX) to an integer: DE = value, IX -> end, A = stop char.
-MUL10ADD       = 0x20B9     ; [P0-B0] Multiply DE by 10 and add A, C = overflow
-STRCNV_I       = 0x20D3     ; [P0-B0] (0283H) Convert unsigned integer HL to decimal text
-ISDIGIT        = 0x211B     ; [P0-B0] Test for '0'-'9': NZ (and C) = yes
-ISUPPER        = 0x2126     ; [P0-B0] Test for 'A'-'Z': NZ = yes
-ISLOWER        = 0x212E     ; [P0-B0] Test for 'a'-'z': NZ = yes
-FILLB          = 0x2136     ; [P0-B0] Fill B bytes at HL with A
-NEXTLINE       = 0x213B     ; [P0-B0]
-LINSRH_I       = 0x217A     ; [P0-B0] (028CH) Find line DE (or the next higher) in the current program
-PREVLINES      = 0x2232     ; [P0-B0] Shift the 3-entry history FE19H-FE21H, store IX / bank as newest
-ARRAYIND_I     = 0x2251     ; [P0-B0] (0259H) Get the address of an array element
-PEEKFF         = 0x22CC     ; [P0-B0] VARPEEK (HL); C if the byte is FFH
-MUL8           = 0x22D5     ; [P0-B0] Multiply A by B into HL
-EOSCHK_I       = 0x22E8     ; [P0-B0] (026EH) Test whether the element found by GETCDI ends the statement
-SERROR_I       = 0x2303     ; [P0-B0] (0271H) Record a BASIC error
-SELLBANK       = 0x2339     ; [P0-B0] Map logical bank A (b5-0) for address DE into page 2
-SELLBANKC      = 0x233C     ; [P0-B0] SELLBANK with C already = logical bank
-SELPG2B        = 0x2341     ; [P0-B0] Select the bank in A bits 6-4 in page 2
-SCONT_I        = 0x234C     ; [P0-B0] (024DH) Set the CONT address: BREAK address / line / block and banks
-SAVEBRK        = 0x2354     ; [P0-B0]
-LBSLOT         = 0x237A     ; [P0-B0] Get LBCUR with the TITLE slot (+1) in bits 7-6 -> A
-PRTBSTR0       = 0x238D     ; [P0-B0] Print a string with A = 0 (PRTBSTR)
-FINDCOLON      = 0x2391     ; [P0-B0]
-FILLDE         = 0x23B6     ; [P0-B0] Fill BC bytes at DE with A (via FILLCONT)
-NEXTITEM       = 0x23C2     ; [P0-B0]
-RETA1FE        = 0x240E     ; [P0-B0] Return HL = FE00H, A = 1, CY (ext)
-RETA1M2        = 0x2413     ; [P0-B0] Return HL - 2, A = 1, CY (ext)
-RETA1C         = 0x2415     ; [P0-B0] Return A = 1 with CY
-EOCHK3_I       = 0x2419     ; [P0-B0] (0265H) Test for a statement end at (HL): CR, ':' or ELSE
-CMPTOK_I       = 0x2431     ; [P0-B0] (029BH) Compare token DE with (HL)
-DIRMODE        = 0x243F     ; [P0-B0] Test for direct mode (CURLINE = 0, no program running): Z = yes
-SAVEBANK       = 0x2447     ; [P0-B0] Save port 31H at FE61H
-RESTBANK       = 0x244F     ; [P0-B0] Restore port 31H from FE61H
-SKIPQUOTE      = 0x2457     ; [P0-B0] Skip a "..." string in listing form, BC = its display length
-GOLINE1        = 0x2479     ; [P0-B0]
-GOLINE         = 0x2480     ; [P0-B0] Continue execution at the line at DE (ext)
-GOLINE3        = 0x2483     ; [P0-B0] GOLINE with DE already advanced
-GOSUBCHK       = 0x24A4     ; [P0-B0] Compare FOR and GOSUB stack pointers (A = 0FH, "stack overflow" code)
-PUSHGOSUB      = 0x24B3     ; [P0-B0]
-ITEMLEN        = 0x250B     ; [P0-B0] Get the length of the item at HL -> B
-COPYITEM       = 0x2535     ; [P0-B0]
-CURBLOCK       = 0x2558     ; [P0-B0] Get the logical start of the current program block -> DE, bank -> A
-BLOCKCONT      = 0x2567     ; [P0-B0] Follow a 0000H continuation mark at (DE) to the next bank, 8000H
-RESTBRK        = 0x2584     ; [P0-B0]
-RESTBRK2       = 0x258B     ; [P0-B0] Restore the saved execution position, bank from F1C8H (ext)
-HALFWIDTH      = 0x25AF     ; [P0-B0] Get the line width in characters (FE18H / 2) -> A
-NUMFIT         = 0x25B5     ; [P0-B0] Fit a number for output with USING / E-notation (ext)
-STRLEN0        = 0x263C     ; [P0-B0] Get the length of the 0-terminated string at HL -> C
-RJUSTCOL       = 0x2648     ; [P0-B0] Get the start column for right-aligned output (numbers only) -> D
-PRTXX          = 0x2659     ; [P0-B0]
-PRINTWAIT      = 0x26C3     ; [P0-B0]
-PRTWAIT2       = 0x26D8     ; [P0-B0] Wait the PRINT WAIT time or for ENTER (ext)
-ZONECOL        = 0x26FD     ; [P0-B0] Get the output column for the next PRINT item -> D
-GETPCSR        = 0x2776     ; [P0-B0] Get the saved PRINT cursor (F875H / FE5AH) -> D/E
-SETPCSR        = 0x277F     ; [P0-B0] Save D/E (FFH = keep) as the PRINT cursor and move the cursor there
-PRTBSAVE       = 0x2793     ; [P0-B0] Print the string, remember the cursor position
-GETJUMPTGT     = 0x27A7     ; [P0-B0]
-ERR01          = 0x288C     ; [P0-B0] Error exits of GETJUMPTGT: A = error number, HL = error position, SERROR_I records
-PRT1500        = 0x28AA     ; [P0-B0]
-PRT1500COL     = 0x28F9     ; [P0-B0] Get the start column for right-aligned numbers in MODE 1
-MUL6           = 0x2947     ; [P0-B0] Multiply A by 6 (dots per character)
-USINGSTR       = 0x294E     ; [P0-B0] Apply USING & width to the string in XX (pad with blanks)
-FMTXX          = 0x2975     ; [P0-B0]
-TOFB60         = 0x29B2     ; [P0-B0] Copy C bytes from HL to FB60H, 0-terminated; DE = FB60H
-DSPLINES       = 0x29C4     ; [P0-B0] Get the number of display lines (3, or 1 when FE42H.2) -> B
-VARADR_I       = 0x29D0     ; [P0-B0] Find a variable by name D / E
-VARNAME_I      = 0x2A25     ; [P0-B0] Parse a variable name at HL into D / E
-FIXVARCHK      = 0x2AFF     ; [P0-B0] Get the address of @(n) / fixed variable n (1-26) -> HL, else error
-FIXVAR         = 0x2B17     ; [P0-B0] Get the address of fixed variable B (1 = A ... 26 = Z) -> HL
-VARPEEK_I      = 0x2B3E     ; [P0-B0] Read the byte at logical address HL into A
-VARPOKE_I      = 0x2B5A     ; [P0-B0] Write A to logical address HL
-VARALLOC       = 0x2B7C     ; [P0-B0] Move VARPTR down to DE (C = no room) and zero the new space
-VARGETXX       = 0x2BAB     ; [P0-B0] Copy 8 bytes from logical address HL into XX
-VARGET_I       = 0x2BB0     ; [P0-B0] (02A4H) Copy B bytes from logical address HL to DE
-VARLETXX       = 0x2C22     ; [P0-B0] Copy 8 bytes from XX to logical address DE
-VARLET2_I      = 0x2C27     ; [P0-B0] (02ADH) Copy B bytes from HL to logical address DE
-LFILL          = 0x2C7D     ; [P0-B0] Fill BC bytes at logical address HL with A
-FORCHK         = 0x2CF9     ; [P0-B0] Check that the FOR stack is empty (else CY, A = 6DH); clear INTFLG b7-5
-CLRVARS        = 0x2D0B     ; [P0-B0]
-VARLET_I       = 0x2D34     ; [P0-B0] (02A1H) Store XX into the variable whose address is in DE
-VARPAR_I       = 0x2D78     ; [P0-B0] (0289H) Get the data address of the variable reference at (HL)
-EXPREX_I       = 0x2E83     ; [P0-B0] EXPRESSION EVALUATOR
-EXPRESS_I      = 0x2EA3     ; [P0-B0] (0274H) Evaluate the complete expression at (HL) into XX (EXPRESS)
-EVSYNJP        = 0x2EFF     ; [P0-B0] Unreferenced: jump to EVSYNERR
-RETNC          = 0x2F7F     ; [P0-B0] Unreferenced: return NC
-EVPUSHOP       = 0x2F81     ; [P0-B0] Push the operator FE36H / FE37H, continue with the next element
-EVERR          = 0x2F87     ; [P0-B0] Evaluator error exit: HL := text pointer, PROCPTR := HL, CY, A = error
-EVINIT         = 0x2F8F     ; [P0-B0] Initialise the evaluator; C with A = 0EH if the stacks collide
-EVOPND         = 0x2FB1     ; [P0-B0] Reduce one pending operator
-EVUNARY        = 0x2FD7     ; [P0-B0] Pop the operator on top of the operator stack and apply it (result in XX)
-EVUNARY2       = 0x2FDB     ; [P0-B0] Unary + / - (852BH / 852DH)
-OPTAB          = 0x3043     ; [P0-B0] Map operator entry DE (D = priority, E = code) to an operator index
-EVARITH        = 0x3098     ; [P0-B0] Apply an arithmetic operator
-EVCOMPARE      = 0x30DF     ; [P0-B0] Apply a relational operator: CMPNUM or CMPSTR
-EVFUNCARG      = 0x3110     ; [P0-B0] Evaluate function arguments until the operator priority drops
-EVSYNERR       = 0x3158     ; [P0-B0] Evaluator syntax error exits (error 1): drops the return address and the saved text
-EVCLOSE        = 0x3160     ; [P0-B0] Reduce the stacks at ')' / ',' / end
-EVPUSHXX       = 0x31DC     ; [P0-B0] Push XX on the operand stack
-EVPUSHOPR      = 0x3207     ; [P0-B0] Push the operator FE36H/FE37H on the operator stack
-EVPOPOPR       = 0x3232     ; [P0-B0] Drop the top operator
-EVTOPOPR       = 0x323E     ; [P0-B0] Get the top operator -> HL (C / error when empty)
-EVOPREMPTY     = 0x3252     ; [P0-B0] Test whether the operator stack is empty: Z = yes
-EVPOPXX        = 0x325C     ; [P0-B0] Pop an operand into XX (A = 1 string, 0 number)
-EVPOPDE        = 0x325F     ; [P0-B0] Pop an operand into (DE)
-ISVARCODE      = 0x3291     ; [P0-B0] Test for a variable reference on the operator stack
-EVVARVAL       = 0x329B     ; [P0-B0] Get the value of the variable named by the operator entry
-EVPOPINT       = 0x32D4     ; [P0-B0] Pop an operand as integer -> DE
-EVARRAY        = 0x3301     ; [P0-B0] Get an array element: pop the indices, ARRAYIND
-ROUNDXX        = 0x3332     ; [P0-B0] Round the 12-digit BCD number in XX to 10 digits
-EVFUNC         = 0x3370     ; [P0-B0] Call a BASIC function handler (a function with an argument)
-EVFUNCRET      = 0x33D1     ; [P0-B0] Restore ports 3DH/31H after a function handler, keeping AF
-LOADPI         = 0x33DF     ; [P0-B0] Load PI into XX
-EVELEM         = 0x33F9     ; [P0-B0] Parse one element of an expression at (DE) (A = its first character)
-EVSIGN         = 0x34D7     ; [P0-B0] '+' / '-': prefix sign or binary operator
-EVSTRING       = 0x3530     ; [P0-B0] String constant "..."
-EVRELOP        = 0x355D     ; [P0-B0] Relational operator < > = (and <> <= >=)
-EVVARIABLE     = 0x35A4     ; [P0-B0] Variable name
-EVMULOP        = 0x360E     ; [P0-B0] Operator * / \ ^ (priorities 84H, 84H, 83H, 86H), kind 3
-EVSQR          = 0x363B     ; [P0-B0] '[' = SQR: function token F16BH, kind 4
-EVLPAREN       = 0x3655     ; [P0-B0] '(' : operator entry 20xxH, nesting depth + 1, kind 0
-EVRPAREN       = 0x3672     ; [P0-B0] ')' : operator entry 10xxH, nesting depth - 1, kind 5
-EVPI           = 0x368F     ; [P0-B0] ']' = PI: value into XX, kind 1
-EVHEX          = 0x36A4     ; [P0-B0] '&' hex constant: HEXNUM -> unsigned integer -> BCD in XX, kind 1
-EVFUNCTOK      = 0x36C2     ; [P0-B0] Function token (E0H-FFH lead byte): EVOPER := token, kind 4
-EVCMDFUNC      = 0x36DA     ; [P0-B0] Call a command-type function (TIME$ etc.) through its handler
-EVCMDRET       = 0x372E     ; [P0-B0] Return from a command-type function: ports and F88C restored, DE = PROCPTR
-EVANDOR        = 0x3747     ; [P0-B0] AND / OR / MOD (tokens F150H, F151H, F250H): binary operator, kind 3
-EVCOMMA        = 0x376F     ; [P0-B0] ',' separator: operator entry 602CH, kind 0
-EVEND          = 0x3785     ; [P0-B0] End of the expression: CR, ':', ';' or an ending keyword; kind 6
-STRTEMP        = 0x37AA     ; [P0-B0] Copy a string to the string buffer and describe it in XX
-TIMESTOK       = 0x37EC     ; [P0-B0] Test for a TIME$ ON / OFF / STOP statement: Z = yes
-CHKMSG_T       = 0x3805     ; [P0-B0] Jump into P1-B0:CHKMSG_I
-EDKEYIN_T      = 0x380B     ; [P0-B0] Jump into P1-B0:EDKEYIN
-AUTORUN_T      = 0x3811     ; [P0-B0] Jump into P1-B0:AUTORUN_I
-K_GOTO_T       = 0x3817     ; [P0-B0] Jump into P1-B0:K_GOTO
-K_PRINT_T      = 0x381D     ; [P0-B0] Jump into P1-B0:K_PRINT
-INPUT1_T       = 0x3823     ; [P0-B0] Jump into P1-B0:INPUT1_I
-PRTEND_T       = 0x3829     ; [P0-B0] Jump into P1-B0:PRTEND
-INPUTWAIT_T    = 0x382F     ; [P0-B0] Jump into P1-B0:INPUTWAIT
-JPB0HI         = 0x3833     ; [P0-B0] Jump to the target (HL, on the stack) with page 1 = bank 0
-RSVCOPYIN_T    = 0x383D     ; [P0-B0] Call into P1-B0:RSVCOPYIN
-RESCA_T        = 0x3844     ; [P0-B0] Call into P1-B0:RESCA_I
-LINLIST_T      = 0x384B     ; [P0-B0] Call into P1-B0:LINLIST_I
-TOKENIZE_T     = 0x3852     ; [P0-B0] Call into P1-B0:TOKENIZE_I
-MODKEY_T       = 0x3859     ; [P0-B0] Call into P1-B0:MODKEY
-ALARMSHOW_T    = 0x3860     ; [P0-B0] Call into P1-B0:ALARMSHOW
-TRONSHOWLN_T   = 0x3867     ; [P0-B0] Call into P1-B0:TRONSHOWLN; unreferenced
-CALLB0HI       = 0x386C     ; [P0-B0] Call the target with page 1 = bank 0; port 31H saved at FE62H
-CALLRETSET     = 0x3877     ; [P0-B0] Plant B0CALLRET as the target's return address
-CONTGO_T       = 0x3887     ; [P0-B0] Jump into B3b:CONTGO (slot 40C6H); FE0CH := 1, TRONMODE := 3 first
-INPUTFILE_T    = 0x3897     ; [P0-B0] Jump into B3b:INPUTFILE (slot 4096H)
-PRINTFILE_T    = 0x389D     ; [P0-B0] Jump into B3b:PRINTFILE (slot 4093H)
-JPB3BX         = 0x38A1     ; [P0-B0] Jump to the target with page 1 = bank 3b
-CLOSEALL_T     = 0x38B3     ; [P0-B0] Call into B3b:CLOSEALL (slot 40B7H)
-NEXTLINEB_T    = 0x38BA     ; [P0-B0] Call into B3b:NEXTLINEB (slot 40BDH); target of the undocumented jump-table entry 02EEH
-NEWSLOTA_T     = 0x38C1     ; [P0-B0] Call into B3b:NEWSLOTA (slot 40C0H)
-NEWRSV_T       = 0x38C8     ; [P0-B0] Call into B3b:NEWRSV (slot 40C3H)
-FGETC_T        = 0x38CF     ; [P0-B0] Call into B3b:FGETC (slot 4015H)
-MODHDRSET_T    = 0x38D6     ; [P0-B0] Call into B3b:MODHDRSET (slot 40D8H)
-CALLB3BX       = 0x38DB     ; [P0-B0] Call the target in bank 3b; port 31H saved at FE62H
-B0CALLRET      = 0x38F0     ; [P0-B0] Restore port 31H from FE62H (return path of the CALL trampolines)
-SLIST_I        = 0x38FF     ; [P0-B0] (0286H) Set the LIST / execution start to the program start (PRGADR)
-DIRECT         = 0x391A     ; [P0-B0]
-DIRTIMECMD     = 0x394A     ; [P0-B0] Direct-mode TIME$/DATE$-type command with FE00H = HL (ext)
-GOHANDLER3B    = 0x39F7     ; [P0-B0] Enter a statement handler in its bank
-DIRDONE        = 0x3A05     ; [P0-B0] Finish a direct command: AUTO / LIST follow-ups, then the prompt
-ERR1A          = 0x3A6B     ; [P0-B0] Statement not allowed here / not a command
-DIRERROR       = 0x3A72     ; [P0-B0] Report an error in direct mode
-RUNSTMT        = 0x3A98     ; [P0-B0] Start executing at FE00H
-RUNNEXTTITLE   = 0x3AA1     ; [P0-B0] Set TITLE and continue the statement loop at FE00H (ext)
-NEXTSTMT       = 0x3AAE     ; [P0-B0] Statement loop: return point of every statement handler
-STMTINT        = 0x3AF4     ; [P0-B0] BASIC interrupts: ON TIMER / ON KEY ... GOSUB
-STMTTOKEN      = 0x3B75     ; [P0-B0] (02E5H) Run a statement whose command entry the caller already looked up
-STMTGO         = 0x3B9A     ; [P0-B0] Select the handler's bank in page 1, port 3DH := 0, enter the handler
-STMTTIME       = 0x3BB0     ; [P0-B0] Time token (TIME$, DATE$ ...) as a statement
-STMTTIME2      = 0x3BC2     ; [P0-B0] Execute a TIME$-type statement token
-ERR1B          = 0x3BD1     ; [P0-B0] Error exits of the statement decoder: A = error, CY, HL -> token start
-ENDPRG         = 0x3BD8     ; [P0-B0]
-RUNERROR       = 0x3BF0     ; [P0-B0] Handle error A while a program runs
-DIRERRPRT      = 0x3C4A     ; [P0-B0] Error in direct mode with B = error number: print it
-ONERRGO        = 0x3C58     ; [P0-B0] Continue at the ON ERROR line (BMODE.0 := 1)
-BREAKHIT       = 0x3C8D     ; [P0-B0] Handle the BREAK key while a program runs
-BREAKHIT2      = 0x3C93     ; [P0-B0] BREAKHIT after the BREAK OFF check
-BREAKHIT3      = 0x3C9C     ; [P0-B0] Print " BREAK IN line"
-SKIPLABEL      = 0x3CBA     ; [P0-B0] Skip a leading "label" (and ':'); C if the line ends there
-ERRTEXT        = 0x3CCA     ; [P0-B0] Build the text " ERROR nn " CR in XX
-NUMTEXT        = 0x3CDA     ; [P0-B0] Append number L, blank, CR at DE
-INTEXT         = 0x3CED     ; [P0-B0] Append "IN nnnnn" (line HL) at DE
-BINTDISP       = 0x3CFF     ; [P0-B0] Dispatch the BASIC interrupts
-BINTNEXT       = 0x3D9B     ; [P0-B0] Next interrupt source (B + 1); sources 8-15 use the second mask bytes
-BINTPUSH       = 0x3DB5     ; [P0-B0] Save the interrupt masks on the stack at F32CH (max 8)
-BUFCLR_I       = 0x3DDC     ; [P0-B0] (0268H) Clear the input buffer and the editor state FE0EH-FE17H
-SELB0B3        = 0x3DEA     ; [P0-B0] Select bank 0 in page 1, port 3DH := 04H (normal ROM select)
-TIMETOK        = 0x3DFA     ; [P0-B0]
-NEXTPOS        = 0x3E39     ; [P0-B0]
-NEXTPOS2       = 0x3E50     ; [P0-B0] NEXTPOS entry with Z = at CR (ext)
-SAVEPOS        = 0x3E7A     ; [P0-B0] Remember the execution position in F8A0H-F8A5H / F1C5H / F1C6H
-SAVEPOS2       = 0x3E80     ; [P0-B0]
-RESTPOS        = 0x3EA8     ; [P0-B0] Restore it (HL = processing pointer)
-BRKOFF         = 0x3EC4     ; [P0-B0] Clear the BREAK state, NZ if BREAK OFF (BMODE.1)
-PERPOLLFE      = 0x3ECD     ; [P0-B0] Poll the peripherals (PERPOLL0) with FE00H preserved
-NUMFIT2        = 0x3EDB     ; [P0-B0] Fit a number for USING: choice of method (continues NUMFIT)
-KEYGETTM       = 0x3EF2     ; [P0-B0] KEYGET unless a WAKE$ interrupt is pending
-EVOPRCMP       = 0x3EFC     ; [P0-B0] Compare the top operator with DE (expression evaluator)
-EVPOPINT2      = 0x3F04     ; [P0-B0] Finish EVPOPINT: BCD -> binary integer
-AUTONEXT       = 0x3F0E     ; [P0-B0]
-AUTOSHOW       = 0x3F2F     ; [P0-B0]
-AUTOOFF        = 0x3F5B     ; [P0-B0] Switch AUTO off (INTFLG.3 := 0), CY
-KEYDEF         = 0x3F62     ; [P0-B0]
-KEYDEFEND      = 0x3FA9     ; [P0-B0] Step to the end of the key text: one element at a time
-KEYDEFCLIP     = 0x3FAD     ; [P0-B0] Limit L to C4H
-KEYLABEL       = 0x3FB5     ; [P0-B0]
+RESETGO          = 0x0323     ; [P0-B0] Reset / power-on entry (from 0002H)
+RSTSAVE          = 0x0368     ; [P0-B0] Store the start cause in A and continue the boot
+PWROFF           = 0x04D8     ; [P0-B0] Switch the power off through the LH-5803
+RSTCONT          = 0x04E5     ; [P0-B0] Continues the reset after the JAPAN ROM check (D.0 = present)
+ROMAT80          = 0x06A1     ; [P0-B0] Test for ROM (MEMORYCHK = 3) at bank 0, 8000H: Z = yes
+ROMATDE          = 0x06A4     ; [P0-B0] Test for ROM at bank D, high byte E: Z = yes
+RAMAT80          = 0x06AA     ; [P0-B0] Test for RAM (MEMORYCHK = 1) at bank 0, 8000H: Z = yes
+RAMATDE          = 0x06AD     ; [P0-B0] Test for RAM at bank D, high byte E: Z = yes
+BOOTSYS0         = 0x06B3     ; [P0-B0] Start the system module in bank 0 page 2 if there is one
+BOOTSYSA         = 0x06B4     ; [P0-B0] Start the system module (type F2H) in bank A page 2
+EOCHKINT         = 0x06C1     ; [P0-B0] Get the write-protect state (C, from PASWPTST) or A = INTFLG b7-5 (ext)
+SETTITLE         = 0x06CB     ; [P0-B0] Set TITLE from the slot bits of the current logical bank
+ALLRESET         = 0x06DD     ; [P0-B0] ALL RESET: initialise the whole system work area
+VECINIT          = 0x072E     ; [P0-B0] Set the default vectors, character generator and key tables
+DELAY30K         = 0x076C     ; [P0-B0] Busy-wait, DE = 3000H loops (about 40 ms)
+WAITONUP         = 0x0775     ; [P0-B0] Wait until the ON/BREAK key is released, clear the LH-5811 IF latches
+SELJROM          = 0x077E     ; [P0-B0] Map the JAPAN (kanji) ROM: port 3DH = 02H, page 2 := bank 4
+CPCINIT          = 0x078C     ; [P0-B0] Program the TC8576 CPC
+PONFLAG          = 0x07AB     ; [P0-B0] Get A = 0 for a reset, 1 for a power-on (RSTCAUSE >= 2)
+ISSYSMOD         = 0x07B5     ; [P0-B0] Test for a system module in bank A (page 2): NC = yes
+SCANMODS         = 0x07C5     ; [P0-B0] Scan banks 1-7 at HL (4000H or 6000H) for ROM modules
+SIGCHK           = 0x07E6     ; [P0-B0] Test for the auto-power-off signature A5H x4 at ZZ: C = present
+SIGCLR           = 0x07FE     ; [P0-B0] Invalidate the power-off signature (FA08H := 0)
+LCDWAIT          = 0x0806     ; [P0-B0] Wait until neither HD61202 is busy (status b7 of ports 59H and 55H)
+LCDSETPG         = 0x0814     ; [P0-B0] HD61202: set page (X) address, A=page, C=port
+LCDSETY          = 0x0820     ; [P0-B0] HD61202: set Y (column) address, A=column, C=port
+INTHND           = 0x082C     ; [P0-B0] IM2 maskable interrupt handler (all sources)
+CALLMODS         = 0x0851     ; [P0-B0] Call entry L of every ROM module present (EXROMCAL, 0015H)
+CALLMODS1        = 0x0859     ; [P0-B0] Call (HL) in each bank whose bit is set in E
+JPHL             = 0x087D     ; [P0-B0] Jump to (HL)
+JPHLA_I          = 0x087E     ; [P0-B0] Jump to HL in bank A (001BH)
+BANKJUMP_I       = 0x088A     ; [P0-B0] Jump to HL' in bank A' (BANKJUMP, 019CH)
+ROMSELN          = 0x08A5     ; [P0-B0] Select the normal bank 3 ROM (port 3DH := 04H), A preserved
+BANKCAL_I        = 0x08AF     ; [P0-B0] Call a routine in another bank (BANKCAL, RST 20H)
+BANKCALL_I       = 0x08BC     ; [P0-B0] Call HL' in bank A' (BANKCALL, 019FH)
+BANKCALL2        = 0x08BE     ; [P0-B0] BANKCALL with A = bank, HL = target, the callee's registers in the other set
+BCRET            = 0x08DB     ; [P0-B0] Return path of BANKCALL: restore ports 3DH and 31H (BCRESTORE)
+BMODEL           = 0x08DE     ; [P0-B0] Get the port 3DH value for a handler at page 80H (BANKMODE variant)
+BANKSET_I        = 0x08E7     ; [P0-B0] Select bank A in page B (BANKSET, 0190H)
+PAGEBITS         = 0x08F3     ; [P0-B0] Get the port-31H bits for bank A in the page of H (b7-6)
+BANKBITS         = 0x0900     ; [P0-B0] Get the port-31H bits for bank A in page B (0-3)
+MEMORYCHK_I      = 0x091F     ; [P0-B0] Test for memory at bank D, high byte E (MEMORYCHK, 018DH)
+MCSEL            = 0x09BE     ; [P0-B0] Map bank A at the page of H (1 or 2)
+MCSAVE           = 0x09CE     ; [P0-B0] Push the 8 bytes at H00H..H07H (below the return address)
+MCPAT            = 0x09DF     ; [P0-B0] Write 05H,15H,...,75H to H00H..H07H
+MCTEST           = 0x09EA     ; [P0-B0] Test whether H00H..H07H hold the test pattern: NC = yes
+MCREST           = 0x09FC     ; [P0-B0] Restore the 8 bytes saved by MCSAVE
+MCCMP            = 0x0A0B     ; [P0-B0] Compare with the bytes saved by MCSAVE and drop them
+BANKREAD_I       = 0x0A31     ; [P0-B0] Get the current bank of page B (BANKREAD, 0193H)
+SLOT1MAP_I       = 0x0A4D     ; [P0-B0] Map slot 1b also at 4000H-7FFFH of bank 1 (SLOT1MAP, 0196H)
+SLOT2MAP_I       = 0x0A6D     ; [P0-B0] Map slot II also into bank 1 (SLOT2MAP, 0199H)
+BANKJP_I         = 0x0A92     ; [P0-B0] Jump into another bank and back (BANKJP, RST 18H)
+BJPRET           = 0x0AE4     ; [P0-B0] Return trampoline pushed by BANKJP (restores ports 31H/3DH)
+BANKCPY_I        = 0x0AF9     ; [P0-B0] Copy C bytes from HL to DE with port 31H := B (BANKCPY, 01B1H)
+POFF_I           = 0x0B07     ; [P0-B0] Switch off (POFF, 01EAH): OFF key / POWER OFF
+PAOFF_I          = 0x0B46     ; [P0-B0] Auto power-off with every register preserved (PAOFF, 01EDH)
+APO_I            = 0x0B66     ; [P0-B0] Auto power-off (APO, 0005H)
+APORESUME        = 0x0BBD     ; [P0-B0] Resume after auto power-off
+RETONLY2         = 0x0BE1     ; [P0-B0] Return at once (dummy hook)
+BANKPEEK_I       = 0x0BE2     ; [P0-B0] Read (HL) in bank C (BANKPEEK, 0235H); BANKPOKE (0238H) writes A
+BANKPOKE_I       = 0x0BE9     ; [P0-B0] Writes A to (HL) in bank C (BANKPOKE, 0238H)
+SELBANKC         = 0x0BF2     ; [P0-B0] Select bank C for the page of HL
+BASBOOT          = 0x0C04     ; [P0-B0] default boot vector (F0DC/F0DD = bank 0, 0C04H): BASIC cold/warm start
+BOOTAUTO         = 0x0D67     ; [P0-B0] Boot without problems: WAKE$ strings, AUTORUN.BAS, ARUN programs, or plain BASIC
+BASREADY         = 0x0EB8     ; [P0-B0] Reset LIST pointer + BASIC parameters, enter command mode (RESCA)
+PC15ADR          = 0x0EC2     ; [P0-B0] Convert a PC-1500 style pointer in HL to a Z-80 address
+PUTCHC           = 0x0ECA     ; [P0-B0] Store C at (DE), DE+1
+CLRPRGMEM        = 0x0ECF     ; [P0-B0] ALL RESET: fill all S0 program memory with FFH, then reset system RAM
+BOOTLOADAR       = 0x0F11     ; [P0-B0] AUTORUN.BAS found: status symbols, then back to BASIC
+FILLHL           = 0x0F1E     ; [P0-B0] Fill DE-HL bytes at HL with C
+PRGMODSEL        = 0x0F2A     ; [P0-B0] Set F860H-F863H to the descriptor of the S1/S2 program module
+PRGMODS1         = 0x0F4E     ; [P0-B0]
+PRGMODS2         = 0x0F54     ; [P0-B0]
+SYMDEFLT         = 0x0F74     ; [P0-B0] Set the default status-line symbols
+SYMSET2          = 0x0F7D     ; [P0-B0] Set status symbol byte 0 to A and clear byte 2
+JPHL2            = 0x0F82     ; [P0-B0] Jump to (HL)
+ARUNCHK          = 0x0F83     ; [P0-B0] Test whether a program is non-empty and starts with ARUN
+SELADTBL         = 0x0F9F     ; [P0-B0] Select the bank of ADTBL entry A (bits 6-4) in page 2
+UIWAKE           = 0x0FB7     ; [P0-B0] default WAKE$ interrupt handler: set F127H.7
+UITIME           = 0x0FBD     ; [P0-B0] Default ON TIME$ interrupt handler: set F127H.6
+UIALARM          = 0x0FC3     ; [P0-B0] Default ALARM$ interrupt handler: set F127H.5 + F07AH.4
+RETONLY          = 0x0FCE     ; [P0-B0] Return at once
+PERPOLL0         = 0x0FCF     ; [P0-B0] Ask the attached peripherals whether they want attention (B = 0)
+PERPOLL1         = 0x0FD6     ; [P0-B0] Asks the peripherals whether they want attention, poll type B = 1
+POCLOS_I         = 0x101A     ; [P0-B0] (0035H) Close all files and switch off, unless POWER OFF is disabled
+BI2BCD_I         = 0x1027     ; [P0-B0] (024AH) Convert the integer in DE to BCD in XX
+INT2BCD          = 0x103D     ; [P0-B0] Convert unsigned integer DE to BCD in XX (1901H with page 1 = bank 0)
+INT2BCDNEG       = 0x1040     ; [P0-B0] Converts negative DE to BCD in XX for a CE-1600P caller
+SETMDSKSIZ_I     = 0x1051     ; [P0-B0] (01E4H) RAM-disk entries of the jump table (SETMDSKSIZ, WPCHK, INITMDSK)
+WPCHK_I          = 0x1055     ; [P0-B0] file IOCS 87H for RAM disk "S1"
+INITMDSK_I       = 0x1059     ; [P0-B0] file IOCS 83H for RAM disk "S1", C = slot
+FILE_I           = 0x105F     ; [P0-B0] (01DEH) File IOCS dispatcher
+GOHANDLER        = 0x10B0     ; [P0-B0] Enter (HL) with the caller's registers
+SETDMA           = 0x10B8     ; [P0-B0] IOCS 1AH SET DMA: store DE at FC46H
+FILEERR          = 0x10C3     ; [P0-B0] Report error 9BH: no module knows the device (A := 80H)
+BCRESTORE        = 0x10CA     ; [P0-B0] Restores ports 3DH and 31H from the stack and returns, A and F kept
+CMPNB            = 0x10D6     ; [P0-B0] Compare B bytes at (DE) with (HL): Z = equal
+COMM1500_I       = 0x10E3     ; [P0-B0] (01AEH) Execute a PC-1500 command (XCALL etc.)
+GOROM3B          = 0x1109     ; [P0-B0] Select bank 3b in page 1 and jump to 7E08H
+EXROMCOM_I       = 0x111A     ; [P0-B0] (02BFH) Find the handler of the command token DE (EXROMCOM)
+COMMADR_I        = 0x112F     ; [P0-B0] (02BCH) Find the handler of the command token DE, all modules enabled
+TOKEXIT          = 0x11B7     ; [P0-B0] Common exit: restores ports 31H and 3DH, A = attribute, C = handler bank
+TOKFIND          = 0x11D6     ; [P0-B0] Search a token in one token table
+EXROMBANK_I      = 0x11F3     ; [P0-B0] (02C2H) Select the next ROM module with a number >= C
+NEXTMOD          = 0x11FB     ; [P0-B0] Select the next ROM module >= C without resetting ROMBIT
+NEXTTOKT         = 0x1236     ; [P0-B0] Find the next module (from C) with a token table
+TOKLEN_I         = 0x1248     ; [P0-B0] (0062H) Get the keyword length of token DE, searched in all tables
+BANKMODE         = 0x1274     ; [P0-B0] Get the port 3DH value for a handler (A = its address high byte)
+TOK2ASC_I        = 0x127C     ; [P0-B0] (02B9H) Convert token DE to its keyword text
+TOKFAIL          = 0x12B9     ; [P0-B0] Restore ports 31H/3DH, CY = not found
+SKIPLINE         = 0x12C5     ; [P0-B0] Move DE to the next program line
+LINSRHREL_I      = 0x12E1     ; [P0-B0] (02C8H) Find line BC for GOTO / GOSUB
+LINSRH2_I        = 0x1325     ; [P0-B0] (02C5H) Find line BC (or the next higher) from DE in logical bank L
+LBSCH2_I         = 0x136A     ; [P0-B0] (02D1H) Find the label (HL), length BC, only in the TITLE slot
+LABINBANK        = 0x13A9     ; [P0-B0] Search the label at F3DBH from DE in logical bank C
+LABCOPY          = 0x13E9     ; [P0-B0] Copy the label (HL), BC chars, to F3DBH, 0-terminated
+LINELABEL        = 0x13F5     ; [P0-B0] Test whether the line at HL starts with the label "..." held at F3DBH
+LABCMP           = 0x1414     ; [P0-B0] Compare (HL) with F3DBH up to the closing '"' or CR: C = equal
+SRCHTITLE        = 0x1432     ; [P0-B0] Search the TITLE slot (SRCHSLOT := TITLE)
+LABSCH_I         = 0x1439     ; [P0-B0] (02CEH) Find label (HL), length BC, in S2, S1 and S0 in turn
+SETSRCH          = 0x1478     ; [P0-B0] Set the search start: LBSRCH := C, SRCHTOP := DE (hi^80H, lo)
+SLOTPRG          = 0x1489     ; [P0-B0] Get the program start of slot A (0/1/2)
+NEXTSBANK        = 0x14C2     ; [P0-B0] Advance to the next bank of the slot's program (C = more to search)
+SLOTENDBK        = 0x14E9     ; [P0-B0] Get the last bank index of the searched slot -> A
+SLOTEND          = 0x1500     ; [P0-B0] Get the program end address of the searched slot -> HL
+SELPG2           = 0x151C     ; [P0-B0] Select the bank in A bits 6-4 in page 2
+TADCNV_I         = 0x1529     ; [P0-B0] (02D4H) Get the page-2 bank bits of logical bank C for address DE
+TADNOSW          = 0x1551     ; [P0-B0] Returns CY: no switching needed or bank empty
+LOGADR_I         = 0x1553     ; [P0-B0] (02D7H) Convert logical address DE to physical address and bank bits
+LOGEND_I         = 0x157C     ; [P0-B0] (02DAH) Get the logical address of the BASIC program end
+EXCOMMEXE_I      = 0x15A8     ; [P0-B0] (02CBH) Execute the command token CMDTOK (F35FH) through the ROM modules
+EXCMDRET         = 0x15F2     ; [P0-B0] Return point of a module command handler
+EXCMDERR         = 0x15F8     ; [P0-B0] Error exit of a command handler: ports restored, CY, A = error code
+EXCMDOK          = 0x1603     ; [P0-B0] Good exit of a command handler: ports restored, NC, A = 0
+EXCMD1500        = 0x160E     ; [P0-B0] No module (left) handles the token: E858H COM$ / E859H INSTAT go to FUNC,
+SET3D_HL         = 0x1636     ; [P0-B0] Set port 3DH to A and load HL from EXCMDPTR
+RAMODSET_I       = 0x163F     ; [P0-B0] (02FAH) Set the system addresses of the RAM modules
+PC15MAPCLR       = 0x1662     ; [P0-B0] Reset the PC-1500 program descriptor: F860H-F862H := FFH, F863H := S0 base
+PC15MAP          = 0x1676     ; [P0-B0] Choose the program area the LH-5803 sees in MODE 1
+PC15MAPMOD       = 0x168C     ; [P0-B0] S0 is in internal RAM: take a one-bank program module from S1, else S2
+ADTBLONE         = 0x16D1     ; [P0-B0] Keep only ADTBL entry A, clear the rest
+PC15MAPS0        = 0x16E2     ; [P0-B0] S0 is a RAM bank module: choose the program area for the view
+ADTBLCLR3        = 0x1729     ; [P0-B0] Clear ADTBL entries 1-3
+ISMOD4           = 0x1733     ; [P0-B0] Test for a one-bank program module at entry 4 (HL -> xMTB): Z = yes
+PC15MAPSET       = 0x173B     ; [P0-B0] Copy descriptor HL of the chosen slot to F860H-F862H
+S2NOPRG          = 0x175A     ; [P0-B0] Mark S2 as holding no program (S2MTB := FFH)
+S1NOPRG          = 0x1760     ; [P0-B0] Mark S1 as holding no program (S1MTB := FFH)
+LPRTASTR2_I      = 0x1766     ; [P0-B0] (0300H) LPRINT through the CE-1600P (bank 4 402CH), keeps PROCPTR
+NOCE1600P        = 0x177A     ; [P0-B0] Report error 1BH: no CE-1600P
+ALLOFF2_I        = 0x177E     ; [P0-B0] (02FDH) CE-1600P "all off" / clean-up call (bank 4 4029H)
+HASCE1600P       = 0x1788     ; [P0-B0] Test for the CE-1600P ROM (bank 4 module at 4000H): NZ = present
+TOKFINDB6        = 0x178E     ; [P0-B0] Enable all modules, search DE in the built-in table (bank 6 B6DEH)
+TOKADDR          = 0x17A5     ; [P0-B0] Get the handler address of the entry TOKFIND found
+BCDBIN_I         = 0x17B0     ; [P0-B0] NUMBER CONVERSION, INTERPRETER HELPERS, VARIABLES
+ERR07            = 0x17BE     ; [P0-B0] Report error 07H: XX holds a string (CY)
+ERR13            = 0x17CE     ; [P0-B0] Report error 13H: value out of range (CY)
+BCD2INT          = 0x17D8     ; [P0-B0] Convert the mantissa digits at HL (exponent B) to DE: Z = value 0
+BCBINS_I         = 0x1814     ; [P0-B0] (0241H) Convert XX to a signed integer (-32768..32767)
+NEGDE            = 0x1848     ; [P0-B0] Negate DE
+MUL16            = 0x1850     ; [P0-B0] Multiply DE by BC into HL, C = overflow
+CMPFEFF          = 0x1868     ; [P0-B0] Compare DE with FEFFH (flags of FEFFH - DE, HL preserved)
+CMPHLDE          = 0x186E     ; [P0-B0] Compare HL with DE (flags of HL - DE, HL preserved)
+PRGEMPTY         = 0x1874     ; [P0-B0] Test whether the BASIC program area is empty: Z = yes
+PRGADR_I         = 0x188B     ; [P0-B0] (02F4H) Set the BASIC start / end addresses (FE3CH-FE41H) of TITLE
+PRGADRA          = 0x1895     ; [P0-B0] Set the BASIC start / end addresses of slot A (0 S0, 1 S1, 2 S2)
+CLRN             = 0x18E4     ; [P0-B0] Clear A bytes at HL
+EOCHK2_I         = 0x18EB     ; [P0-B0] (025CH/026BH) Test for a statement end at (HL): CR, ':' or ELSE (F283H)
+INT2BCD_I        = 0x1901     ; [P0-B0] Convert unsigned integer DE to a BCD number at XX
+INT2BCDHL        = 0x1904     ; [P0-B0] Converts unsigned integer DE to a BCD number in the register at HL
+ASC2NUM          = 0x1953     ; [P0-B0] Convert decimal text at HL ("123.45E-6") to a number in XX
+NUMOVFL          = 0x1A5C     ; [P0-B0] Report error 10H: exponent overflow
+BCDNIB           = 0x1A62     ; [P0-B0] Store one BCD digit (C counts nibbles)
+GETRESULT_I      = 0x1A70     ; [P0-B0] (0244H) Convert the number in XX to text at (DE), without USING
+CE150POLL        = 0x1A8D     ; [P0-B0] Poll the PC-1500 peripheral through RSLT150 (DE = 7BB0H)
+EXROMWK_I        = 0x1A9D     ; [P0-B0] (02DFH) Allocate DE bytes of work area for ROM module C
+GETRES2          = 0x1AA9     ; [P0-B0] Restore the USING state, copy the formatted text from YY to (DE)
+B0DISPATCH1      = 0x1AC1     ; [P0-B0] Continue in P1-B0 at 5EF4H (A <> 1), 5EFAH or 5F1CH (ext)
+PRTBUFFULL       = 0x1AD0     ; [P0-B0] Continuation of PRTBUF (jump from 26ADH): the row is full
+NUMFITTAIL       = 0x1AF3     ; [P0-B0] Tail of NUMFIT (jump from 25DBH): tests the length of the moved text
+ERSEOL           = 0x1B06     ; [P0-B0] Erase from the cursor to the end of the line (ext)
+SYMSETA2         = 0x1B0F     ; [P0-B0] Set status symbol byte B to A and clear byte 2
+STRPTRFIX        = 0x1B18     ; [P0-B0] Fix the string buffer pointer and select bank 3b
+ROM3BMIRROR      = 0x1B25     ; [P0-B0] Entry from BMODEL (08E3H): only A := 0 and PORT3D_M := 0
+EDREADY          = 0x1B2A     ; [P0-B0] Reset the editor, then enter BASIC command mode
+BRKSAVE          = 0x1B30     ; [P0-B0] Save the BREAK position (SAVEBRK) and clear FE67H.4 (ext)
+BRKREST          = 0x1B39     ; [P0-B0] Restore the BREAK position; with FE46H.3 also the PRINT cursor (ext)
+MULB1            = 0x1B48     ; [P0-B0] Multiply BC by B+1 into HL
+CALL3E39         = 0x1B56     ; [P0-B0] Call NEXTPOS with port 31H preserved (ext)
+LNTOKCHK         = 0x1B60     ; [P0-B0]
+XXISINT          = 0x1B85     ; [P0-B0] Test for the integer form of XX (XX+4 = B2H): C = no
+KANACHK          = 0x1B98     ; [P0-B0] Test whether A is the first byte of a two-byte character
+TOCASHDR         = 0x1BAF     ; [P0-B0] Copy BC bytes from HL to the cassette header buffer FB60H (DE = FB60H)
+SKIPSTMT         = 0x1BB7     ; [P0-B0]
+DATSKP_I         = 0x1BD6     ; [P0-B0] (0262H) Skip the rest of the statement from HL
+CALLVAR          = 0x1C0A     ; [P0-B0] Get the word at the address of variable (HL) into DE (ext)
+SYSRESET_I       = 0x1C18     ; [P0-B0] (023BH) Total reset of the BASIC system RAM
+SCA_I            = 0x1C49     ; [P0-B0] (0250H) The CA key: reset the run state, AUTO 10,10
+RESETTAIL        = 0x1C4C     ; [P0-B0] Common tail of SYSRESET_I and SCA_I
+RUNSET_I         = 0x1C60     ; [P0-B0] (0295H) Prepare the system addresses for RUN
+BASPARES_I       = 0x1C79     ; [P0-B0] (0312H) Set BASIC parameters after reset (then RUNSET3)
+RUNSET3          = 0x1C7C     ; [P0-B0] PRINT wait mode F871H := 3 (until ENTER) in MODE 0, 0 in MODE 1
+RUNSET4          = 0x1C89     ; [P0-B0] RUNSET tail from INTFLG := A
+RUNSET5          = 0x1C8D     ; [P0-B0] RUNSET tail: ON ERROR off, clear USING / error / interrupt state
+BASTACKRES_I     = 0x1CCD     ; [P0-B0] Empties the BASIC stacks (FORPTR := FF38H) and clears the error-routine flag
+PRGSTRT          = 0x1CF4     ; [P0-B0] Get the start of the active program
+WALKLIST         = 0x1D20     ; [P0-B0]
+INTSLOT          = 0x1D6A     ; [P0-B0]
+SLOTINFO         = 0x1D85     ; [P0-B0]
+WPTITLE          = 0x1DCC     ; [P0-B0]
+WPSLOT           = 0x1DD1     ; [P0-B0] Check write protection of slot A (1 / 2)
+INT2NUM          = 0x1DF0     ; [P0-B0] Convert a 16-bit integer in XX (XX+4 = B2H) to BCD in place
+INT2NUMHL        = 0x1DF3     ; [P0-B0] Convert a 16-bit integer in the register at HL (+4 = B2H) to BCD in place
+NEWLINE2         = 0x1E1C     ; [P0-B0]
+NEWLINE          = 0x1E20     ; [P0-B0] Editor: advance the cursor to the next line (ext)
+CLRINBUF         = 0x1E5F     ; [P0-B0] Fill the input buffer F21DH with CR (256 bytes)
+CLRFE10          = 0x1E70     ; [P0-B0] Clear FE10H-FE13H and FE05H
+PASWPTST_I       = 0x1E81     ; [P0-B0] (02F1H) Test whether the TITLE slot must not be written
+MODWP            = 0x1E8F     ; [P0-B0] Test whether the module in slot A (1/2) is write protected: C = yes
+FINDADT          = 0x1EB8     ; [P0-B0] Find the ADTBL entry whose slot bits (b1-0) = A -> HL
+SLOTSTAT         = 0x1EC7     ; [P0-B0] Get the status of slot A
+SELPRG           = 0x1EEF     ; [P0-B0] Make slot A (0 S0, 1 S1, 2 S2) the current program area
+ERR65            = 0x1F54     ; [P0-B0] Report error 101 (65H): the slot holds no program module
+HEX2DE           = 0x1F5C     ; [P0-B0]
+DESHL4           = 0x1F76     ; [P0-B0] Shift DE left by 4 bits
+HEXDIG           = 0x1F7D     ; [P0-B0] Convert hex digit A -> C (NC); CY = not a hex digit
+GETCDI_I         = 0x1F98     ; [P0-B0] (027DH) Classify the program / buffer element at (HL) and step over it
+LISTELEM         = 0x1FEC     ; [P0-B0] Convert the element at (HL) to printable form
+CTRLCHK          = 0x204F     ; [P0-B0] Test for a control character: C if A < 17H and not 07H/08H/0FH/10H
+INBCHRB          = 0x2060     ; [P0-B0]
+INBCHRA          = 0x2061     ; [P0-B0] Classify INBUF character A (ext)
+INBCHR           = 0x206A     ; [P0-B0] Classify the character at (HL) (ext)
+CHRCLASS         = 0x206B     ; [P0-B0] Classify character A (ext)
+ASCBIN_I         = 0x208C     ; [P0-B0] (023EH) Convert decimal digits at (HL) to an integer
+ASCBINIX         = 0x2096     ; [P0-B0] Convert decimal digits at (IX) to an integer in DE
+MUL10ADD         = 0x20B9     ; [P0-B0] Multiply DE by 10 and add A, C = overflow
+STRCNV_I         = 0x20D3     ; [P0-B0] (0283H) Convert unsigned integer HL to decimal text
+ISDIGIT          = 0x211B     ; [P0-B0] Test for '0'-'9': NZ (and C) = yes
+CLASSRET         = 0x2121     ; [P0-B0] Common end of ISDIGIT, ISUPPER and ISLOWER: CY = in range (NZ), else Z
+CLASSNO          = 0x2124     ; [P0-B0] Returns Z and NC: the character is not in the class
+ISUPPER          = 0x2126     ; [P0-B0] Test for 'A'-'Z': NZ = yes
+ISLOWER          = 0x212E     ; [P0-B0] Test for 'a'-'z': NZ = yes
+FILLB            = 0x2136     ; [P0-B0] Fill B bytes at HL with A
+NEXTLINE         = 0x213B     ; [P0-B0]
+LINSRH_I         = 0x217A     ; [P0-B0] (028CH) Find line DE (or the next higher) in the current program
+PREVLINES        = 0x2232     ; [P0-B0] Shift the 3-entry history FE19H-FE21H, store IX / bank as newest
+ARRAYIND_I       = 0x2251     ; [P0-B0] (0259H) Get the address of an array element
+PEEKFF           = 0x22CC     ; [P0-B0] VARPEEK (HL); C if the byte is FFH
+MUL8             = 0x22D5     ; [P0-B0] Multiply A by B into HL
+EOSCHK_I         = 0x22E8     ; [P0-B0] (026EH) Test whether the element found by GETCDI ends the statement
+SERROR_I         = 0x2303     ; [P0-B0] (0271H) Record a BASIC error
+SELLBANK         = 0x2339     ; [P0-B0] Map logical bank A (b5-0) for address DE into page 2
+SELLBANKC        = 0x233C     ; [P0-B0] SELLBANK with C already = logical bank
+SELPG2B          = 0x2341     ; [P0-B0] Select the bank in A bits 6-4 in page 2
+SCONT_I          = 0x234C     ; [P0-B0] (024DH) Set the CONT address: BREAK address / line / block and banks
+SAVEBRK          = 0x2354     ; [P0-B0] Saves the execution position for CONT, INTFLG.7 unchanged
+LBSLOT           = 0x237A     ; [P0-B0] Get LBCUR with the TITLE slot (+1) in bits 7-6 -> A
+PRTBSTR0         = 0x238D     ; [P0-B0] Print a string with A = 0 (PRTBSTR)
+FINDCOLON        = 0x2391     ; [P0-B0]
+FILLDE           = 0x23B6     ; [P0-B0] Fill BC bytes at DE with A (via FILLCONT)
+NEXTITEM         = 0x23C2     ; [P0-B0]
+RETA1FE          = 0x240E     ; [P0-B0] Return HL = FE00H, A = 1, CY (ext)
+RETA1M2          = 0x2413     ; [P0-B0] Return HL - 2, A = 1, CY (ext)
+RETA1C           = 0x2415     ; [P0-B0] Return A = 1 with CY
+EOCHK3_I         = 0x2419     ; [P0-B0] (0265H) Test for a statement end at (HL): CR, ':' or ELSE
+CMPTOK_I         = 0x2431     ; [P0-B0] (029BH) Compare token DE with (HL)
+DIRMODE          = 0x243F     ; [P0-B0] Test for direct mode (CURLINE = 0, no program running): Z = yes
+SAVEBANK         = 0x2447     ; [P0-B0] Save port 31H at FE61H
+RESTBANK         = 0x244F     ; [P0-B0] Restore port 31H from FE61H
+SKIPQUOTE        = 0x2457     ; [P0-B0] Skip a "..." string in listing form, BC = its display length
+GOLINE1          = 0x2479     ; [P0-B0]
+GOLINE           = 0x2480     ; [P0-B0] Continue execution at the line at DE (ext)
+GOLINE3          = 0x2483     ; [P0-B0] GOLINE with DE already advanced
+GOSUBCHK         = 0x24A4     ; [P0-B0] Compare FOR and GOSUB stack pointers (A = 0FH, "stack overflow" code)
+PUSHGOSUB        = 0x24B3     ; [P0-B0]
+ITEMLEN          = 0x250B     ; [P0-B0] Get the length of the item at HL -> B
+COPYITEM         = 0x2535     ; [P0-B0]
+CURBLOCK         = 0x2558     ; [P0-B0] Get the logical start of the current program block -> DE, bank -> A
+BLOCKCONT        = 0x2567     ; [P0-B0] Follow a 0000H continuation mark at (DE) to the next bank, 8000H
+RESTBRK          = 0x2584     ; [P0-B0]
+RESTBRK2         = 0x258B     ; [P0-B0] Restore the saved execution position, bank from F1C8H (ext)
+HALFWIDTH        = 0x25AF     ; [P0-B0] Get the line width in characters (FE18H / 2) -> A
+NUMFIT           = 0x25B5     ; [P0-B0] Fit a number for output with USING / E-notation (ext)
+NUMFIT_COPY      = 0x25CC     ; [P0-B0] Copies the number starting at the first non-blank
+NUMFIT_GIVEUP    = 0x25DE     ; [P0-B0] Gives up: uses the plain cut
+NUMFIT_LEAD      = 0x25E0     ; [P0-B0] Finds the end of the leading characters (< '0' and not '*')
+NUMFIT_CUT       = 0x2604     ; [P0-B0] Cuts a number to the half line width, keeping an exponent ("E+99")
+NUMFIT_OK        = 0x2633     ; [P0-B0] Returns from NUMFIT with NC: the number fits
+STRLEN0          = 0x263C     ; [P0-B0] Get the length of the 0-terminated string at HL -> C
+RJUSTCOL         = 0x2648     ; [P0-B0] Get the start column for right-aligned output (numbers only) -> D
+PRTXX            = 0x2659     ; [P0-B0]
+PRTBUF           = 0x2682     ; [P0-B0] Prints the text at FB60H, the common print loop of PRTXX
+PRTBUF_NEWLINE   = 0x26B0     ; [P0-B0] Editor line overflow: new line, print the rest
+PRTBUF_OVERFLOW  = 0x26B5     ; [P0-B0] Text ended while the editor line overflowed: mark it
+PRINTWAIT        = 0x26C3     ; [P0-B0]
+PRTWAIT2         = 0x26D8     ; [P0-B0] Wait the PRINT WAIT time or for ENTER (ext)
+ZONECOL          = 0x26FD     ; [P0-B0] Get the output column for the next PRINT item -> D
+GETPCSR          = 0x2776     ; [P0-B0] Get the saved PRINT cursor (F875H / FE5AH) -> D/E
+SETPCSR          = 0x277F     ; [P0-B0] Save D/E (FFH = keep) as the PRINT cursor and move the cursor there
+PRTBSAVE         = 0x2793     ; [P0-B0] Print the string, remember the cursor position
+GETJUMPTGT       = 0x27A7     ; [P0-B0]
+ERR01            = 0x288C     ; [P0-B0] Error exit of GETJUMPTGT: error 1, nothing given
+ERR0B            = 0x2890     ; [P0-B0] Error exit of GETJUMPTGT: error 11, line or label not found
+ERR13B           = 0x2898     ; [P0-B0] Error exit of GETJUMPTGT: error 19, bad number
+ERR70            = 0x28A0     ; [P0-B0] Error exit of GETJUMPTGT: error 112, label too long
+JTGTERR          = 0x28A2     ; [P0-B0] Records error A for GETJUMPTGT and returns with CY
+JTGTRET          = 0x28A6     ; [P0-B0] Returns from GETJUMPTGT with HL := H'L'
+PRT1500          = 0x28AA     ; [P0-B0]
+PRT1500COL       = 0x28F9     ; [P0-B0] Get the start column for right-aligned numbers in MODE 1
+MUL6             = 0x2947     ; [P0-B0] Multiply A by 6 (dots per character)
+USINGSTR         = 0x294E     ; [P0-B0] Apply USING & width to the string in XX (pad with blanks)
+FMTXX            = 0x2975     ; [P0-B0]
+TOFB60           = 0x29B2     ; [P0-B0] Copy C bytes from HL to FB60H, 0-terminated; DE = FB60H
+DSPLINES         = 0x29C4     ; [P0-B0] Get the number of display lines (3, or 1 when FE42H.2) -> B
+VARADR_I         = 0x29D0     ; [P0-B0] Find a variable by name D / E
+VARNAME_I        = 0x2A25     ; [P0-B0] Parse a variable name at HL into D / E
+FIXVARCHK        = 0x2AFF     ; [P0-B0] Get the address of @(n) / fixed variable n (1-26) -> HL, else error
+FIXVAR           = 0x2B17     ; [P0-B0] Get the address of fixed variable B (1 = A ... 26 = Z) -> HL
+VARPEEK_I        = 0x2B3E     ; [P0-B0] Read the byte at logical address HL into A
+VARPOKE_I        = 0x2B5A     ; [P0-B0] Write A to logical address HL
+VARALLOC         = 0x2B7C     ; [P0-B0] Move VARPTR down to DE (C = no room) and zero the new space
+VARGETXX         = 0x2BAB     ; [P0-B0] Copy 8 bytes from logical address HL into XX
+VARGET_I         = 0x2BB0     ; [P0-B0] (02A4H) Copy B bytes from logical address HL to DE
+VARCOPY_DIRECT   = 0x2BBD     ; [P0-B0] Copies B bytes in common RAM, exit of VARGET_I and VARLET2_I
+VARCOPY_RET      = 0x2BC2     ; [P0-B0] Restores the registers for VARGET_I and VARLET2_I
+VARCOPY_NEXTBANK = 0x2C07     ; [P0-B0] Maps the next bank and copies the rest for VARGET_I and VARLET2_I
+VARCOPY_ONE      = 0x2C15     ; [P0-B0] Copies all bytes in one piece for VARGET_I and VARLET2_I
+VARLETXX         = 0x2C22     ; [P0-B0] Copy 8 bytes from XX to logical address DE
+VARLET2_I        = 0x2C27     ; [P0-B0] (02ADH) Copy B bytes from HL to logical address DE
+LFILL            = 0x2C7D     ; [P0-B0] Fill BC bytes at logical address HL with A
+FORCHK           = 0x2CF9     ; [P0-B0] Check that the FOR stack is empty (else CY, A = 6DH); clear INTFLG b7-5
+CLRVARS          = 0x2D0B     ; [P0-B0]
+VARLET_I         = 0x2D34     ; [P0-B0] (02A1H) Store XX into the variable whose address is in DE
+VARPAR_I         = 0x2D78     ; [P0-B0] (0289H) Get the data address of the variable reference at (HL)
+ERR13C           = 0x2E7B     ; [P0-B0] Error exit of VARPAR_I: error 19, bad subscript
+EXPREX_I         = 0x2E83     ; [P0-B0] EXPRESSION EVALUATOR
+EXPRESS_I        = 0x2EA3     ; [P0-B0] (0274H) Evaluate the complete expression at (HL) into XX (EXPRESS)
+EVLOOP           = 0x2EB4     ; [P0-B0] Main loop of the expression evaluation
+EVREDCOMMA       = 0x2EF9     ; [P0-B0] Comma: reduces everything above it
+EVSYNJP          = 0x2EFF     ; [P0-B0] Unreferenced: jump to EVSYNERR
+EVFINISH         = 0x2F1F     ; [P0-B0] Closes at ')', end or top-level ',': reduces, pushes the value
+EVNEXT           = 0x2F30     ; [P0-B0] Continues the evaluation after a reduction or finishes it
+RETNC            = 0x2F7F     ; [P0-B0] Unreferenced: return NC
+EVPUSHOP         = 0x2F81     ; [P0-B0] Push the operator FE36H / FE37H, continue with the next element
+EVERR            = 0x2F87     ; [P0-B0] Evaluator error exit: HL := text pointer, PROCPTR := HL, CY, A = error
+EVERRHL          = 0x2F88     ; [P0-B0] Evaluator error exit with HL = error position, A = error code
+EVRET            = 0x2F89     ; [P0-B0] Evaluator exit: PROCPTR := HL, restores BC and DE
+EVINIT           = 0x2F8F     ; [P0-B0] Initialise the evaluator; C with A = 0EH if the stacks collide
+EVOPND           = 0x2FB1     ; [P0-B0] Reduce one pending operator
+EVUNARY          = 0x2FD7     ; [P0-B0] Pop the operator on top of the operator stack and apply it (result in XX)
+EVUNARY2         = 0x2FDB     ; [P0-B0] Unary + / - (852BH / 852DH)
+OPTAB            = 0x3043     ; [P0-B0] Map operator entry DE (D = priority, E = code) to an operator index
+EVARITH          = 0x3098     ; [P0-B0] Apply an arithmetic operator
+EVPOPERR         = 0x30DC     ; [P0-B0] Error exit of EVARITH and EVCOMPARE: drops a saved word, CY
+EVCOMPARE        = 0x30DF     ; [P0-B0] Apply a relational operator: CMPNUM or CMPSTR
+EVFUNCARG        = 0x3110     ; [P0-B0] Evaluate function arguments until the operator priority drops
+EVSYNERR         = 0x3158     ; [P0-B0] Evaluator syntax error exit (error 1)
+EVSYNPOP         = 0x3159     ; [P0-B0] Evaluator syntax error exit, return address already dropped
+EVSYNERR2        = 0x315A     ; [P0-B0] Evaluator syntax error exit, stack already clean: DE-1 = position
+EVCLOSE          = 0x3160     ; [P0-B0] Reduce the stacks at ')' / ',' / end
+EVPUSHXX         = 0x31DC     ; [P0-B0] Push XX on the operand stack
+ERR0E            = 0x3203     ; [P0-B0] Error exit of the stack pushes: error 14, stacks collide
+EVPUSHOPR        = 0x3207     ; [P0-B0] Push the operator FE36H/FE37H on the operator stack
+EVPOPOPR         = 0x3232     ; [P0-B0] Drop the top operator
+EVTOPOPR         = 0x323E     ; [P0-B0] Get the top operator -> HL (C / error when empty)
+EVOPREMPTY       = 0x3252     ; [P0-B0] Test whether the operator stack is empty: Z = yes
+EVPOPXX          = 0x325C     ; [P0-B0] Pop an operand into XX (A = 1 string, 0 number)
+EVPOPDE          = 0x325F     ; [P0-B0] Pop an operand into (DE)
+ISVARCODE        = 0x3291     ; [P0-B0] Test for a variable reference on the operator stack
+EVVARVAL         = 0x329B     ; [P0-B0] Get the value of the variable named by the operator entry
+EVPOPINT         = 0x32D4     ; [P0-B0] Pop an operand as integer -> DE
+EVFIXVAR         = 0x32DF     ; [P0-B0] Gets the value of the fixed variable @(n)
+EVRETCY          = 0x32FF     ; [P0-B0] Shared error exit: CY, A = error code
+EVARRAY          = 0x3301     ; [P0-B0] Get an array element: pop the indices, ARRAYIND
+ROUNDXX          = 0x3332     ; [P0-B0] Round the 12-digit BCD number in XX to 10 digits
+EVFUNC           = 0x3370     ; [P0-B0] Call a BASIC function handler (a function with an argument)
+EVFUNC2          = 0x337A     ; [P0-B0] Calls the handler of function token DE, argument in XX
+EVFUNCRET        = 0x33D1     ; [P0-B0] Restore ports 3DH/31H after a function handler, keeping AF
+LOADPI           = 0x33DF     ; [P0-B0] Load PI into XX
+EVELEM           = 0x33F9     ; [P0-B0] Parse one element of an expression at (DE) (A = its first character)
+EVSIGN           = 0x34D7     ; [P0-B0] '+' / '-': prefix sign or binary operator
+EVSTRING         = 0x3530     ; [P0-B0] String constant "..."
+EVRELOP          = 0x355D     ; [P0-B0] Relational operator < > = (and <> <= >=)
+EVVARIABLE       = 0x35A4     ; [P0-B0] Variable name
+EVMULOP          = 0x360E     ; [P0-B0] Operator * / \ ^ (priorities 84H, 84H, 83H, 86H), kind 3
+EVSQR            = 0x363B     ; [P0-B0] '[' = SQR: function token F16BH, kind 4
+EVLPAREN         = 0x3655     ; [P0-B0] '(' : operator entry 20xxH, nesting depth + 1, kind 0
+EVRPAREN         = 0x3672     ; [P0-B0] ')' : operator entry 10xxH, nesting depth - 1, kind 5
+EVPI             = 0x368F     ; [P0-B0] ']' = PI: value into XX, kind 1
+EVHEX            = 0x36A4     ; [P0-B0] '&' hex constant: HEXNUM -> unsigned integer -> BCD in XX, kind 1
+EVFUNCTOK        = 0x36C2     ; [P0-B0] Function token (E0H-FFH lead byte): EVOPER := token, kind 4
+EVCMDFUNC        = 0x36DA     ; [P0-B0] Call a command-type function (TIME$ etc.) through its handler
+EVCMDRET         = 0x372E     ; [P0-B0] Return from a command-type function: ports and F88C restored, DE = PROCPTR
+EVANDOR          = 0x3747     ; [P0-B0] AND / OR / MOD (tokens F150H, F151H, F250H): binary operator, kind 3
+EVMOD            = 0x374B     ; [P0-B0] MOD (token F250H): binary operator, priority 82H, code 55H
+EVCOMMA          = 0x376F     ; [P0-B0] ',' separator: operator entry 602CH, kind 0
+EVEND            = 0x3785     ; [P0-B0] End of the expression: CR, ':', ';' or an ending keyword; kind 6
+EVERRCY          = 0x379C     ; [P0-B0] Evaluator element error: sets CY, A = error code
+EVERR01A         = 0x379E     ; [P0-B0] Evaluator element error 1, AF still on the stack
+EVERR01          = 0x379F     ; [P0-B0] Evaluator element error 1 (syntax)
+EVOPND1          = 0x37A3     ; [P0-B0] Evaluator element exit: kind 1 (operand)
+EVSETKIND        = 0x37A5     ; [P0-B0] Evaluator element exit: ELEMKIND := A, NC
+STRTEMP          = 0x37AA     ; [P0-B0] Copy a string to the string buffer and describe it in XX
+TIMESTOK         = 0x37EC     ; [P0-B0] Test for a TIME$ ON / OFF / STOP statement: Z = yes
+CHKMSG_T         = 0x3805     ; [P0-B0] Jump into P1-B0:CHKMSG_I
+EDKEYIN_T        = 0x380B     ; [P0-B0] Jump into P1-B0:EDKEYIN
+AUTORUN_T        = 0x3811     ; [P0-B0] Jump into P1-B0:AUTORUN_I
+K_GOTO_T         = 0x3817     ; [P0-B0] Jump into P1-B0:K_GOTO
+K_PRINT_T        = 0x381D     ; [P0-B0] Jump into P1-B0:K_PRINT
+INPUT1_T         = 0x3823     ; [P0-B0] Jump into P1-B0:INPUT1_I
+PRTEND_T         = 0x3829     ; [P0-B0] Jump into P1-B0:PRTEND
+INPUTWAIT_T      = 0x382F     ; [P0-B0] Jump into P1-B0:INPUTWAIT
+JPB0HI           = 0x3833     ; [P0-B0] Jump to the target (HL, on the stack) with page 1 = bank 0
+RSVCOPYIN_T      = 0x383D     ; [P0-B0] Call into P1-B0:RSVCOPYIN
+RESCA_T          = 0x3844     ; [P0-B0] Call into P1-B0:RESCA_I
+LINLIST_T        = 0x384B     ; [P0-B0] Call into P1-B0:LINLIST_I
+TOKENIZE_T       = 0x3852     ; [P0-B0] Call into P1-B0:TOKENIZE_I
+MODKEY_T         = 0x3859     ; [P0-B0] Call into P1-B0:MODKEY
+ALARMSHOW_T      = 0x3860     ; [P0-B0] Call into P1-B0:ALARMSHOW
+TRONSHOWLN_T     = 0x3867     ; [P0-B0] Call into P1-B0:TRONSHOWLN; unreferenced
+CALLB0HI         = 0x386C     ; [P0-B0] Call the target with page 1 = bank 0; port 31H saved at FE62H
+CALLRETSET       = 0x3877     ; [P0-B0] Plant B0CALLRET as the target's return address
+CONTGO_T         = 0x3887     ; [P0-B0] Jump into B3b:CONTGO (slot 40C6H); FE0CH := 1, TRONMODE := 3 first
+INPUTFILE_T      = 0x3897     ; [P0-B0] Jump into B3b:INPUTFILE (slot 4096H)
+PRINTFILE_T      = 0x389D     ; [P0-B0] Jump into B3b:PRINTFILE (slot 4093H)
+JPB3BX           = 0x38A1     ; [P0-B0] Jump to the target with page 1 = bank 3b
+CLOSEALL_T       = 0x38B3     ; [P0-B0] Call into B3b:CLOSEALL (slot 40B7H)
+NEXTLINEB_T      = 0x38BA     ; [P0-B0] Call into B3b:NEXTLINEB (slot 40BDH); target of the undocumented jump-table entry 02EEH
+NEWSLOTA_T       = 0x38C1     ; [P0-B0] Call into B3b:NEWSLOTA (slot 40C0H)
+NEWRSV_T         = 0x38C8     ; [P0-B0] Call into B3b:NEWRSV (slot 40C3H)
+FGETC_T          = 0x38CF     ; [P0-B0] Call into B3b:FGETC (slot 4015H)
+MODHDRSET_T      = 0x38D6     ; [P0-B0] Call into B3b:MODHDRSET (slot 40D8H)
+CALLB3BX         = 0x38DB     ; [P0-B0] Call the target in bank 3b; port 31H saved at FE62H
+B0CALLRET        = 0x38F0     ; [P0-B0] Restore port 31H from FE62H (return path of the CALL trampolines)
+SLIST_I          = 0x38FF     ; [P0-B0] (0286H) Set the LIST / execution start to the program start (PRGADR)
+DIRECT           = 0x391A     ; [P0-B0]
+DIRTIMECMD       = 0x394A     ; [P0-B0] Direct-mode TIME$/DATE$-type command with FE00H = HL (ext)
+DIRCOMEXE_I      = 0x39CD     ; [P0-B0] Runs a command found by COMMADR if direct mode allows it
+GOHANDLER3B      = 0x39F7     ; [P0-B0] Enter a statement handler in its bank
+DIRDONE          = 0x3A05     ; [P0-B0] Finish a direct command: AUTO / LIST follow-ups, then the prompt
+ERR1A            = 0x3A6B     ; [P0-B0] Statement not allowed here / not a command
+DIRERROR         = 0x3A72     ; [P0-B0] Report an error in direct mode
+DIRERR2          = 0x3A85     ; [P0-B0] Reports error A in direct mode, PROCPTR already at the error
+DIRERR3          = 0x3A8B     ; [P0-B0] Builds the error text and prints it, editor mode on the stack
+RUNSTMT          = 0x3A98     ; [P0-B0] Start executing at FE00H
+RUNNEXTTITLE     = 0x3AA1     ; [P0-B0] Set TITLE and continue the statement loop at FE00H (ext)
+NEXTSTMT         = 0x3AAE     ; [P0-B0] Statement loop: return point of every statement handler
+NEXTSTMT2        = 0x3AB1     ; [P0-B0] Statement loop without the bank selection of NEXTSTMT
+STMTCHK          = 0x3AC0     ; [P0-B0] Tests the BREAK key, then the other per-statement checks
+STMTCHK2         = 0x3AC7     ; [P0-B0] Per-statement checks without the BREAK key test
+STMTINT          = 0x3AF4     ; [P0-B0] BASIC interrupts: ON TIMER / ON KEY ... GOSUB
+STMTFETCH        = 0x3B15     ; [P0-B0] Fetches and starts the statement at PROCPTR
+RETA1            = 0x3B72     ; [P0-B0] Returns error 1 (CY from the compare)
+STMTTOKEN        = 0x3B75     ; [P0-B0] (02E5H) Run a statement whose command entry the caller already looked up
+STMTTOK2         = 0x3B81     ; [P0-B0] Runs the statement whose token starts at HL, A = first byte
+STMTGO           = 0x3B9A     ; [P0-B0] Select the handler's bank in page 1, port 3DH := 0, enter the handler
+STMTTIME         = 0x3BB0     ; [P0-B0] Time token (TIME$, DATE$ ...) as a statement
+STMTTIME2        = 0x3BC2     ; [P0-B0] Execute a TIME$-type statement token
+ERR1B            = 0x3BD1     ; [P0-B0] Error exits of the statement decoder: A = error, CY, HL -> token start
+ENDPRG           = 0x3BD8     ; [P0-B0]
+RUNERROR         = 0x3BF0     ; [P0-B0] Handle error A while a program runs
+RUNERR2          = 0x3BF6     ; [P0-B0] Handles error A without restoring the saved position
+DIRERRPRT        = 0x3C4A     ; [P0-B0] Error in direct mode with B = error number: print it
+ONERRGO          = 0x3C58     ; [P0-B0] Continue at the ON ERROR line (BMODE.0 := 1)
+BREAKHIT         = 0x3C8D     ; [P0-B0] Handle the BREAK key while a program runs
+BREAKHIT2        = 0x3C93     ; [P0-B0] BREAKHIT after the BREAK OFF check
+BREAKHIT3        = 0x3C9C     ; [P0-B0] Print " BREAK IN line"
+SKIPLABEL        = 0x3CBA     ; [P0-B0] Skip a leading "label" (and ':'); C if the line ends there
+ERRTEXT          = 0x3CCA     ; [P0-B0] Build the text " ERROR nn " CR in XX
+NUMTEXT          = 0x3CDA     ; [P0-B0] Append number L, blank, CR at DE
+INTEXT           = 0x3CED     ; [P0-B0] Append "IN nnnnn" (line HL) at DE
+BINTDISP         = 0x3CFF     ; [P0-B0] Dispatch the BASIC interrupts
+BINTNEXT         = 0x3D9B     ; [P0-B0] Next interrupt source (B + 1); sources 8-15 use the second mask bytes
+BINTPUSH         = 0x3DB5     ; [P0-B0] Save the interrupt masks on the stack at F32CH (max 8)
+BUFCLR_I         = 0x3DDC     ; [P0-B0] (0268H) Clear the input buffer and the editor state FE0EH-FE17H
+SELB0B3          = 0x3DEA     ; [P0-B0] Select bank 0 in page 1, port 3DH := 04H (normal ROM select)
+TIMETOK          = 0x3DFA     ; [P0-B0]
+NEXTPOS          = 0x3E39     ; [P0-B0]
+NEXTPOS2         = 0x3E50     ; [P0-B0] NEXTPOS entry with Z = at CR (ext)
+SAVEPOS          = 0x3E7A     ; [P0-B0] Remember the execution position in F8A0H-F8A5H / F1C5H / F1C6H
+SAVEPOS2         = 0x3E80     ; [P0-B0] Remembers the execution position A (high) / L, as SAVEPOS
+RESTPOS          = 0x3EA8     ; [P0-B0] Restore it (HL = processing pointer)
+BRKOFF           = 0x3EC4     ; [P0-B0] Clear the BREAK state, NZ if BREAK OFF (BMODE.1)
+PERPOLLFE        = 0x3ECD     ; [P0-B0] Poll the peripherals (PERPOLL0) with FE00H preserved
+NUMFIT2          = 0x3EDB     ; [P0-B0] Fit a number for USING: choice of method (continues NUMFIT)
+KEYGETTM         = 0x3EF2     ; [P0-B0] KEYGET unless a WAKE$ interrupt is pending
+EVOPRCMP         = 0x3EFC     ; [P0-B0] Compare the top operator with DE (expression evaluator)
+EVPOPINT2        = 0x3F04     ; [P0-B0] Finish EVPOPINT: BCD -> binary integer
+AUTONEXT         = 0x3F0E     ; [P0-B0]
+AUTOSHOW         = 0x3F2F     ; [P0-B0] Shows the current AUTO line number without advancing it
+AUTOOFF          = 0x3F5B     ; [P0-B0] Switch AUTO off (INTFLG.3 := 0), CY
+KEYDEF           = 0x3F62     ; [P0-B0]
+KEYDEFEND        = 0x3FA9     ; [P0-B0] Step to the end of the key text: one element at a time
+KEYDEFCLIP       = 0x3FAD     ; [P0-B0] Limit L to C4H
+KEYLABEL         = 0x3FB5     ; [P0-B0]
 
 ; ---- Banked routines: constants with their bank (farcall NAME) ----
 
-P1START        = 0x4000 @ 0 ; [P1-B0] Continue KEYLABEL: run the program from the label found (DEF-key execution)
-ROWPTR         = 0x4056 @ 0 ; [P1-B0] Get the address of row A's segment in the line record at F3C8H
-LAYOUTLN       = 0x4076 @ 0 ; [P1-B0] Lay out the logical line from HL over the display rows (row records)
-LAYOUTNEXT     = 0x40D3 @ 0 ; [P1-B0] Lay out the next row of the same line (LAYOUTLN continuation)
-LAYOUTNEW      = 0x40DB @ 0 ; [P1-B0] Start a new line layout
-PREVLHIST      = 0x4134 @ 0 ; [P1-B0] Pop the newest entry of the previous-lines history FE19H-FE21H
-ADDPFX         = 0x4155 @ 0 ; [P1-B0] Unreferenced: add EDPFXLEN to B
-ROWREC         = 0x415B @ 0 ; [P1-B0] Append (HL) 2 bytes + XX as a 3-byte row record at IX
-EDTXTOFS       = 0x4171 @ 0 ; [P1-B0] Get the offset of the editable text in INBUF
-FINDROWLN      = 0x4178 @ 0 ; [P1-B0] Find the next row that starts a program line
-SHOWLINE       = 0x41C0 @ 0 ; [P1-B0] Display the line text HL at the start of the current row
-TRONSTEP       = 0x41DA @ 0 ; [P1-B0]
-SHOWPROGLN     = 0x42D9 @ 0 ; [P1-B0] Show the program line at HL in the editor rows
-BOTROW0        = 0x42F8 @ 0 ; [P1-B0] Get the bottom display row (A <> 0) or 0
-BOTROW         = 0x4303 @ 0 ; [P1-B0]
-CSRRIGHT       = 0x430E @ 0 ; [P1-B0] Cursor one right within the line (Z = at the end)
-CSRLEFT        = 0x431F @ 0 ; [P1-B0] Cursor one left (C = at the start)
-WAITKEYT       = 0x4331 @ 0 ; [P1-B0] Wait (0500H polls) for a key: down-arrow -> TRONMODE 3, C; BREAK -> C
-CMPBOTROW      = 0x434E @ 0 ; [P1-B0] Z if A is the bottom display row
-ERRPOS         = 0x435D @ 0 ; [P1-B0]
-CSRATLIM       = 0x439F @ 0 ; [P1-B0] Unreferenced: compare EDCSR with EDLIM
-SKIPBL         = 0x43A9 @ 0 ; [P1-B0] Skip blanks and 1EH marks at HL
-LINLIST_I      = 0x43B4 @ 0 ; [P1-B0]
-LISTBODY       = 0x43ED @ 0 ; [P1-B0] Append the detokenized elements from HL up to the CR
-STORELINE      = 0x443D @ 0 ; [P1-B0] Store the tokenized line in LISTBUF in the program
-DELLINE        = 0x4567 @ 0 ; [P1-B0] Delete the line EDLINENO
-CSRROWPTR      = 0x45BA @ 0 ; [P1-B0] Unreferenced: pointer into INBUF at the cursor (falls into INBPTR)
-INBPTR         = 0x45C0 @ 0 ; [P1-B0] Get the address of INBUF + A -> HL (DE preserved)
-LISTWIDTH      = 0x45CA @ 0 ; [P1-B0] Get the display width of the elements from HL up to the CR -> B
-SLOTBASE       = 0x45E8 @ 0 ; [P1-B0] Get the base page of the TITLE slot's program area
-SLOTBASEA      = 0x45EB @ 0 ; [P1-B0]
-RSVSELECT      = 0x45FF @ 0 ; [P1-B0] Copy the selected RESERVE label set to YY
-RSVGET         = 0x4614 @ 0 ; [P1-B0] Make room for key A's definition in the RESERVE key table
-RSVFIND        = 0x4638 @ 0 ; [P1-B0] Find key A's definition in the RESERVE key table
-RSVCOPY        = 0x4660 @ 0 ; [P1-B0] Close the gap left by a removed key definition -> C = free bytes
-RSVPUT         = 0x4688 @ 0 ; [P1-B0] Store a key definition: key number, text, 00
-RSVSET         = 0x46A2 @ 0 ; [P1-B0] Get the start of RESERVE set B (b7/b6) -> HL
-EDITCURLINE    = 0x46B4 @ 0 ; [P1-B0] Put the program line at PROCPTR into the editor
-REDRAW         = 0x46EB @ 0 ; [P1-B0] Redraw the logical line from INBUF+B on the display
-CLRPREFIX      = 0x4773 @ 0 ; [P1-B0] Erase the "nnn:" prefix at the start of the display
-SHOWPREFIX     = 0x4795 @ 0 ; [P1-B0] Redisplay the "nnn:" prefix
-CSRSHAPE       = 0x47C3 @ 0 ; [P1-B0] Set the cursor type from EDFLG
-CSRSHAPEA      = 0x47D7 @ 0 ; [P1-B0]
-CSRCOL         = 0x47E1 @ 0 ; [P1-B0] Get the display column of the cursor in the current segment -> C
-SHOWBOTROW     = 0x47F5 @ 0 ; [P1-B0] Print the row text at HL on the bottom display row, cursor kept
-SHOWROWDE      = 0x480D @ 0 ; [P1-B0] Entry SHOWROWDE: the row text is in DE instead of HL
-SHOWROW        = 0x480E @ 0 ; [P1-B0] Print the row text HL at cursor DE
-ENTERLINE      = 0x4845 @ 0 ; [P1-B0] The ENTER key in the editor
-ENTERRSV       = 0x4912 @ 0 ; [P1-B0] Store a RESERVE key definition from INBUF
-ENTERRSVTXT    = 0x495F @ 0 ; [P1-B0] RESERVE mode without prefix: a '"text"' line sets the key text of the selected RESERVE set,
-ENTERDIRECT    = 0x4993 @ 0 ; [P1-B0] Tokenize and execute the direct-mode line
-ENTERERR       = 0x49B8 @ 0 ; [P1-B0] Error return of ENTERLINE: print the error (A, CY) using the tokenized line as context
-EDITERRLN0     = 0x49BE @ 0 ; [P1-B0] Edit the line of the last error, if it is in the current block
-EDITLINE       = 0x49C2 @ 0 ; [P1-B0] Start editing program line DE
-EDITSAVED0     = 0x4A1B @ 0 ; [P1-B0] Unreferenced: edit the line at the saved position
-LISTCUR        = 0x4A21 @ 0 ; [P1-B0] Program browsing: list from the start of the current block
-LISTWALK       = 0x4A4A @ 0 ; [P1-B0]
-LISTUP         = 0x4A58 @ 0 ; [P1-B0]
-LISTAT         = 0x4A88 @ 0 ; [P1-B0] Program browsing: list from the line at PROCPTR/LBINTP
-LISTDOWN       = 0x4AC8 @ 0 ; [P1-B0]
-REDRAWROWS     = 0x4B23 @ 0 ; [P1-B0] Draw every row record (ROWTAB) on the display
-LOADLINE       = 0x4B55 @ 0 ; [P1-B0] Load the line at DE into INBUF and lay it out
-EDITSAVED      = 0x4B8F @ 0 ; [P1-B0] get the text of the line at the saved position (SAVEDLINEPOS) into YY
-EDITERR        = 0x4B94 @ 0 ; [P1-B0]
-SPLITCSR       = 0x4BD0 @ 0 ; [P1-B0] Copy INBUF to YY / LINEINFO around the cursor for redisplay
-ERRLINEPOS     = 0x4C12 @ 0 ; [P1-B0] Get the position of the last error in the current program block
-POSINBLOCK     = 0x4C20 @ 0 ; [P1-B0] Common part: check that bank (A) and block start (HL) are the current ones
-SAVEDLINEPOS   = 0x4C42 @ 0 ; [P1-B0] Entry SAVEDLINEPOS: the position saved by SAVEPOS (F8A0H-F8A4H, F1C6H)
-LINLISTB       = 0x4C52 @ 0 ; [P1-B0] LINLIST, then get the end index of the text in INBUF -> B
-LINLISTB2      = 0x4C55 @ 0 ; [P1-B0] LINLIST, then get the end index of the text in INBUF -> B
-LISTFITS       = 0x4C61 @ 0 ; [P1-B0] Unreferenced: get the end index if LISTBUF fits, else A = 70H
-SETPOS         = 0x4C79 @ 0 ; [P1-B0] Set the execution position to HL in logical bank A
-K_DELETE       = 0x4CD0 @ 0 ; [P1-B0] handler of DELETE (F2B9H)
-DELRANGE2      = 0x4D45 @ 0 ; [P1-B0]
-DELCHKORD      = 0x4DB9 @ 0 ; [P1-B0] End >= start?
-DELBLOCK       = 0x4DD4 @ 0 ; [P1-B0] Remove a range of program text
-DELMOVE        = 0x4E94 @ 0 ; [P1-B0] Move loop: move text down one bank at a time until the range end bank is exhausted.
-DELRETH        = 0x4F37 @ 0 ; [P1-B0] Return exit of the DELETE parser: A = H shifted right, CY = H b0
-NEXTLNADR      = 0x4F3B @ 0 ; [P1-B0] Get the line after the one at DE (bank A) -> FE25H/FE27H
-DELENDTGT      = 0x4F61 @ 0 ; [P1-B0] Parse the range end (line or label)
-DELSAMEBANK    = 0x4FA5 @ 0 ; [P1-B0] Move within one bank: LDIR the tail down
-DELCROSSBANK   = 0x4FCC @ 0 ; [P1-B0] Collect the following lines into INBUF for the multi-bank move
-DELFLUSH       = 0x508A @ 0 ; [P1-B0] Copy the lines counted since the last flush from the source to INBUF
-DELREFILL      = 0x50BA @ 0 ; [P1-B0] Write the collected lines back, continuing into the next bank at 8000H
-GETINTHL       = 0x5161 @ 0 ; [P1-B0] Store BCDBIN(XX) at (HL)
-ATPRGEND       = 0x516A @ 0 ; [P1-B0] Test whether FE25H/FE27H is the program end: Z = yes
-OPENGAP        = 0x517D @ 0 ; [P1-B0] Make room for a new line and copy LISTBUF into it
-OPENGAP2       = 0x51BA @ 0 ; [P1-B0] Make room for a new line: main loop
-SHIFTUP        = 0x5478 @ 0 ; [P1-B0] Shift the text from HL to the end of the bank up by DE
-SETNEWEND      = 0x54AE @ 0 ; [P1-B0] Write the new FFH end mark and update the program end
-MEMLIMIT       = 0x54F1 @ 0 ; [P1-B0] Get the highest usable address / bank of the TITLE slot's program area
-ISLASTBANK     = 0x5524 @ 0 ; [P1-B0] Compare bank A with the last usable bank (FE2CH)
-COPYPREVBANK   = 0x552C @ 0 ; [P1-B0] LDIR in the previous logical bank
-COPYTHISBANK   = 0x553A @ 0 ; [P1-B0] LDIR in the current logical bank
-SETBANKEND     = 0x5545 @ 0 ; [P1-B0] Write the 0000H end-of-bank mark at YY in the previous bank
-K_CLEAR        = 0x555B @ 0 ; [P1-B0] handler of CLEAR (F187H)
-K_RESTORE      = 0x5564 @ 0 ; [P1-B0] handler of RESTORE (F1A7H)
-K_CURSOR       = 0x558A @ 0 ; [P1-B0] handler of CURSOR (F084H)
-K_WIDTH        = 0x5635 @ 0 ; [P1-B0] handler of WIDTH (F087H)
-K_MODE         = 0x5696 @ 0 ; [P1-B0] handler of MODE (F2B3H)
-K_CLS          = 0x5700 @ 0 ; [P1-B0] handler of CLS (F088H)
-SYMCLR2        = 0x5742 @ 0 ; [P1-B0] Clear status symbol byte 2 b3 if FD00H was set
-K_IF           = 0x5756 @ 0 ; [P1-B0] handler of IF (F196H)
-SKIPELSE       = 0x57B2 @ 0 ; [P1-B0] Skip to the ELSE belonging to this IF (nested IFs counted): C = found
-AUTORUN_I      = 0x57ED @ 0 ; [P1-B0]
-K_RUN          = 0x5801 @ 0 ; [P1-B0] handler of RUN (F1A4H)
-K_GOTO         = 0x580D @ 0 ; [P1-B0] handler of GOTO (F192H)
-K_GOSUB        = 0x588C @ 0 ; [P1-B0] handler of GOSUB (F194H)
-POPFRAME       = 0x58C6 @ 0 ; [P1-B0] Read a stack frame: DE line address, BC -> SRCHLINE, BC block
-K_RETURN       = 0x58D6 @ 0 ; [P1-B0] handler of RETURN (F199H)
-K_FOR          = 0x5904 @ 0 ; [P1-B0] handler of FOR (F1A5H)
-K_NEXT         = 0x59F6 @ 0 ; [P1-B0] handler of NEXT (F19AH)
-NEXTDONE       = 0x5AB6 @ 0 ; [P1-B0] Loop finished: drop the FOR frame
-NEXTLOOP       = 0x5AC8 @ 0 ; [P1-B0] Jump back to the statement after the FOR
-RESUMEPOS      = 0x5AE0 @ 0 ; [P1-B0] Continue at the frame's position (used by RETURN too)
-FORROOM        = 0x5AF2 @ 0 ; [P1-B0] Test for room for a FOR frame below the GOSUB stack: C = no
-FORDROP        = 0x5B00 @ 0 ; [P1-B0] Drop the FOR frame of variable DE and the ones above it: C = none
-SINT2BCD       = 0x5B37 @ 0 ; [P1-B0] Signed integer DE (sign in A.7) -> BCD at HL
-K_RETI         = 0x5B4D @ 0 ; [P1-B0] handler of RETI (F28EH)
-K_RESUME       = 0x5B78 @ 0 ; [P1-B0] handler of RESUME (F28DH)
-RESUMEERR      = 0x5BAE @ 0 ; [P1-B0] Position on the error statement (A = 0 RESUME, 1 RESUME NEXT)
-K_DIM          = 0x5C3A @ 0 ; [P1-B0] handler of DIM (F18BH)
-DIMHDR         = 0x5D14 @ 0 ; [P1-B0] Write the 7-byte array header at the allocated space
-VARTOINBUF     = 0x5D60 @ 0 ; [P1-B0] Copy C bytes of the variable at HL' - BC + 1 to INBUF
-INBUFTOVAR     = 0x5D6F @ 0 ; [P1-B0] Copy C bytes from INBUF to the variable at DE' - BC + 1
-K_ERASE        = 0x5D81 @ 0 ; [P1-B0] handler of ERASE (F2B7H)
-VARDELETE      = 0x5DE7 @ 0 ; [P1-B0] Remove the bytes HL..DE from the variable area, adjust VARPTR
-VARMOVE        = 0x5E3D @ 0 ; [P1-B0] Move a block of variables in chunks of 255 bytes through INBUF
-INPUT1_I       = 0x5E6B @ 0 ; [P1-B0]
-INPUTWAIT      = 0x5ED8 @ 0 ; [P1-B0] Show the prompt, then wait in the editor (via P0-B0 B0DISPATCH1)
-INPUTNEWLN     = 0x5EF4 @ 0 ; [P1-B0] Clear the input side and start a new INPUT row
-INPUTROW       = 0x5EFA @ 0 ; [P1-B0] Start a new INPUT row
-INPUTEDIT      = 0x5F1C @ 0 ; [P1-B0] Enter the editor loop for the input
-INPUTDONE      = 0x5F42 @ 0 ; [P1-B0] Take the value typed for INPUT (ENTER pressed)
-INPUTSTR       = 0x5F7E @ 0 ; [P1-B0] String variable: copy the text (without its leading quote), at most the variable's length.
-INPUTNEXT      = 0x5FA9 @ 0 ; [P1-B0] Next item: ',' continues with the next variable; ';' keeps the cursor, nothing may follow.
-INPUTEMPTY     = 0x5FDC @ 0 ; [P1-B0] Nothing typed: skip the rest of the statement and leave the value unchanged.
-INPUTEND       = 0x5FF0 @ 0 ; [P1-B0] End of INPUT: clear the state and return to the caller's continuation address.
-INPUTERR07     = 0x6001 @ 0 ; [P1-B0] Typed value of the wrong type: error 7, shown as in direct mode (INPUTERR).
-INPUTERR       = 0x6003 @ 0 ; [P1-B0] Error in the typed value: direct-mode error message
-INPROMPT       = 0x600E @ 0 ; [P1-B0] Print the INPUT prompt
-K_LET          = 0x608B @ 0 ; [P1-B0] handler of LET (F198H)
-K_READ         = 0x60D1 @ 0 ; [P1-B0] handler of READ (F1A6H)
-READFIND       = 0x610C @ 0 ; [P1-B0] Step: search the next DATA statement
-READITEM       = 0x6114 @ 0 ; [P1-B0] Step: evaluate the item, save the pointer, assign to the variable
-FINDDATA       = 0x6146 @ 0 ; [P1-B0] Find the next DATA statement
-AREAD          = 0x61E6 @ 0 ; [P1-B0] Basic command AREAD v
-AREADSTR       = 0x6231 @ 0 ; [P1-B0] Step: string result from INBUF, skipping a leading quote
-AREADNONE      = 0x6254 @ 0 ; [P1-B0] Step: no input-line text; restore the saved value or clear the variable
-AREADLET       = 0x6272 @ 0 ; [P1-B0] Step: assign XX to the variable and leave
-K_WAIT         = 0x6293 @ 0 ; [P1-B0] handler of WAIT (F1B3H)
-K_PAUSE        = 0x62E4 @ 0 ; [P1-B0] handler of PAUSE (F1A2H)
-K_STOP         = 0x630B @ 0 ; [P1-B0] handler of STOP (F1ACH)
-K_END          = 0x6315 @ 0 ; [P1-B0] handler of END (F18EH)
-PRTUSING       = 0x631C @ 0 ; [P1-B0] Set up "USING format" inside PRINT
-K_PRINT        = 0x6333 @ 0 ; [P1-B0]
-PRINTEXPR      = 0x6365 @ 0 ; [P1-B0] Step: evaluate the item and decide between new line, zone and same line
-PRINTITEM      = 0x63CB @ 0 ; [P1-B0] Step: print the item, then handle the separator that follows
-PRINTBRK       = 0x6416 @ 0 ; [P1-B0] Stopped by BREAK during the wait
-PRINTDONE      = 0x6421 @ 0 ; [P1-B0] Step: end of the PRINT: apply the WAIT setting
-PRTEND         = 0x642D @ 0 ; [P1-B0]
-PRTSTOP        = 0x644D @ 0 ; [P1-B0] Step: stop the program for the user to read the display
-PRTCONT        = 0x646B @ 0 ; [P1-B0] Continue the program after the PRINT stop (ENTER pressed)
-PRINT1500      = 0x647D @ 0 ; [P1-B0] MODE 1 PRINT: PC-1500 style, ',' splits the line into halves
-PRINT1500SEP   = 0x6499 @ 0 ; [P1-B0] Step: separators in the MODE 1 PRINT
-PRINT1500COMMA = 0x64C3 @ 0 ; [P1-B0] Step: ',' in MODE 1: new line, item printed at the start
-PRINT1500LAST  = 0x64E9 @ 0 ; [P1-B0] Step: print the last item, reset the MODE 1 state
-K_USING        = 0x64FC @ 0 ; [P1-B0] handler of USING (F085H)
-PRTITEM        = 0x6505 @ 0 ; [P1-B0] Print the value in XX at the next column
-PRTITEM2       = 0x650C @ 0 ; [P1-B0] Step: choose the print position (zone, same line or new line)
-PRTITEMCOL     = 0x652C @ 0 ; [P1-B0] Step: get the zone column of the item; new line if it does not fit
-PRTITEMOUT     = 0x6588 @ 0 ; [P1-B0] Step: print the text; a continuation goes round again
-PRTITEMERR     = 0x65B4 @ 0 ; [P1-B0] Step: exits
-K_INKEYS       = 0x65C2 @ 0 ; [P1-B0] handler of INKEY$ (F15CH)
-K_KBUFFS       = 0x660F @ 0 ; [P1-B0] handler of KBUFF$ (F284H)
-K_KEYSTAT      = 0x6643 @ 0 ; [P1-B0] handler of KEYSTAT (F286H)
-KEYSTATCLK     = 0x667D @ 0 ; [P1-B0]
-KEYSTATREP     = 0x66A8 @ 0 ; [P1-B0] Step: repeat argument
-KEYSTATSETA    = 0x66CB @ 0 ; [P1-B0] Step: write the status
-GETBYTE        = 0x66D2 @ 0 ; [P1-B0] Evaluate an expression -> A (0-255); errors 11H / 13H
-K_LOCK         = 0x66EE @ 0 ; [P1-B0] handler of LOCK (F1B5H)
-K_UNLOCK       = 0x66F1 @ 0 ; [P1-B0] Basic command UNLOCK (F1B6H)
-K_BREAK        = 0x66F9 @ 0 ; [P1-B0] handler of BREAK (F0B3H)
-KEYSTATERR     = 0x6724 @ 0 ; [P1-B0] Step: KEYSTAT error exit
-ERR01A         = 0x6729 @ 0 ; [P1-B0] Report error codes (BASIC numbers in hex)
-ERR07P         = 0x6739 @ 0 ; [P1-B0]
-ERR24H         = 0x675D @ 0 ; [P1-B0]
-ERRAP          = 0x6761 @ 0 ; [P1-B0]
-ERRSETP        = 0x6766 @ 0 ; [P1-B0] Report error A at PROCPTR - 1
-ERRSETH        = 0x6769 @ 0 ; [P1-B0] Report error A at HL - 1
-ERRSET         = 0x676A @ 0 ; [P1-B0] Report error A at HL: ERL := A, CY
-RSVCOPYIN      = 0x67F4 @ 0 ; [P1-B0]
-RSVCLIP        = 0x6804 @ 0 ; [P1-B0] Shorten the text at HL to at most 26 bytes
-RSVTOYY        = 0x6816 @ 0 ; [P1-B0] Copy the RESERVE text at HL (26 bytes, 0-terminated) to YY with CR
-EDSHIFT        = 0x6835 @ 0 ; [P1-B0] EDITOR MAIN LOOP (command mode and INPUT)
-EDLOOP         = 0x6844 @ 0 ; [P1-B0] Editor main loop entry (CURLINE := 0)
-EDMODKEY       = 0x684A @ 0 ; [P1-B0] Toggle the modifier state in HL (S74D9), then wait for the next key
-EDCHARKEY      = 0x68F9 @ 0 ; [P1-B0] Not a CTRL combination: control code, space or character
-JPHLED         = 0x690F @ 0 ; [P1-B0] Unreferenced: jump to (HL)
-EDCTLCODE      = 0x6910 @ 0 ; [P1-B0] Editor: control codes 08H-0FH and 18H-1FH
-EDFKEY         = 0x692A @ 0 ; [P1-B0] F1-F6: RESERVE key text (or PF key default), kana conversion first
-EDFKEYTXT      = 0x6965 @ 0 ; [P1-B0] Insert the key text from LISTBUF (ZZ := 11H)
-EDRSVMODE      = 0x697B @ 0 ; [P1-B0] RESERVE mode (SYMB1.4): show "Fn:" and edit that key's text
-EDSTART        = 0x69BA @ 0 ; [P1-B0] Start editing with the cursor at D
-EDSPACE        = 0x69BE @ 0 ; [P1-B0] Space key
-EDSHORTCUT     = 0x69CB @ 0 ; [P1-B0] Editor: DEF + key (SYMB0.7)
-EDDEFLABEL     = 0x69EE @ 0 ; [P1-B0] Run the program at the label of the key (KEYLABEL)
-EDSHORTTXT     = 0x6A04 @ 0 ; [P1-B0] Type the keyword text: length, then the text, into LISTBUF
-EDPLAINCHAR    = 0x6A14 @ 0 ; [P1-B0] Editor: ordinary character
-EDPUTSPECIAL   = 0x6AC5 @ 0 ; [P1-B0] Special result of the kana hook (A <> 0): 1 converted character, 2 raw bytes,
-EDSETCSR       = 0x6B22 @ 0 ; [P1-B0] Set the cursor shape and return to the loop
-EDAUTOLN       = 0x6B2C @ 0 ; [P1-B0] Show the next AUTO line number (from P0-B0 DIRDONE)
-EDMOVE         = 0x6B32 @ 0 ; [P1-B0] Move the cursor (S7A77); if the line must be entered -> as ENTER
-EDOFF          = 0x6B3F @ 0 ; [P1-B0] Editor: OFF key
-EDCL           = 0x6B59 @ 0 ; [P1-B0] Editor: CL key
-EDBREAK        = 0x6B83 @ 0 ; [P1-B0] Editor: ON/BREAK key
-EDMODE         = 0x6B9C @ 0 ; [P1-B0] Editor: MODE key (1EH/1FH)
-PROMPT         = 0x6BB0 @ 0 ; [P1-B0]
-PROMPTCLS      = 0x6BB8 @ 0 ; [P1-B0] Back to command mode with the display cleared
-RESCA_I        = 0x6BBD @ 0 ; [P1-B0] (0253H) Back to command mode (RESCA)
-EDCA           = 0x6BC0 @ 0 ; [P1-B0] CA (code 1AH): clear all input (SCA), CLS, prompt
-EDPROMPTCH     = 0x6BCE @ 0 ; [P1-B0] Print the prompt character A, set the input start
-EDSETMODE      = 0x6BDE @ 0 ; [P1-B0] Set the editor mode: EDFLG := A, EDKFLG := 0
-EDRESETLN      = 0x6BE6 @ 0 ; [P1-B0] Clear marks, prefix, row state
-EDENTRY        = 0x6BFB @ 0 ; [P1-B0]
-EDKEYIN        = 0x6C0C @ 0 ; [P1-B0]
-EDBS           = 0x6C1B @ 0 ; [P1-B0] Editor: BS (and CTRL+H)
-EDROCKER       = 0x6C5E @ 0 ; [P1-B0] Editor: rocker switch
-EDRCL          = 0x6C73 @ 0 ; [P1-B0] Editor: RCL key
-EDSML          = 0x6C7C @ 0 ; [P1-B0] Editor: SML key
-EDSYMUPD       = 0x6C8B @ 0 ; [P1-B0] Update the status-line symbols from the modifier state (74F8H)
-EDKBII         = 0x6CB3 @ 0 ; [P1-B0] Editor: KBII key
-EDENTER        = 0x6D0B @ 0 ; [P1-B0] Editor: ENTER key
-EDCTRLUD       = 0x6D5C @ 0 ; [P1-B0] Editor: up / down arrows (CTRL + arrow: page keys)
-EDLISTAT       = 0x6DAD @ 0 ; [P1-B0] Show the program at the current line (from P0-B0 DIRDONE)
-EDUDRECALL     = 0x6E28 @ 0 ; [P1-B0] Editor: plain up / down arrow when no program line is shown (EDFLG b4 clear)
-TRONSHOWLN     = 0x6E7B @ 0 ; [P1-B0]
-EDCODE1C       = 0x6EAD @ 0 ; [P1-B0] codes 1CH/1DH
-EDRIGHT        = 0x6EF7 @ 0 ; [P1-B0] Editor: right arrow (left arrow: EDLEFT 6F73H)
-KANJIDISP      = 0x6F96 @ 0 ; [P1-B0] Show the conversion candidate text
-KANJISEL       = 0x6F9C @ 0 ; [P1-B0]
-KANJIPOS       = 0x7045 @ 0 ; [P1-B0] Remember the shown length: FDFDH := FDF9H
-EDCTRLF        = 0x704C @ 0 ; [P1-B0] Editor: CTRL+F, cursor to the next word (after the next blank)
-EDCTRLLEFT     = 0x7078 @ 0 ; [P1-B0] Editor: CTRL+left / CTRL+right, cursor to the start / end of the input
-EDCTRLD        = 0x7088 @ 0 ; [P1-B0] Editor: CTRL+D, delete from the input start to the cursor
-EDCTRLE        = 0x709B @ 0 ; [P1-B0] Editor: CTRL+E, delete from the cursor to the end of the line
-CHKMSG_I       = 0x70A8 @ 0 ; [P1-B0]
-ERRMSG         = 0x70F3 @ 0 ; [P1-B0]
-BRKMSG         = 0x712E @ 0 ; [P1-B0]
-MODKEY         = 0x7147 @ 0 ; [P1-B0]
-PRTLINE2       = 0x717E @ 0 ; [P1-B0] Print a message that may need a second display line
-SHOWSAVEDLN    = 0x7192 @ 0 ; [P1-B0] Display the program line of the saved position on the bottom row
-SHOWERRLN      = 0x719B @ 0 ; [P1-B0]
-EDNEWLINE2     = 0x71CF @ 0 ; [P1-B0] Clear the rows of the line extent in the one-line text window
-CLSHOME        = 0x71DD @ 0 ; [P1-B0] CLS and cursor to 0,0
-EDNEWLINE      = 0x71E6 @ 0 ; [P1-B0] Prepare the display for new input
-EDNEWLN2       = 0x71FE @ 0 ; [P1-B0] Start a new input row, keeping the column (A = 2)
-EDNEWLN3       = 0x7200 @ 0 ; [P1-B0] Start a new input row as A says (EDNEWLN0 enters here with A = 0)
-EDNEWLNP       = 0x7202 @ 0 ; [P1-B0] Start a new input row without the "nnn:" prefix
-EDNEWLNF       = 0x7206 @ 0 ; [P1-B0]
-EDNEWLNA       = 0x720C @ 0 ; [P1-B0] Start a new input row: A b0 = new row (scroll at the bottom), b1 = keep the column
-EDNEWLNOPFX    = 0x722B @ 0 ; [P1-B0] New line without "nnn:" prefix
-KANAINPUT      = 0x7249 @ 0 ; [P1-B0] Convert the typed text to kana / kanji through the JAPAN hook
-STRLENZ        = 0x72C4 @ 0 ; [P1-B0] C := length of the 0-terminated text at HL
-ISALPHAC       = 0x72F5 @ 0 ; [P1-B0] Test for a letter (A-Z, a-z): NC = yes
-CALCCHAIN      = 0x7303 @ 0 ; [P1-B0] Chain a calculation after a result is shown
-CSRUPPOS       = 0x7369 @ 0 ; [P1-B0] Position one display row up within the logical line (C = none)
-CSRDNPOS       = 0x73AC @ 0 ; [P1-B0] Position one display row down within the logical line
-CSRROWSTEP     = 0x73CD @ 0 ; [P1-B0] Step along the text to the next row start (E = 1) or to the column C (E = 0)
-CSRROWSTART    = 0x73FB @ 0 ; [P1-B0] Next row start: D := first column, E := 0
-MODEKEY        = 0x7407 @ 0 ; [P1-B0] Editor: MODE key
-MODERUNPRO     = 0x7427 @ 0 ; [P1-B0] RUN <-> PRO: RESERVE or PRO -> RUN, RUN -> PRO
-MODERSV        = 0x7441 @ 0 ; [P1-B0] SHIFT+MODE: RUN -> RESERVE, RESERVE -> RUN
-ATBOTROW       = 0x744E @ 0 ; [P1-B0] Test whether the cursor is on the bottom display row: Z = yes
-FKEYNUM        = 0x7456 @ 0 ; [P1-B0] Get the number of RESERVE key B in the selected set (0..17H)
-KEYTAB         = 0x7467 @ 0 ; [P1-B0] Inline table lookup: B = key; NC: HL = handler (see above)
-INRUNWAIT      = 0x748E @ 0 ; [P1-B0] Test for a program waiting in INPUT / PRINT stop in RUN mode (SYMB1.6): C = yes
-RSVSETSYM      = 0x749D @ 0 ; [P1-B0] Rocker: advance the RESERVE set I -> II -> III in the status line
-KBIISTATE      = 0x74B7 @ 0 ; [P1-B0] Get the KBII / kana keyboard state from STAT2 / SYMB0 -> A
-KANAMARK       = 0x74CE @ 0 ; [P1-B0] Get B = 1 / 2 for the kana voicing marks DEH / DFH (C = other)
-MODSET         = 0x74D9 @ 0 ; [P1-B0] Toggle modifier bits in the status line
-SYMWRITE       = 0x74F8 @ 0 ; [P1-B0] Write status symbol byte 0 := H, byte 2 := L
-SYMWRITEA      = 0x74F9 @ 0 ; [P1-B0]
-SYMWRITE2      = 0x74FF @ 0 ; [P1-B0]
-EDRESET_I      = 0x7504 @ 0 ; [P1-B0]
-LINEROWS       = 0x7535 @ 0 ; [P1-B0] Find where index B lies on the display relative to the cursor
-LINEROWSB      = 0x753B @ 0 ; [P1-B0]
-SCROLLTOCSR    = 0x75AD @ 0 ; [P1-B0] Scroll the display so that index B (the new cursor) is visible
-ROWSTARTS      = 0x7610 @ 0 ; [P1-B0] Build the table of display row starts of the logical line
-ROWSTARTNEW    = 0x7649 @ 0 ; [P1-B0]
-ROWOFIDX       = 0x766F @ 0 ; [P1-B0] Row start pair (B = column, C = index) of the row containing index A
-FIRSTCOL       = 0x768B @ 0 ; [P1-B0] Get the first column of the input -> A (FE60H in RUN-mode input)
-BRKCLR         = 0x7694 @ 0 ; [P1-B0] Clear the BREAK state; NZ if BREAK OFF
-ALARMSHOW      = 0x769D @ 0 ; [P1-B0]
-OVLREST        = 0x76B3 @ 0 ; [P1-B0] Restore the display rows saved by OVLSAVE
-LOADROW        = 0x770E @ 0 ; [P1-B0] LOADLCD row A from FB10H
-OVLSAVE        = 0x7714 @ 0 ; [P1-B0] Save the display rows a temporary message will overwrite
-OVLSAVEA       = 0x771C @ 0 ; [P1-B0]
-SAVEROW        = 0x7755 @ 0 ; [P1-B0] SAVELCD row B to FB10H, FE69H := B
-GETSYMS        = 0x775F @ 0 ; [P1-B0] Get the symbol byte images: H := SYMB0, L := STAT2
-CLRINPUT       = 0x7767 @ 0 ; [P1-B0]
-CLRINPUTLIM    = 0x776B @ 0 ; [P1-B0]
-INBINSERT      = 0x7784 @ 0 ; [P1-B0] Open a gap of A bytes at index B of INBUF
-INBEND         = 0x77B3 @ 0 ; [P1-B0] Terminate the input at EDEND with CR
-CSRSEGMENT     = 0x77D3 @ 0 ; [P1-B0] Get the display column of index A in the current row window -> D
-CSRATEND       = 0x780B @ 0 ; [P1-B0] Compare the cursor with the end: B := EDCSR, Z = at the end
-MARKSET2       = 0x7815 @ 0 ; [P1-B0] Set EDMARK2 for the KBII/kana selection
-MARKSET        = 0x7838 @ 0 ; [P1-B0] Set EDMARK (selection start) if STAT2 b2, else clear it
-MARKCLR        = 0x7846 @ 0 ; [P1-B0] Clear both marks and EDFLG b0
-MARKCLR2       = 0x7849 @ 0 ; [P1-B0]
-MARKCLR1       = 0x7857 @ 0 ; [P1-B0] Clear EDMARK
-INBSCAN        = 0x785D @ 0 ; [P1-B0] Get the index of the C-th character position -> A
-INBSCANHL      = 0x7860 @ 0 ; [P1-B0]
-INBIDX         = 0x7874 @ 0 ; [P1-B0] Get the INBUF index of HL -> A
-INBREPLACE     = 0x7880 @ 0 ; [P1-B0] Replace A characters at index B of INBUF by the C characters at DE
-INBTOKEXP      = 0x78E6 @ 0 ; [P1-B0] Expand the LISTBUF listing to (DE)
-LISTBODYDE     = 0x78F1 @ 0 ; [P1-B0]
-LISTBODYCSR    = 0x78F2 @ 0 ; [P1-B0] LISTBODY from LISTBUF to (HL) keeping EDCSR
-CSRPREV        = 0x7901 @ 0 ; [P1-B0] Find the previous character position
-CHRBEFORE      = 0x790A @ 0 ; [P1-B0] Index of the character before B -> B (INBSCAN with C := B), CY.
-FIRSTPOS       = 0x7917 @ 0 ; [P1-B0] Set DE to the first column of row 0
-CLRROWS0       = 0x791E @ 0 ; [P1-B0] Erase the display from row 0 to the end of the window
-CLRROWS        = 0x7921 @ 0 ; [P1-B0] Erase the display from DE to the end of the window
-CLRROWSHL      = 0x7929 @ 0 ; [P1-B0]
-LINEEXTENT     = 0x794E @ 0 ; [P1-B0] Display rows covered by the line from EDLIM to EDEND
-LINEEXTOFF     = 0x796A @ 0 ; [P1-B0] Start beyond the window: erase the line area (row 0 from the text offset column) to the
-FINDAT         = 0x798C @ 0 ; [P1-B0] Find '@' in the listing text of LISTBUF (D = 80H none / C0H found)
-LASTROW        = 0x79A8 @ 0 ; [P1-B0] Get the last used display row (row records at F447H) -> E
-LASTROWNEXT    = 0x79C3 @ 0 ; [P1-B0] Cursor to the row after the last used one (scrolling)
-EDCHANGE       = 0x79D1 @ 0 ; [P1-B0] Apply an edit (INBREPLACE) and fix the cursor and marks
-EDFIXMARKS     = 0x79E2 @ 0 ; [P1-B0] Fix cursor and marks.  L b7: marks after the edit move with it; b6 clear: the
-EDKANJIFIT     = 0x7A51 @ 0 ; [P1-B0] Keep a kana/kanji selection within 41 (29H) characters
-EDAPPLY        = 0x7A77 @ 0 ; [P1-B0] Apply an edit and redraw the affected rows
-EDAPPLYWRAP    = 0x7AD3 @ 0 ; [P1-B0] Edit at the start of a display row, in row 0: erase row 0 from the text offset to the
-RSVTEMPL       = 0x7AE5 @ 0 ; [P1-B0] Show the RESERVE template of set 20H (for ALARM$ / RCL)
-SHOWONBOT      = 0x7AEF @ 0 ; [P1-B0] Save the bottom row (OVLSAVE) and print the text DE there
-CSRSHAPE2      = 0x7AFF @ 0 ; [P1-B0] Set the cursor shape, unless the cursor is hidden on the bottom row.
-MARK2          = 0x7B0D @ 0 ; [P1-B0] Get EDMARK2 -> A: Z = none (FFH)
-ANYMARK        = 0x7B12 @ 0 ; [P1-B0] Get the active mark: NZ = EDMARK2 set, else A := EDMARK, Z = none
-MARK1          = 0x7B16 @ 0 ; [P1-B0] Get EDMARK -> A: Z = none (FFH)
-CSRADJ         = 0x7B1C @ 0 ; [P1-B0] If L b0: move EDCSR by E (D b0 = direction)
-MARKADJ        = 0x7B29 @ 0 ; [P1-B0] Move EDMARK by E
-MARKSPAN       = 0x7B31 @ 0 ; [P1-B0] Get the selection length EDMARK2 - EDMARK (or - EDCSR) -> A
-CSRMINUS       = 0x7B3B @ 0 ; [P1-B0] Get EDCSR - B -> A
-IDXADD         = 0x7B40 @ 0 ; [P1-B0] A +/- E (D b0), limited to FEH (C = overflow)
-KANJICANCEL    = 0x7B54 @ 0 ; [P1-B0] Cancel a pending kana/kanji conversion (JAPAN hook 7)
-KANJIPEND      = 0x7B5D @ 0 ; [P1-B0] Pending conversion? (JAPAN hook 1); C = keep the key
-KANJICOMMIT    = 0x7B6C @ 0 ; [P1-B0] Commit the conversion: KANJISEL, then EDKFLG b7 := 0.
-KANJISTART     = 0x7B7A @ 0 ; [P1-B0] Copy the text to convert (C chars at index A) to FD01H
-KANJIACTIVE    = 0x7B92 @ 0 ; [P1-B0] Z if no conversion active (FD00H)
-KANJIBEGIN     = 0x7BA5 @ 0 ; [P1-B0] Start the conversion of the selection
-INBDELETE      = 0x7BBA @ 0 ; [P1-B0] Delete A characters at index B of INBUF (tail moves left, CR fill)
-MODCLEAR       = 0x7BE3 @ 0 ; [P1-B0] Cursor off, clear SHIFT/DEF (symbol byte 0) and CTRL (byte 2)
-CSRNEXT        = 0x7BFF @ 0 ; [P1-B0] Get the index of the character after the cursor -> B: Z = at the end
-CHRAFTER       = 0x7C03 @ 0 ; [P1-B0]
-EDRESTART      = 0x7C15 @ 0 ; [P1-B0] Restart the editor loop
-ROWPAIR        = 0x7C32 @ 0 ; [P1-B0] Advance HL by 1 + 2A (row pair table)
-CSRAFTERNUM    = 0x7C37 @ 0 ; [P1-B0] Cursor after the "nnn:" of the line shown in LINEINFO (row EDROW0)
-SORTROWS       = 0x7C4B @ 0 ; [P1-B0] Sort the row records at F447H by line number (bubble sort)
-JAPANSVC       = 0x7C90 @ 0 ; [P1-B0]
-ROWTEXT        = 0x7CA5 @ 0 ; [P1-B0] Copy the part of the line that fits one display row (two-byte safe)
-DELINSMARKS    = 0x7CE2 @ 0 ; [P1-B0] Remove the 1EH insert marks between EDLIM and EDEND
-PFKDEFAULT     = 0x7D07 @ 0 ; [P1-B0] F1-F6 with DEF: type the default PF key text
-PRTWAITK_I     = 0x7D39 @ 0 ; [P1-B0]
-TOKENIZE_I     = 0x7D4C @ 0 ; [P1-B0]
-TOKEND         = 0x7DA6 @ 0 ; [P1-B0] End: restore IX, AF'; HL := source pointer, DE := output pointer.  CY = too long
-TOKCHAR        = 0x7DB0 @ 0 ; [P1-B0] Not a keyword start: clear C and store the character, two-byte characters whole.
-TOKQUOTE       = 0x7DCB @ 0 ; [P1-B0] A quote toggles the quote flag (C b1), then is stored.
-TOKSTORE1      = 0x7DCF @ 0 ; [P1-B0] Store the single byte B at the destination.
-TOKDIGIT       = 0x7DF1 @ 0 ; [P1-B0] Digits: a line number after a jump token becomes 1FH hi lo 00H.
-TOKBINLINE     = 0x7E20 @ 0 ; [P1-B0] Store 1FH, hi, lo, 00H
-TOKNOTLINE     = 0x7E48 @ 0 ; [P1-B0] Not a line number: back to the first digit and store it as a plain character.
-TOKREM         = 0x7E56 @ 0 ; [P1-B0] REM / apostrophe: set REM mode
-TOKROOM        = 0x7E5B @ 0 ; [P1-B0] EDLEN += A; C if the line would exceed 80 bytes (CR stored)
-CSRTOEND       = 0x7E6D @ 0 ; [P1-B0] Cursor to the end of the input on the display
-EDCTRLA        = 0x7E84 @ 0 ; [P1-B0] Editor: CTRL+A, toggle the cursor blink speed (LCDWK1 b4)
-EDCTRLR        = 0x7E8E @ 0 ; [P1-B0] Editor: CTRL+R, toggle key repeat (KEYWK1 b2)
-TOGGLEBIT      = 0x7E97 @ 0 ; [P1-B0] Toggle the bits A in (HL)
-BLINKNORM      = 0x7E9A @ 0 ; [P1-B0] Normal cursor blink (LCDWK1 b4 := 0)
-KANAKEY        = 0x7EA3 @ 0 ; [P1-B0] Editor: a key in kana mode
-KANAKEY1       = 0x7EF6 @ 0 ; [P1-B0] Plain key: convert the character (CHRCNV0).
-KANASTR        = 0x7F0F @ 0 ; [P1-B0] Convert a selected string character by character
-KANACNV        = 0x7F6C @ 0 ; [P1-B0] Key -> kana code (CHRCNV0)
-KANACNVB       = 0x7F74 @ 0 ; [P1-B0] Combine HL with the voicing mark in B (CHRCNV2)
-EDCTRLOTHER    = 0x7F7B @ 0 ; [P1-B0] Editor: CTRL + other keys
-CTRLKANA2      = 0x7FA5 @ 0 ; [P1-B0] Insert the code the handler put in B as a character.
-CTRLMATRIX     = 0x7FBA @ 0 ; [P1-B0] CTRL+F1: toggle the 16-dot matrix; the prompt line is redrawn.
-SETMATRIX      = 0x7FC9 @ 0 ; [P1-B0] Select the character matrix
-SETWIDTH       = 0x7FE1 @ 0 ; [P1-B0] Set the window width A and leave MODE 1.
-SETKANJI       = 0x7FEF @ 0 ; [P1-B0] 16-dot matrix.
-B3RESET        = 0x4002 @ 3 ; [B3] Module +02H: reset / power functions (A = 0..7)
-B3RDSK         = 0x4008 @ 3 ; [B3] Module +08H: RAM-disk IOCS (C = 80H..90H, A = slot)
-B3AUTORUN      = 0x400E @ 3 ; [B3] Module +0EH: AUTORUN.BAS search
-B3FILE         = 0x4015 @ 3 ; [B3] Module +15H: file handler
-MODRET         = 0x4020 @ 3 ; [B3]
-B3INT          = 0x4021 @ 3 ; [B3] Interrupt dispatcher (called by P0-B0 INTHND)
-T_PRTASTRO     = 0x4024 @ 3 ; [B3]
-T_DBLMATR      = 0x4027 @ 3 ; [B3]
-T_ERSSTR       = 0x402A @ 3 ; [B3]
-T_PRTGCHR      = 0x402D @ 3 ; [B3]
-T_PRTGSTRO     = 0x4030 @ 3 ; [B3]
-T_SAVELCD      = 0x4033 @ 3 ; [B3]
-T_LOADLCD      = 0x4036 @ 3 ; [B3]
-T_PRTBSTRO     = 0x4039 @ 3 ; [B3]
-T_KBUFSET      = 0x403C @ 3 ; [B3]
-T_CALLH        = 0x403F @ 3 ; [B3]
-T_PWROFF       = 0x4042 @ 3 ; [B3]
-T_INT150       = 0x4045 @ 3 ; [B3]
-T_NMI150       = 0x4048 @ 3 ; [B3]
-T_USCNVL       = 0x404B @ 3 ; [B3]
-T_PUTCHR       = 0x404E @ 3 ; [B3]
-T_KEYMATRIX    = 0x4051 @ 3 ; [B3]
-T_KEYCONV      = 0x4054 @ 3 ; [B3]
-T_ANKPAT       = 0x4057 @ 3 ; [B3]
-T_KANJIPAT     = 0x405A @ 3 ; [B3]
-T_JAPAN01F0    = 0x405D @ 3 ; [B3]
-T_OPPOWER      = 0x4060 @ 3 ; [B3]
-T_OPAND        = 0x4063 @ 3 ; [B3]
-T_OPOR         = 0x4066 @ 3 ; [B3]
-T_CMPNUM       = 0x4069 @ 3 ; [B3]
-T_CMPSTR       = 0x406C @ 3 ; [B3]
-T_FUNC         = 0x406F @ 3 ; [B3]
-T_HEXNUM       = 0x4072 @ 3 ; [B3]
-T_SLOTCHK1AA6  = 0x4075 @ 3 ; [B3]
-T_SSLOTMP      = 0x4078 @ 3 ; [B3]
-T_SETPRSLOT    = 0x407B @ 3 ; [B3]
-T_APOTST       = 0x407E @ 3 ; [B3]
-T_WAKESLET     = 0x4081 @ 3 ; [B3]
-T_POWERCMD     = 0x4084 @ 3 ; [B3]
-T_CALLCMD      = 0x4087 @ 3 ; [B3]
-T_OUTCMD       = 0x408A @ 3 ; [B3]
-T_POKECMD      = 0x408D @ 3 ; [B3]
-T_JAPAN0050    = 0x4090 @ 3 ; [B3]
-T_JAPAN0053    = 0x4093 @ 3 ; [B3]
-T_EXROMAWK     = 0x4096 @ 3 ; [B3]
-T_SUSING2      = 0x409C @ 3 ; [B3]
-T_USGCNT       = 0x409F @ 3 ; [B3]
-T_SLOTST       = 0x40A2 @ 3 ; [B3]
-T_RSLT150      = 0x40A5 @ 3 ; [B3]
-T_FOTOK1500    = 0x40A8 @ 3 ; [B3]
-T_TOK1500      = 0x40AB @ 3 ; [B3]
-T_EXCOMM1500   = 0x40AE @ 3 ; [B3]
-T_PRTASTR      = 0x40B1 @ 3 ; [B3]
-T_PRTGSTR      = 0x40B4 @ 3 ; [B3]
-T_PRTBSTR      = 0x40B7 @ 3 ; [B3]
-T_WAKES        = 0x40BA @ 3 ; [B3]
-T_LOC          = 0x40BD @ 3 ; [B3]
-T_LOF          = 0x40C0 @ 3 ; [B3]
-T_EOF          = 0x40C3 @ 3 ; [B3]
-T_DSKF         = 0x40C6 @ 3 ; [B3]
-T_PUTCODE      = 0x40C9 @ 3 ; [B3]
-T_COMRXINT     = 0x40CC @ 3 ; [B3]
-T_BOUT         = 0x40CF @ 3 ; [B3]
-T_SOUT         = 0x40D2 @ 3 ; [B3]
-T_SWAIT        = 0x40D5 @ 3 ; [B3]
-T_BONOFF       = 0x40D8 @ 3 ; [B3]
-T_BON          = 0x40DB @ 3 ; [B3]
-T_BUZON        = 0x40DE @ 3 ; [B3]
-T_RSTEXT1      = 0x40E1 @ 3 ; [B3]
-T_RSTEXT2      = 0x40E4 @ 3 ; [B3]
-T_RSTEXT3      = 0x40E7 @ 3 ; [B3]
-T_RSTEXT4      = 0x40EA @ 3 ; [B3]
-CRSROFF6       = 0x40ED @ 3 ; [B3] Turn the cursor off (bank 6 809CH)
-FONTADR6       = 0x40F0 @ 3 ; [B3] Get the address of the character pattern (bank 6 809FH)
-CRSRON6        = 0x40F3 @ 3 ; [B3] Turn the cursor on (bank 6 80A2H)
-GPTNOUT6       = 0x40F6 @ 3 ; [B3] Output one 8-dot graphic pattern column (bank 6 80A8H)
-SYMGET6        = 0x40F9 @ 3 ; [B3] Get the status-line symbols (bank 6 80B1H, T_STATSYMGET)
-B3INTHND       = 0x40FC @ 3 ; [B3] IM2 interrupt dispatcher
-INTEXIT        = 0x42C0 @ 3 ; [B3] Common exit of the dispatcher: restore the alternate registers, IX, IY, the saved
-CALLUHOOK      = 0x42D2 @ 3 ; [B3] User interrupt hook: bank byte A (only when b7 and b6 set), address HL
-LCDIN          = 0x42E8 @ 3 ; [B3] Read the LCD controller at port C when it is ready (A preserved)
-LCDSETCOL      = 0x42FC @ 3 ; [B3] LCD command "set column" (40H + A)
-CRSRHOME       = 0x4308 @ 3 ; [B3] Cursor home: CRSRX := CRSRY := 0
-LCDWK1B0       = 0x4310 @ 3 ; [B3] Test LCDWK1 b0 (HL preserved)
-LCDWK1B1       = 0x4318 @ 3 ; [B3] Test LCDWK1 b1 (HL preserved)
-LCDWK1B2       = 0x4320 @ 3 ; [B3] Test LCDWK1 b2 (unreferenced)
-PRTASTRO_B3    = 0x4328 @ 3 ; [B3] (0106H) Print the string at DE, normal matrix only (PRTASTRO)
-PRTGSTRO_B3    = 0x435B @ 3 ; [B3] (0151H) Print a string at the graphic cursor, normal matrix only (PRTGSTRO)
-SAVELCD_B3     = 0x4378 @ 3 ; [B3] (015DH) Copy one text row of the display into RAM (SAVELCD)
-LOADLCD_B3     = 0x43D9 @ 3 ; [B3] (0160H) Copy a RAM buffer back into one text row of the display (LOADLCD)
-PRTBSTRO_B3    = 0x442E @ 3 ; [B3] (0163H) Print a string with 2-byte characters, terminator 00H (PRTBSTRO)
-ISLEAD2        = 0x448D @ 3 ; [B3] Test for the lead byte of a 2-byte (SJIS) code: NC = yes (81H-9FH, E0H-FCH)
-DBLMATR_B3     = 0x449B @ 3 ; [B3] (010CH) Switch to the 16x16 (double) character matrix (DBLMATR)
-HASKANJI       = 0x44B0 @ 3 ; [B3] Test for a JAPAN ROM (MODCFG b0): NZ = present
-ERSSTR_B3      = 0x44B8 @ 3 ; [B3] (013FH) Erase B characters (ERSSTR)
-ERSGRAPH       = 0x4502 @ 3 ; [B3] Graphic erase: B blanks at the graphic position X = DE, Y = HL
-PUTCHR         = 0x4530 @ 3 ; [B3] Draw character A at column D, row E (text cursor) and advance D
-PUTSPLIT       = 0x4599 @ 3 ; [B3] Draw a split character: A' = 0 column 10, A' = 1 column 21; A = character, E = row.
-PUTCODE        = 0x45FB @ 3 ; [B3] Draw a 1- or 2-byte character DE at column B, row C and advance B
-PUT16X16       = 0x4652 @ 3 ; [B3] Draw a 16x16 pattern fetched into FCB0H (KANJIPAT 7ABCH / ANKPAT 7A5DH)
-PRTGCHR_B3     = 0x46BE @ 3 ; [B3] (014EH) Draw character A at the graphic cursor (PRTGCHR)
-GPUTCHR        = 0x46D4 @ 3 ; [B3] Draw a 6-column character pattern at the graphic cursor
-FONTMAP        = 0x46ED @ 3 ; [B3] Map the bank holding the pattern at HL
-FONTUNMAP      = 0x4716 @ 3 ; [B3] Restore port 31H saved by FONTMAP
-KBUFSET_B3     = 0x4720 @ 3 ; [B3] (016CH) Put key codes into the key buffer (KBUFSET)
-KBLOCK         = 0x4758 @ 3 ; [B3] Lock the keyboard buffer against the interrupt (KEYWK2 b3 := 1)
-KBUNLOCK       = 0x4760 @ 3 ; [B3] Unlock the keyboard buffer (KEYWK2 b3 := 0)
-KEYMATRIX      = 0x4768 @ 3 ; [B3] Scan the key matrix (slot 4051H)
-KEYSCANCODE    = 0x4845 @ 3 ; [B3] Single key found: A = (HL) from the table in bank KTNORM, b7 set when SHIFT is held.
-KEYSCANNONE    = 0x485B @ 3 ; [B3] Exit "no key": A = 0, NC.  Shared tail 485CH restores BC, DE, HL.
-KEYSCANMULT    = 0x4860 @ 3 ; [B3] Exit "several keys / ghosting": carry set (A undefined).
-KBCOLSOFF      = 0x4863 @ 3 ; [B3] Keyboard: all strobe lines high, PA back to input (A preserved)
-KBANYKEY       = 0x486F @ 3 ; [B3] Test whether any key is pressed (all strobe lines low): NZ = yes
-KBSTROBEON     = 0x4887 @ 3 ; [B3] Keyboard: activate strobe 8 (PB6 output, low)
-KBSTROBEOFF    = 0x4896 @ 3 ; [B3] Keyboard: release strobe 8 (PB6 high, then input)
-KEYCONV        = 0x48A7 @ 3 ; [B3] Translate key code A through the shift tables (slot 4054H)
-KEYTABLOOK     = 0x496A @ 3 ; [B3] Read key table entry A-8 at HL in bank D -> A
-AUTORUNSRCH    = 0x4993 @ 3 ; [B3] AUTORUN search (module +0EH)
-B3FILEHND      = 0x49B2 @ 3 ; [B3] File handler of bank 3 (module +15H) for the RAM disks S1: / S2:
-FNDISPATCH     = 0x49E2 @ 3 ; [B3] Dispatch: push the return address FILEEXIT and the routine address taken from the
-FILEEXIT       = 0x49F9 @ 3 ; [B3] Common exit of the file handler
-FILETAB        = 0x4A1F @ 3 ; [B3] FILE function table (FILE IOCS 0FH-23H)
-RDSKTAB        = 0x4A5E @ 3 ; [B3] RAM-disk IOCS table: JP per function 80H..90H (module +08H)
-RDGETALLOC     = 0x4ABD @ 3 ; [B3] function 1BH
-RDFORMAT       = 0x4AF6 @ 3 ; [B3] function 83H
-RDSETDSKSIZ    = 0x4B7D @ 3 ; [B3] function 90H
-RDCNCTDRV      = 0x4BCC @ 3 ; [B3] function 81H
-RDDREAD        = 0x4BD1 @ 3 ; [B3] function 84H
-RDGETDRVST     = 0x4BF9 @ 3 ; [B3] function 87H
-RDFINDMOD      = 0x4C03 @ 3 ; [B3] Find the RAM-disk header in the three 16 KB banks of slot A
-RDCHKHDR       = 0x4C44 @ 3 ; [B3] Check the RAM-disk header in bank D of slot A
-SUM256         = 0x4C71 @ 3 ; [B3] Sum of B bytes at HL (B = 0: 256)
-SUM32          = 0x4C7B @ 3 ; [B3] Sum of 32 bytes at HL
-NEXTSECT       = 0x4C80 @ 3 ; [B3] Next sector: E = 0..7, then next track D
-RDMAPDRV       = 0x4C88 @ 3 ; [B3] IX -> RDSKS1/RDSKS2 work area of drive A, map its bank
-RDMAPBANK      = 0x4C9E @ 3 ; [B3] Map 16 KB bank D/4 of slot A (1 = S1 / 2 = S2) into page 2
-RDSECTIO       = 0x4CCC @ 3 ; [B3] One 512-byte sector (track D, sector E) <-> (HL) according to FC4BH
-RDDWRITE       = 0x4D14 @ 3 ; [B3] Function 85H
-RDDVERIFY      = 0x4D19 @ 3 ; [B3] Function 86H
-RDSETID        = 0x4D1E @ 3 ; [B3] function 88H
-RDSECTSET      = 0x4DA0 @ 3 ; [B3] function 89H
-FILL512        = 0x4DC5 @ 3 ; [B3] Fill the 512-byte sector at HL with A
-RDLOGREAD      = 0x4DD6 @ 3 ; [B3] function 8AH
-RDLOGWRITE     = 0x4DE7 @ 3 ; [B3] Function 8BH
-LOG2TS         = 0x4DF6 @ 3 ; [B3] Logical sector DE -> track D / sector E of the current drive
-RDGETDSKSIZ    = 0x4E15 @ 3 ; [B3] function 8CH
-RDGETRAMSIZ    = 0x4E7E @ 3 ; [B3] function 8DH
-IYRDSK         = 0x4EB7 @ 3 ; [B3] IY -> RDSKS1 (RAM-disk work area)
-FATTIME        = 0x4EBC @ 3 ; [B3] Read the RTC (timer IOCS 03H) -> DE = date, BC = time in directory-entry format
-BCDBIN1        = 0x4F03 @ 3 ; [B3] Convert the packed BCD byte at (HL) to binary in place
-RDSKINIT       = 0x4F13 @ 3 ; [B3] function 80H
-RDSELECT       = 0x4F16 @ 3 ; [B3] Select the RAM disk of DEVNAME
-RDWPCHK        = 0x4FC1 @ 3 ; [B3] Test whether the RAM disk of DEVNAME is write protected: NZ, A = 10H = yes
-RDRETC         = 0x4FD4 @ 3 ; [B3] Return CY (unreferenced)
-RDMAPTRK       = 0x4FD6 @ 3 ; [B3] Map track C of the current drive (port 31H saved at FC55H)
-RDUNMAP        = 0x4FEB @ 3 ; [B3] Restore port 28H and port 31H (FC55H) after sector access
-BANKSAVE       = 0x5005 @ 3 ; [B3] Save port 31H at FC56H
-BANKREST       = 0x500D @ 3 ; [B3] Restore port 31H from FC56H, port 28H := 0
-B3RESETFN      = 0x50D7 @ 3 ; [B3] Module reset functions of bank 3 (module +02H, A = function)
-RDSRCHBOOT     = 0x50EF @ 3 ; [B3] function 8EH
-RDSTARTBOOT    = 0x512A @ 3 ; [B3] function 8FH
-RDOPEN         = 0x516E @ 3 ; [B3] function 0FH
-RDWORK         = 0x51BA @ 3 ; [B3] HL -> work area of drive A (RDSKS1 for S1:, RDSKS2 for S2:)
-RDFINDFILE     = 0x51C8 @ 3 ; [B3] Name from the FCB at DE -> FC17H, select the drive, search the directory: HL = entry
-RDFINDSEL      = 0x51CC @ 3 ; [B3] Select the drive, then search the directory (RDSEARCH)
-RDSEARCH       = 0x51D0 @ 3 ; [B3] Search the directory for the name at FC17H
-GETFNAME       = 0x5220 @ 3 ; [B3] FCB name (DE+9, 11 bytes) -> FC17H (a leading E5H is stored as 05H); map the drive
-COPYFNAME      = 0x522F @ 3 ; [B3] Copy an 11-character file name from HL to DE
-DIRFIRST       = 0x524C @ 3 ; [B3] Start the directory search at the entry after FC22H
-DIRENTRY       = 0x5256 @ 3 ; [B3] Get the address of directory entry A (16 entries per 512-byte sector) -> HL
-CMPFNAME       = 0x5285 @ 3 ; [B3] Compare B bytes at HL with the name at FC17H: Z = equal
-CMPB3          = 0x5288 @ 3 ; [B3] Compare B bytes at (DE) with (HL): Z = equal
-DIRNEXT        = 0x5291 @ 3 ; [B3] Advance to the next directory entry (mapping the next sector): CY = end
-DIRSECT        = 0x52B4 @ 3 ; [B3] Get the address of directory sector C (work +10H/+11H = first) -> HL
-RDDRVNUM       = 0x52D0 @ 3 ; [B3] Get the drive number (FC48H, or FC49H for drive 1) (unreferenced)
-RDCREATE       = 0x52DA @ 3 ; [B3] function 16H
-FATFREE        = 0x5374 @ 3 ; [B3] Free the cluster chain starting at A (FAT at DE) and recompute the FAT checksum
-FATFREEL       = 0x53A4 @ 3 ; [B3] Free the FAT chain starting at cluster L
-FATGET         = 0x53A7 @ 3 ; [B3] Read FAT entry A (table at DE) -> A
-FATSET         = 0x53AE @ 3 ; [B3] Write FAT entry A (table at DE) := C
-ADDADE         = 0x53B7 @ 3 ; [B3] DE := DE + A
-RDCLOSE        = 0x53BD @ 3 ; [B3] function 10H
-RDCLOSECNT     = 0x5456 @ 3 ; [B3] Count the close: one open file less (work +7), A (status) is preserved.
-RDCLOSELOST    = 0x5468 @ 3 ; [B3] Entry lost: forget the FAT pointer (work +2/+3) and the directory sector (FC24H), A := 2.
-RDCLOSEALL     = 0x547E @ 3 ; [B3] Close with count FFH (unreferenced)
-RDFATADR       = 0x548A @ 3 ; [B3] Get the FAT address of the current drive (work +2/+3) -> HL: Z = none
-RDDELETE       = 0x5499 @ 3 ; [B3] function 13H
-RDDRVPARM      = 0x54E4 @ 3 ; [B3] Get the drive parameters: A, B, DE, C from the work area at IX (unreferenced)
-RDGETLEN       = 0x54F4 @ 3 ; [B3] function 23H
-RDRENAME       = 0x552E @ 3 ; [B3] function 17H
-RDSFIRST       = 0x55AA @ 3 ; [B3] function 11H
-RDSNEXT        = 0x55DA @ 3 ; [B3] Function 12H
-RDSETATTR      = 0x55FB @ 3 ; [B3] function 1EH
-RDSEQRD        = 0x5636 @ 3 ; [B3] function 14H
-RDSEQWR        = 0x5663 @ 3 ; [B3] Function 15H
-RDREAD         = 0x567F @ 3 ; [B3] Read records from the RAM-disk file (RDSEQRD)
-RDXFER         = 0x56DF @ 3 ; [B3] Cluster engine behind SEQUENTIAL READ/WRITE
-RDEOF          = 0x578E @ 3 ; [B3] Status codes in FC3BH: 4 read-only, 9 end of file, 0AH cluster chain too short,
-RDWRITE        = 0x57AE @ 3 ; [B3] Write records to a RAM-disk file (RDWRITE)
-RDSETUP        = 0x58D3 @ 3 ; [B3] Save the registers, compute position / cluster / sector for the FCB record pointer
-CLUSTFIND      = 0x596A @ 3 ; [B3] Follow the FAT chain to the cluster holding the position (C: past the end)
-CLUSTNEXT      = 0x5987 @ 3 ; [B3] Follow the FAT chain one cluster from L (BC = 0: none)
-XFERSPLIT      = 0x59A8 @ 3 ; [B3] Split a transfer at the sector boundary (FC34H = offset in the sector)
-RECPOS         = 0x59E2 @ 3 ; [B3] Convert the FCB record number (FCB+30H..32H, 128-byte units) to a position DE:BC
-INC32          = 0x59FC @ 3 ; [B3] Increment the 32-bit position DE:HL unless Z
-DIV16          = 0x5A05 @ 3 ; [B3] Divide BC by DE
-DIV16HL        = 0x5A08 @ 3 ; [B3] Divide HL:BC by DE: BC = quotient, HL = remainder
-MUL16X         = 0x5A27 @ 3 ; [B3] BC * DE -> HL:BC (low word in BC)
-MUL16ADD       = 0x5A2A @ 3 ; [B3] Multiply BC by DE and add HL (MUL16X tail)
-CLUST2SECT     = 0x5A3E @ 3 ; [B3] Convert cluster HL, sector A to a logical sector (data start: media block +0BH)
-XFERINIT       = 0x5A57 @ 3 ; [B3] Initialise a transfer: clear the sector offset, copy the record count
-CLUSTSTART     = 0x5A6E @ 3 ; [B3] Find the cluster and sector of the current position for a transfer
-SECTFLUSH      = 0x5AB3 @ 3 ; [B3] Write the sector buffer back (FC10H bytes, SECTMAP) if it holds data
-SECTLOAD       = 0x5AC8 @ 3 ; [B3] Load the next sector into the buffer (FC10H bytes)
-SECTMAP        = 0x5AE4 @ 3 ; [B3] Map the current sector: FC50H := A (direction), HL -> it in the RAM-disk bank
-CLUSTALLOC     = 0x5B30 @ 3 ; [B3] Append a free cluster to the chain and update the FAT checksum
-FATFINDFREE    = 0x5B37 @ 3 ; [B3] Find a free cluster in the FAT (FATLINK links it)
-FATLINK        = 0x5B80 @ 3 ; [B3] Link cluster L into the chain after the found free one
-FATSUM         = 0x5BD3 @ 3 ; [B3] Recompute the FAT checksum of the current drive (registers preserved)
-CALLH_B3       = 0x5BF4 @ 3 ; [B3] (01C6H) Run LH5803 (PC-1500 mode) code (CALLH)
-ZCALLRET       = 0x5C54 @ 3 ; [B3]
-CALLHAGAIN     = 0x5C77 @ 3 ; [B3] Resume the LH5803 after a service: F003H := 0 (5C7EH: FFH).
-ZSVCFUNC       = 0x5C82 @ 3 ; [B3] Service request with b6 set: only F000H = 43H is handled, A = LHREG_A selects it.
-ZSVCEVAL       = 0x5CC1 @ 3 ; [B3] Evaluate an expression for the LH-5803 side (EXPRESS)
-ZREGSOUT       = 0x5CC5 @ 3 ; [B3] Load the registers from the CALLH block (F000H b4 set)
-JPSTACK        = 0x5CE6 @ 3 ; [B3] Jump to the address pushed last (RET)
-INT150_B3      = 0x5CE7 @ 3 ; [B3] (01CCH) A PC-1500 peripheral interrupt (port 34H b2)
-PWROFF_B3      = 0x5D12 @ 3 ; [B3] Power-off step on the LH5803 side
-FUNC_B3        = 0x5D1D @ 3 ; [B3] PC-1500 arithmetic through the LH5803 ROM
-LHCALLDE       = 0x5D20 @ 3 ; [B3] Call an LH-5803 routine with the registers from DE
-LHCALL         = 0x5D25 @ 3 ; [B3] Call LH-5803 routine HL with A and DE passed (CALLH mode 30H): CY = error
-CMPNUM_B3      = 0x5D3F @ 3 ; [B3] Compare two numbers through the LH5803 (CMPNUM, routine D0D2H)
-CMPSTR_B3      = 0x5D47 @ 3 ; [B3] Compare two strings through the LH5803 (CMPSTR, routine D0F9H); as CMPNUM.
-OPPOWER_B3     = 0x5D4C @ 3 ; [B3] Power through the LH5803 (OPPOWER, routine F89CH); CY = error.
-USCNVL_B3      = 0x5D56 @ 3 ; [B3] USING conversion through the LH5803 (USCNVL)
-NMI150         = 0x5D6D @ 3 ; [B3] NMI: the LH5803 wrote into the PC-1500 display RAM (slot 4048H)
-DSP1500        = 0x5D78 @ 3 ; [B3] Copy a changed PC-1500 display byte to the LCD
-LCDOUTE        = 0x5DDE @ 3 ; [B3] Output E to the HD61202 data port C+2 when it is ready
-FOTOK1500_B3   = 0x5DF3 @ 3 ; [B3] Look up a token in the PC-1500 peripheral tables (FOTOK1500 A = 0, TOK1500 A = 1)
-EXCOMM1500_B3  = 0x5E1D @ 3 ; [B3] (01ABH) Execute a PC-1500 command token in the LH5803 ROM (EXCOMM1500)
-EXC1500E4E7    = 0x5E83 @ 3 ; [B3] Execute PC-1500 routine E4E7H (unreferenced)
-EXC1500E4EA    = 0x5E88 @ 3 ; [B3] Execute PC-1500 routine E4EAH (unreferenced)
-RSLT150_B3     = 0x5E8D @ 3 ; [B3] (01A2H) Call LH5803 routine FB9DH (RSLT150)
-BOUT_B3        = 0x5E96 @ 3 ; [B3] (01B4H) Output a tone sequence (BOUT)
-SOUT_B3        = 0x5EB9 @ 3 ; [B3] (01B7H) Output a tone (SOUT)
-SNDDELAY       = 0x5EF7 @ 3 ; [B3] Delay loop of H iterations for SOUT
-BONOFF_B3      = 0x5EFE @ 3 ; [B3] Set the BEEP line from the BEEP OFF flag (BONOFF)
-SWAIT_B3       = 0x5F12 @ 3 ; [B3] (01BAH) Wait BC ticks of 1/64 s (SWAIT)
-BON_B3         = 0x5F31 @ 3 ; [B3] Switch BEEP on (BON): F86BH b0 := 0, then as BUZON.
-BUZON_B3       = 0x5F39 @ 3 ; [B3] Speaker line and BEEP on (BUZON); BONOFF then sets b6 from F86BH b0.
-COMFILE        = 0x5F41 @ 3 ; [B3] FILE functions for COM: / COM1: / COM2: (DEVNAME >= 4)
-COMOPEN        = 0x5F71 @ 3 ; [B3] FILE 0FH / 16H open and create for COM: / COM1: / COM2:
-COMCLOSE       = 0x5FF8 @ 3 ; [B3] FILE 10H close for COM:
-COMREAD        = 0x6012 @ 3 ; [B3] FILE 14H read one 256-byte record from COM:
-COMGETC        = 0x60AA @ 3 ; [B3] Read one byte from COM (IOCS 04H); IX, DE, BC preserved
-COMRDOK        = 0x60C6 @ 3 ; [B3] Success exit: mark the transfer done, A = 0
-COMWRITE       = 0x60FD @ 3 ; [B3] FILE function 15H: write one record to COM: (COMWRITE)
-DEC24IX        = 0x61A3 @ 3 ; [B3] Decrement the 24-bit count at IX+0EH..10H
-COMEOF         = 0x61BE @ 3 ; [B3] End of the file reached (COMWRITE / COMREAD): FCB EOF flag := 1, success exit
-CALLCMD_B3     = 0x61C7 @ 3 ; [B3] Basic command CALL [#bank,] addr [,var]
-CALLEND        = 0x6225 @ 3 ; [B3] End of the statement: HL := text after the arguments, check the end of the statement
-CALLCMDVAR     = 0x6230 @ 3 ; [B3] ",var": parse the variable, remember its address and kind
-OUTCMD_B3      = 0x6272 @ 3 ; [B3] Basic command OUT port, byte [,byte ...]
-POKECMD_B3     = 0x629B @ 3 ; [B3] Basic command POKE [#bank,] addr, byte [,byte ...]
-GETBANKOPT     = 0x62DD @ 3 ; [B3] Optional "#bank," (0..7) -> C
-GETNUMW        = 0x6304 @ 3 ; [B3] Numeric expression -> DE (binary); C with A = 11H (string) / 13H (range)
-CHKBYTE        = 0x6312 @ 3 ; [B3] DE < 256 -> A = E; else C, A = 13H
-NUM2BIN        = 0x631A @ 3 ; [B3] Convert the number in XX to binary (CY and A = 11H: a string)
-HEXNUM_B3      = 0x632C @ 3 ; [B3] (0205H) Convert a "&hhhh" constant to DE (HEXNUM)
-HEXPARSE       = 0x6338 @ 3 ; [B3] Convert hex digits at HL to a value -> DE (A = 13H for errors)
-HEXLOOP        = 0x6343 @ 3 ; [B3] Accumulate hex digits from (DE) into HL: CY = overflow
-HEXDIGIT       = 0x6358 @ 3 ; [B3] Convert hex digit A to its value: CY = not a hex digit
-HEXKANJI       = 0x636C @ 3 ; [B3] "&K": row and cell as decimal digits (BCD), converted to the JIS code
-BCD2ASCK       = 0x637E @ 3 ; [B3] Convert packed BCD A to binary + 20H (kanji row / cell code)
-HEXJIS         = 0x638E @ 3 ; [B3] "&J": JIS code in hex
-SUSING2_B3     = 0x639B @ 3 ; [B3] (006DH) Parse a USING format through the LH5803 ROM (SUSING2)
-USGSTRYY       = 0x63DA @ 3 ; [B3] USCNVL 1: formatted number text -> YY (FA10H), terminated with 0; C (A = 24H) if none
-COMRXSTORE0    = 0x6407 @ 3 ; [B3] Store the byte (C) only when the modem-line condition F14BH & 7 is met (COM1)
-COMRXERR       = 0x6440 @ 3 ; [B3] Receive error (status bits 6..3 set): OR them into F150H, drop the byte, write control 10H (error reset?)
-COMRXXON       = 0x645F @ 3 ; [B3] COM2 XON / XOFF characters (below 14H, F134H b6 = X-control)
-COMRXINT       = 0x6488 @ 3 ; [B3] Serial receive interrupt (cause b0) for the TC8576 (ports 20H..23H)
-COMRXPUT       = 0x64A2 @ 3 ; [B3] Put the byte C into the ring buffer, advance the write pointer, XOFF when nearly full
-COMRXFULL      = 0x6512 @ 3 ; [B3] Buffer full: the byte is lost, F150H b2 := 1 (overrun)
-EXROMAWK_B3    = 0x6518 @ 3 ; [B3] (0056H) Resize the work area 0AH (EXROMAWK)
-WKALLOC        = 0x651A @ 3 ; [B3] Resize the work area C of the pointer table PTRTAB (jump-table slot 4075H, P0-B0 1AA6H)
-WKRESIZE       = 0x653B @ 3 ; [B3] Resize the work area of module C (pointer table PTRTAB, entry C)
-VARPTRADJ      = 0x65E8 @ 3 ; [B3] Move VARPTR / VARPTRL up by H pages
-FREEMEM        = 0x65F8 @ 3 ; [B3] Get the free memory between the program end and the variables
-MOVEUP         = 0x661B @ 3 ; [B3] Move a memory block up (logical addresses), 256 bytes at a time via INBUF
-MOVE256UP      = 0x6648 @ 3 ; [B3] Move up to 256 bytes at logical address HL up (via INBUF)
-MOVEDOWN       = 0x6674 @ 3 ; [B3] Move a memory block down (logical addresses), 256 bytes at a time
-MOVE256DN      = 0x6695 @ 3 ; [B3] Move up to 256 bytes at logical address HL down (via F31CH)
-PTRTABADJ      = 0x66C1 @ 3 ; [B3] Add DE to the pointers of PTRTAB from entry C to 10H
-WKMOVE         = 0x66DD @ 3 ; [B3] Move the work areas above entry IX (from FCBPTR) by the size change
-SSLOTMP_B3     = 0x670A @ 3 ; [B3] (003BH) Set the system addresses of the memory / program modules (SSLOTMP)
-SMAPPAIR       = 0x6898 @ 3 ; [B3] Map a RAM module pair of slot C (bank 8000H)
-SMAPPROG       = 0x68D7 @ 3 ; [B3] Compute the program area start page for A banks (limit B) -> IX
-SMAPTEST       = 0x68E8 @ 3 ; [B3] Measure the RAM in bank A from B800H down (MEMORYCHK, 8 steps of 800H)
-SLOTSTF0       = 0x6904 @ 3 ; [B3] SLOTST, Z if the block is plain RAM (F0H)
-SLOTSTRAM      = 0x690C @ 3 ; [B3] Test for a plain RAM block (SLOTST = F0H): Z = yes
-SLOTST_B3      = 0x6914 @ 3 ; [B3] (00E8H) Classify the memory block at bank A / block IX (SLOTST)
-SMAPS0         = 0x6954 @ 3 ; [B3] The block becomes (part of) the S0 program area
-SMAPMOD        = 0x6981 @ 3 ; [B3] Enter a module block in the TITLE table
-SMAPEND        = 0x6A18 @ 3 ; [B3] Remember the highest block end (F3BDH/F3BEH)
-APOTST_B3      = 0x6A2D @ 3 ; [B3] (002BH) Test whether automatic power-on is possible (APOTST)
-APORESTORE     = 0x6AA0 @ 3 ; [B3] Restore the slot descriptors and ADTBL from the copy at IX
-APORESTEP      = 0x6AB3 @ 3 ; [B3] Restore the EPROM descriptors (S1EPROM, 12 bytes) from the copy at IX
-CMPBDEHL       = 0x6ABF @ 3 ; [B3] Compare B bytes at DE and HL: Z = equal
-SETPRSLOT_B3   = 0x6AC8 @ 3 ; [B3] (003EH) Set the system addresses F050H-F05BH (SETPRSLOT)
-PRSLOTROM      = 0x6B10 @ 3 ; [B3] Set up the EPROM descriptor of slot A for a ROM block at IX
-PRSLOTRAM      = 0x6B52 @ 3 ; [B3] Test a RAM block in slot C for a module header (SLOTST = F1H): Z = yes
-RSTEXT1_B3     = 0x6BAF @ 3 ; [B3] (0315H) Reset extension 1: dummy display, print, keyboard and COM hooks (RSTEXT1)
-DUMMYVEC       = 0x6BCB @ 3 ; [B3] Default vector: drop the return address and return to the caller's caller
-RSTEXT2_B3     = 0x6BD0 @ 3 ; [B3] (0318H) Reset extension 2: compare the memory configuration (RSTEXT2)
-RSTEXT3_B3     = 0x6BF0 @ 3 ; [B3] (031BH) Reset extension 3: release the work areas of absent modules (RSTEXT3)
-WKRELEASE      = 0x6BFA @ 3 ; [B3] Release the work areas of the modules whose bit is clear in A (B from C)
-RSTEXT4_B3     = 0x6C0B @ 3 ; [B3] (031EH) Reset extension 4: record the ROM modules in slot 1 / 2 (RSTEXT4)
-MODSIG         = 0x6C7C @ 3 ; [B3] Store the signature of the block at IX (page, sum of the first byte of 8 pages) at IY
-SHOWNUM        = 0x6C94 @ 3 ; [B3]
-PRT2DIG        = 0x6CDB @ 3 ; [B3] Print A (0-99) as two digits, the tens as a blank if zero
-POWERCMD_B3    = 0x6CFB @ 3 ; [B3] (005CH) Basic command POWER (POWERCMD)
-WAKESLET_B3    = 0x6D56 @ 3 ; [B3] (0044H) Basic command WAKE$(n) = "..." (WAKESLET)
-WAKEERR11      = 0x6EAB @ 3 ; [B3] Report error 11H (WAKE$)
-WAKEERR13      = 0x6EAF @ 3 ; [B3] Report error 13H (WAKE$)
-WAKEFLD        = 0x6EB9 @ 3 ; [B3] "/dd" field -> BCD in A ('?' = F / not set)
-WAKEDIGIT      = 0x6EE7 @ 3 ; [B3] Get the next WAKE$ digit from (HL) ('?' = not set, Z at the end DE)
-CMPHLDE3       = 0x6F00 @ 3 ; [B3] Compare HL with DE (HL preserved)
-WAKECHAR       = 0x6F06 @ 3 ; [B3] Get the next WAKE$ character, skipping character B if present
-SKIPCHAR       = 0x6F0E @ 3 ; [B3] Skip character B at (HL) if present (Z)
-GETBIT01       = 0x6F14 @ 3 ; [B3] Expression -> 0 or 1 (C with 13H / 11H otherwise)
-GETBIT01X      = 0x6F19 @ 3 ; [B3] Evaluate an expression that must be 0 or 1 (EXPREX)
-WAKES_B3       = 0x6F3C @ 3 ; [B3] (0041H) Basic function WAKE$(n): the wake-up settings as text (WAKES)
-FMTBCDSL       = 0x6FE5 @ 3 ; [B3] "/" and packed BCD (DE) as two digits at HL
-STRADD         = 0x6FFF @ 3 ; [B3] Append the 0-terminated text at HL (max 32) to the string buffer; C (0FH) if full
-STRRESULT      = 0x701F @ 3 ; [B3] Make XX the string descriptor of the buffer text A..STRBUFP
-FILENUMFCB     = 0x7031 @ 3 ; [B3] Get the FCB of the file number in XX -> HL: C (A = 99H) if not open
-EOF_B3         = 0x7054 @ 3 ; [B3] (00FAH) Basic function EOF(n)
-LOF_B3         = 0x70B4 @ 3 ; [B3] (00F7H) Basic function LOF(n)
-LOC_B3         = 0x70EC @ 3 ; [B3] (00F4H) Basic function LOC(n)
-DW2NUM         = 0x710B @ 3 ; [B3] Convert the 32-bit value D:E:B:C to a number in XX
-DSKF_B3        = 0x713C @ 3 ; [B3] (00FDH) Basic function DSKF("dev:")
-JAPAN01F0_B3   = 0x7193 @ 3 ; [B3] (01F0H) Kanji input front end (JAPAN01F0)
-KJTOGGLE       = 0x71B4 @ 3 ; [B3] Function 5: toggle the kana state or the conversion step
-KJSHOWLIST     = 0x71FA @ 3 ; [B3] Show the kanji candidate list of the current reading
-KJKEY          = 0x720E @ 3 ; [B3] Function 2: the down key or another key during the conversion
-KJSETLIST      = 0x72BB @ 3 ; [B3] Make the code DE the only code of the list at FD2AH, state := 1
-KJLOOKUP       = 0x72CD @ 3 ; [B3] Look up the reading at DE in the JAPAN ROM dictionary -> first candidate
-KJKEYCOD       = 0x730A @ 3 ; [B3] Key in state 1 that is not a code entry (called from KJKEY)
-KJCOLLECT      = 0x7323 @ 3 ; [B3] Collect the codes of the reading at FD01H into the candidate buffer FD2AH
-KJKANA2        = 0x7359 @ 3 ; [B3] Convert kana L (row 25H) from JIS to SJIS
-KJSHOW         = 0x7362 @ 3 ; [B3] Show the candidate list at FD2AH on the screen
-KJSVC1         = 0x7368 @ 3 ; [B3] Editor service 1 (OVLSAVEA) through JAPAN0309
-KJSVC2         = 0x736D @ 3 ; [B3] Editor service 2 (OVLREST2) through JAPAN0309
-KJSVC3         = 0x7372 @ 3 ; [B3] Editor service 3 (CSRSHAPE2) through JAPAN0309
-KJSVC5         = 0x7377 @ 3 ; [B3] Editor service 5 (MARKSPAN) through JAPAN0309
-KJNEXT         = 0x737C @ 3 ; [B3] Function 3: the up key, previous page of candidates
-KJFIX          = 0x73A6 @ 3 ; [B3] Function 8: space key, convert / accept
-KJSELECT       = 0x73C4 @ 3 ; [B3] Function 6: choose candidate number B of the page shown
-KJCANCEL       = 0x7415 @ 3 ; [B3] Function 9: backspace during the conversion
-KJCLEAR        = 0x7430 @ 3 ; [B3] Function 7: cancel the conversion
-KJCODE         = 0x744B @ 3 ; [B3] Function 4: redraw the current page of candidates (state 2 only)
-KJKEYOK        = 0x7457 @ 3 ; [B3] Function 1: is key B handled by the conversion
-KJINIT         = 0x749E @ 3 ; [B3] Function 0: enable the conversion
-KJENABLED      = 0x74B4 @ 3 ; [B3] Get the kana / kanji mode (FDF5H): Z = off
-KJMODE2        = 0x74B9 @ 3 ; [B3] Test for kanji mode 2 (FDF5H = 2): Z = yes
-KJSTATE        = 0x74BF @ 3 ; [B3] Get the conversion state: A = FD00H, D = state - 1
-KJHEX4         = 0x74C5 @ 3 ; [B3] Four hex digits at DE+1.. -> JIS code, converted to SJIS (JIS2SJIS)
-KJHEXDIG       = 0x74E7 @ 3 ; [B3] Get the next hex digit from (DE+1) -> A ('a'-'f' accepted)
-KJMSG          = 0x7508 @ 3 ; [B3] Show prompt message A of the JAPAN ROM
-KJPAGE0        = 0x7527 @ 3 ; [B3] Show the first page of candidates
-KJPAGEFWD      = 0x752A @ 3 ; [B3] Show the next page of candidates (6 per page, wrapping)
-KJPAGEBACK     = 0x753A @ 3 ; [B3] Show the previous page of candidates
-DIV8           = 0x7550 @ 3 ; [B3] L / C -> L quotient, H remainder
-KJPAGESHOW     = 0x755E @ 3 ; [B3] Convert the reading and show the current page of candidates
-KJCONVERT      = 0x7594 @ 3 ; [B3] Convert the reading at FD01H to candidates (JAPAN ROM dictionary)
-KJROMAN        = 0x77B0 @ 3 ; [B3] Match a romaji input character against the kana table
-KJROMAN2       = 0x77FA @ 3 ; [B3] Build the candidate display for the romaji input
-KJPUTCODE      = 0x7820 @ 3 ; [B3] Store a candidate code DE (with a leading blank) at IY, IY += 3
-KJKANATAB      = 0x7831 @ 3 ; [B3] Find E in the kana pair table at HL (50 entries): Z = found
-KJKANA3        = 0x7849 @ 3 ; [B3] Mark candidate A as used (bit set FD47H)
-KJKANA4        = 0x7860 @ 3 ; [B3] Select candidate A of the current page
-KJBITS3        = 0x78A4 @ 3 ; [B3] Test bit D of the bit set at HL: NZ = set
-KJBITS2        = 0x78A9 @ 3 ; [B3] Set bit D of the bit set at HL
-KJBITS1        = 0x78AF @ 3 ; [B3] Clear bit D of the bit set at HL
-KJBIT          = 0x78B6 @ 3 ; [B3] Get the byte of bit D in the bit set at HL -> HL, and its mask -> A
-KJBITS6        = 0x78CC @ 3 ; [B3] Mark the current candidate in both bit sets (FD40H, FD47H)
-KJSKIP         = 0x78DC @ 3 ; [B3] Clear the candidate bit sets FD40H / FD47H
-KJCLEARN       = 0x78EB @ 3 ; [B3] Clear BC+1 bytes of the pattern buffer
-JIS2SJIS       = 0x78F3 @ 3 ; [B3]
-SJIS2JIS       = 0x7921 @ 3 ; [B3] Convert Shift-JIS code DE to JIS row / cell
-KJDAKUTEN      = 0x795A @ 3 ; [B3] Apply a voicing mark (dakuten) to the kana at IX
-KJLOW6         = 0x7980 @ 3 ; [B3] Get the low 6 bits of (HL)
-KJNEXTE        = 0x7984 @ 3 ; [B3] E := A + 1 and get the high 2 bits of (HL)
-KJHIGH2        = 0x7988 @ 3 ; [B3] Get the high 2 bits of (HL)
-KJTABWORD      = 0x798E @ 3 ; [B3] Get table word A-20H at IX -> DE (IX advanced)
-KJDEDUP        = 0x79A6 @ 3 ; [B3] Remove duplicate candidates from the list at FD2AH
-KJDICT         = 0x7A24 @ 3 ; [B3] Look up the dictionary entry of the current reading
-KJDICT2        = 0x7A45 @ 3 ; [B3] Advance the dictionary index (limit F1H)
-ANKPAT         = 0x7A5D @ 3 ; [B3] Get the 16-dot pattern of 1-byte character A (slot 4057H, ANKPAT)
-KANJIPAT       = 0x7ABC @ 3 ; [B3] Get the 16x16 pattern of Shift-JIS code DE into the 32-byte buffer HL (slot 405AH, KANJIPAT)
-JAPAN0050_B3   = 0x7ACD @ 3 ; [B3] (0050H) Get the vector data of 1-byte character A into the buffer at HL (JAPAN0050)
-JAPAN0053_B3   = 0x7B08 @ 3 ; [B3] (0053H) As JAPAN0050 for Shift-JIS code DE (JAPAN0053)
-KJGLYPHADR     = 0x7B17 @ 3 ; [B3] Get the glyph address of SJIS code DE in the JAPAN ROM
-KJROWADR       = 0x7B3A @ 3 ; [B3] Get the address of kanji row D in the JAPAN ROM (table at 8002H)
-KJCELLADR      = 0x7B62 @ 3 ; [B3] Get the address of kanji cell E in the row table
-KJGLYPHFIND    = 0x7B65 @ 3 ; [B3] Find a glyph in the JAPAN ROM (CY on entry: not available)
-KJATTR         = 0x7B8C @ 3 ; [B3] Get the attribute record of a glyph and find it
-KJROMWORD      = 0x7BA2 @ 3 ; [B3] Read the ROM word at HL + A (CY on entry: skip)
-KJIDX13        = 0x7BAE @ 3 ; [B3] HL := HL + 13H * (A >> 4)
-KJIDX          = 0x7BBE @ 3 ; [B3] A := A >> 4
-MULDE          = 0x7BC7 @ 3 ; [B3] Multiply BC by DE -> HL
-KJOPEN         = 0x7BDA @ 3 ; [B3] Remember B/HL, map the JAPAN ROM (bank 4) into page 2
-KJUSERCHR      = 0x7BEA @ 3 ; [B3] Get the glyph address of a user-defined character (RAM)
-KJUSERCHK      = 0x7C06 @ 3 ; [B3] Test for a user-defined character (the code at FD67H)
-KJUSERCHK2     = 0x7C0A @ 3 ; [B3] Test for a user-defined character (JIS 0E21H..): HL -> its pattern (F042H); C = no
-KFONTDEC       = 0x7C2A @ 3 ; [B3] Expand a vector glyph into the 16x16 bitmap at FD69H (32 bytes: 16 rows, columns 8-15 first)
-KFSEGNEXT      = 0x7CF6 @ 3 ; [B3] Advance to the next stroke segment of a vector glyph
-KFSEG1         = 0x7D07 @ 3 ; [B3] Draw stroke segment type 1
-KFSEG2         = 0x7D1D @ 3 ; [B3] Draw stroke segment type 2
-KFSEG3         = 0x7D3B @ 3 ; [B3] Draw stroke segment type 3
-KFSEG4         = 0x7D5B @ 3 ; [B3] Draw stroke segment type 4
-KFSEG5         = 0x7D7B @ 3 ; [B3] Draw stroke segment type 5
-KFSEG6         = 0x7DA7 @ 3 ; [B3] Draw stroke segment type 6
-KFSEG7         = 0x7DD3 @ 3 ; [B3] Draw stroke segment type 7
-KFSEG8         = 0x7E07 @ 3 ; [B3] Draw stroke segment type 8
-KFSTEPA        = 0x7E3B @ 3 ; [B3] HL := HL + 10H (next pattern row)
-KFSTEPB        = 0x7E40 @ 3 ; [B3] HL := HL - 10H (previous pattern row)
-KFPLOT         = 0x7E47 @ 3 ; [B3] Plot a stroke point (difference D - B)
-KFPLOT2        = 0x7E6E @ 3 ; [B3] Plot a stroke point (difference E - C)
-KFPLOT3        = 0x7E72 @ 3 ; [B3] Plot a stroke point (both differences)
-KFWIDTH        = 0x7E87 @ 3 ; [B3] Get the width of a vector glyph
-JROMMAP        = 0x7F09 @ 3 ; [B3] Save the page-2 bank (FD62H) and map bank 4 (JAPAN ROM)
-PG2BANK        = 0x7F11 @ 3 ; [B3] Select bank A in page 2
-JROMUNMAP      = 0x7F16 @ 3 ; [B3] Restore the page-2 bank saved at FD62H
-PG2READ        = 0x7F1B @ 3 ; [B3] Get the bank of page 2 -> A
-USGCNT_B3      = 0x7F20 @ 3 ; [B3] (005FH) Format the number for PRINT USING through USGSTRYY (USGCNT)
-BANKCPYNZ      = 0x7F6C @ 3 ; [B3] BANKCPY unless C = 0
-JRDW8000       = 0x7F9B @ 3 ; [B3] Read the word at 8000H of the JAPAN ROM -> DE
-JRCOPY         = 0x7FA4 @ 3 ; [B3] Copy BC bytes from the JAPAN ROM, then 7 more after a skipped byte
-JRCOPYX        = 0x7FB0 @ 3 ; [B3] Copy BC bytes from the ROM selected by FDF6H
-JRDWHL         = 0x7FBA @ 3 ; [B3] Read the ROM word at HL -> HL
-JRDBDW         = 0x7FC3 @ 3 ; [B3] Read the ROM byte and word at HL -> C, DE
-JRSUM          = 0x7FCD @ 3 ; [B3] Add B ROM bytes after HL to IX (carry into C)
-JRDBHL         = 0x7FDB @ 3 ; [B3] Read the ROM byte at HL+1 (JAPAN ROM) -> A
-JRDBHLX        = 0x7FE0 @ 3 ; [B3] Read the ROM byte at HL+1 (ROM selected by FDF6H) -> A
-SET3D02        = 0x7FF1 @ 3 ; [B3] Select the JAPAN ROM (port 3DH := 02H)
-SET3DA         = 0x7FF3 @ 3 ; [B3] Set port 3DH and its mirror := A
-SET3D05        = 0x7FF9 @ 3 ; [B3] Back to the normal ROM selection (port 3DH := 05H)
-T_PRTANK       = 0x8000 @ 6 ; [B6]
-T_PRTDBL       = 0x8003 @ 6 ; [B6]
-T_SETANK       = 0x8006 @ 6 ; [B6]
-T_LWIDTH       = 0x8009 @ 6 ; [B6]
-T_CLS          = 0x800C @ 6 ; [B6]
-T_CRSRSET      = 0x800F @ 6 ; [B6]
-T_BSPCTR       = 0x8012 @ 6 ; [B6]
-T_RVSCHR       = 0x8015 @ 6 ; [B6]
-T_CRSRSTAT     = 0x8018 @ 6 ; [B6]
-T_LINE         = 0x801B @ 6 ; [B6]
-T_BOX          = 0x801E @ 6 ; [B6]
-T_DOTSET       = 0x8021 @ 6 ; [B6]
-T_DOTREAD      = 0x8024 @ 6 ; [B6]
-T_UPSCRL       = 0x8027 @ 6 ; [B6]
-T_DOWNSCRL     = 0x802A @ 6 ; [B6]
-T_CGMODE       = 0x802D @ 6 ; [B6]
-T_CGSET80      = 0x8030 @ 6 ; [B6]
-T_SMBLREAD     = 0x8033 @ 6 ; [B6]
-T_SMBLSET      = 0x8036 @ 6 ; [B6]
-T_INS1LN       = 0x8039 @ 6 ; [B6]
-T_ERS1LN       = 0x803C @ 6 ; [B6]
-T_GCRSRPOS     = 0x803F @ 6 ; [B6]
-T_GCRSRSET     = 0x8042 @ 6 ; [B6]
-T_PRTGPTN      = 0x8045 @ 6 ; [B6]
-T_CPY150LCD    = 0x8048 @ 6 ; [B6]
-T_GPTNREAD     = 0x804B @ 6 ; [B6]
-T_KEYGET       = 0x804E @ 6 ; [B6]
-T_KEYGETR      = 0x8051 @ 6 ; [B6]
-T_BREAKCHK     = 0x8054 @ 6 ; [B6]
-T_CURUDCHK     = 0x8057 @ 6 ; [B6]
-T_KEYDIRECT    = 0x805A @ 6 ; [B6]
-T_KEYSTRB      = 0x805D @ 6 ; [B6]
-T_KEYAUX       = 0x8060 @ 6 ; [B6]
-T_KEYSTATSET   = 0x8063 @ 6 ; [B6]
-T_KEYSTATREAD  = 0x8066 @ 6 ; [B6]
-T_OFFCHK       = 0x8069 @ 6 ; [B6]
-T_KEYGETND     = 0x806C @ 6 ; [B6]
-T_BREAKRESET   = 0x806F @ 6 ; [B6]
-T_TOKSRH       = 0x8072 @ 6 ; [B6]
-T_EXTKEY       = 0x8075 @ 6 ; [B6]
-T_COM          = 0x8081 @ 6 ; [B6]
-T_TIMER        = 0x8084 @ 6 ; [B6]
-T_JAPAN01DB    = 0x8099 @ 6 ; [B6]
-T_CRSRVS       = 0x80AB @ 6 ; [B6]
-T_CGNORM80     = 0x80AE @ 6 ; [B6]
-T_STATSYMGET   = 0x80B1 @ 6 ; [B6]
-T_STATSYMSET   = 0x80B4 @ 6 ; [B6]
-T_KEYSCAN      = 0x80B7 @ 6 ; [B6]
-T_KEYNORM      = 0x80BA @ 6 ; [B6]
-T_OPADD        = 0x80BD @ 6 ; [B6]
-T_OPSUB        = 0x80C0 @ 6 ; [B6]
-T_OPMUL        = 0x80C3 @ 6 ; [B6]
-T_OPDIV        = 0x80C6 @ 6 ; [B6]
-T_OPMOD        = 0x80C9 @ 6 ; [B6]
-T_OPIDIV       = 0x80CC @ 6 ; [B6]
-T_CHRCNV0      = 0x80CF @ 6 ; [B6]
-T_CHRCNV1      = 0x80D2 @ 6 ; [B6]
-T_CHRCNV2      = 0x80D5 @ 6 ; [B6]
-T_INP          = 0x80D8 @ 6 ; [B6] Keyword INP
-T_PEEK         = 0x80DB @ 6 ; [B6] Keyword PEEK
-T_PEEKB        = 0x80DE @ 6 ; [B6] Keyword PEEKB
-T_POINT        = 0x80E1 @ 6 ; [B6] Keyword POINT
-T_CHRS         = 0x80E4 @ 6 ; [B6] Keyword CHR$
-T_HEXS         = 0x80E7 @ 6 ; [B6] Keyword HEX$
-T_JSS          = 0x80EA @ 6 ; [B6] Keyword J$$
-T_KNS          = 0x80ED @ 6 ; [B6] Keyword KN$
-T_INSTR        = 0x80F0 @ 6 ; [B6] Keyword INSTR
-T_KLEN         = 0x80F3 @ 6 ; [B6] Keyword KLEN
-T_KLEFTS       = 0x80F6 @ 6 ; [B6] Keyword KLEFT$
-T_KMIDS        = 0x80F9 @ 6 ; [B6] Keyword KMID$
-T_KRIGHTS      = 0x80FC @ 6 ; [B6] Keyword KRIGHT$
-T_ACNVS        = 0x80FF @ 6 ; [B6] Keyword ACNV$
-T_KCNVS        = 0x8102 @ 6 ; [B6] Keyword KCNV$
-T_ASC          = 0x8105 @ 6 ; [B6] Keyword ASC
-T_ERN          = 0x810E @ 6 ; [B6] Keyword ERN
-T_ERL          = 0x8111 @ 6 ; [B6] Keyword ERL
-T_RXDS         = 0x8114 @ 6 ; [B6] Keyword RXD$
-B3PUTCHR       = 0x8117 @ 6 ; [B6]
-B3PUTCODE      = 0x811A @ 6 ; [B6]
-B3KEYMATRIX    = 0x811D @ 6 ; [B6]
-B3KEYCONV      = 0x8120 @ 6 ; [B6]
-BSPCTR_B6      = 0x8123 @ 6 ; [B6] DISPLAY IOCS
-CLS_B6         = 0x8130 @ 6 ; [B6] (0112H) Clear the screen (CLS)
-ERS1LN_B6      = 0x818D @ 6 ; [B6] (0145H) Erase text row A (ERS1LN)
-ERSROW         = 0x819B @ 6 ; [B6] Erase text row A (two display rows in kanji mode) on both controllers
-LCDREAD        = 0x81E8 @ 6 ; [B6] Read the LCD data port C (dummy read first)
-LCDCOL         = 0x81FC @ 6 ; [B6] LCD command "set column" (40H + A) to the controller at port C
-STATSYMGET_B6  = 0x8208 @ 6 ; [B6] Get status symbol byte A (STATSYMGET)
-STATSYMSET_B6  = 0x8220 @ 6 ; [B6] Set status symbol byte A to B (STATSYMSET)
-UPSCRL_B6      = 0x826E @ 6 ; [B6] (012DH) Scroll the text area one row up (UPSCRL)
-DOWNSCRL_B6    = 0x82AC @ 6 ; [B6] (0130H) Scroll the text area one row down (DOWNSCRL)
-SYMSAVE        = 0x82E4 @ 6 ; [B6] Save the status symbol bytes 4, 6, 7 on the stack
-SYMRESTORE     = 0x82FA @ 6 ; [B6] Restore the status symbol bytes saved by SYMSAVE
-SETANK_B6      = 0x8310 @ 6 ; [B6] (0109H) Back to normal (ANK) character mode, cursor home (SETANK)
-CRSRHOME6      = 0x8321 @ 6 ; [B6] Cursor home: CRSRX := CRSRY := 0
-ISKANJIM       = 0x8329 @ 6 ; [B6] Test for the kanji (16x16) matrix (LCDWK1 b0): NZ = yes
-IS40COL        = 0x8331 @ 6 ; [B6] Test for 40-column mode (LCDWK1 b1): NZ = yes
-ISLCDWK1B2     = 0x8339 @ 6 ; [B6] Test LCDWK1 b2
-LWIDTH_B6      = 0x8341 @ 6 ; [B6] (010FH) Set 26 / 40 columns: meant to take A b0 = 1 for 40 (LWIDTH)
-CRSRSET_B6     = 0x8357 @ 6 ; [B6] (0115H) Set the text cursor (CRSRSET)
-RVSCHR_B6      = 0x83A7 @ 6 ; [B6] (011BH) Invert A character cells from (D,E) along the row (RVSCHR)
-RVSSPLITL      = 0x846D @ 6 ; [B6] Invert the ANK cell in column 10 (x 60-65): 4 columns of chip 58H, 2 of chip 54H
-RVSSPLITR      = 0x84D0 @ 6 ; [B6] Invert the ANK cell in column 21 (x 126-131): 2 columns of chip 54H, 4 of 58H
-LCDOUTHL       = 0x8537 @ 6 ; [B6] Write L then H to the LCD data port C
-LCDOUTA        = 0x853C @ 6 ; [B6] Write A to the LCD data port C
-CRSRDRAW       = 0x8543 @ 6 ; [B6] Draw the cursor at (CRSRX, CRSRY) in style A
-FONTADR        = 0x87A1 @ 6 ; [B6] (809FH) HL -> 6-byte font pattern of character A, A = its bank (FONTADR)
-MULBY6         = 0x881C @ 6 ; [B6] Multiply A by 6 (bytes per character pattern)
-PRTANK_B6      = 0x8825 @ 6 ; [B6] (0100H) Print character A at the text cursor and advance (PRTANK)
-CRSRERASE      = 0x8850 @ 6 ; [B6] Restore the cell under the cursor
-CRSROFF        = 0x8924 @ 6 ; [B6] Hide the cursor (if shown) - every output routine calls this first
-CRSRON         = 0x8946 @ 6 ; [B6] Show the cursor (and set its blink state)
-CRSRSTAT_B6    = 0x8969 @ 6 ; [B6] (011EH) Set the cursor style (CRSRSTAT)
-CGMODE_B6      = 0x897C @ 6 ; [B6] (0133H) Select the character set (CGMODE)
-CGSET80_B6     = 0x898A @ 6 ; [B6] (0136H) User CG for 80H..FFH at DE (CGSET80)
-SMBLREAD_B6    = 0x899A @ 6 ; [B6] (0139H) Read a status-symbol byte (SMBLREAD)
-SMBLSET_B6     = 0x89AF @ 6 ; [B6] (013CH) Set a status-symbol byte (SMBLSET)
-INS1LN_B6      = 0x89CC @ 6 ; [B6] (0142H) Insert an empty text row at row A (INS1LN)
-ROWCOPY        = 0x8A0F @ 6 ; [B6] Copy one text row (both controllers) to the next row
-LCDRD8         = 0x8AA2 @ 6 ; [B6] Read 4 bytes from the LCD data port C -> E, D, L, H
-LCDWR8         = 0x8ABA @ 6 ; [B6] Write E, D, L, H to the LCD data port C
-CRSRVS_B6      = 0x8ACF @ 6 ; [B6] (0208H) Cursor blink (1/64 s interrupt, bank 3 via 80ABH)
-LINE_B6        = 0x8B04 @ 6 ; [B6] GRAPHICS IOCS
-LINEDRAW       = 0x8B07 @ 6 ; [B6] Draw a line from (GX1, GY1) to (GX2, GY2) (after clipping)
-LINESWAP       = 0x8C39 @ 6 ; [B6] Order the line end points so that the major axis runs forward
-ABSDIFF        = 0x8C6E @ 6 ; [B6] Compare HL with DE as signed values: CY = HL < DE
-PLOTDOT        = 0x8C82 @ 6 ; [B6] Set / reset / xor the dot (BC, DE) per GDRMODE and the line pattern
-DOTADDR        = 0x8CEA @ 6 ; [B6] Get the LCD position of dot (GX1, GY1)
-PATSTEP        = 0x8CF5 @ 6 ; [B6] Rotate the line pattern GLNPAT one step
-LINECLIP       = 0x8D00 @ 6 ; [B6] Clip the line (GX1, GY1)-(GX2, GY2) to the screen: CY = invisible
-DOTSET_B6      = 0x8D4E @ 6 ; [B6] (0127H) Set a dot (DOTSET)
-DOTREAD_B6     = 0x8D5F @ 6 ; [B6] (012AH) Read the dot at (GX1, GY1) (DOTREAD)
-GCRSRSET_B6    = 0x8D85 @ 6 ; [B6] (014BH) Set the graphics cursor (GCRSRSET)
-GCRSRPOS_B6    = 0x8D9B @ 6 ; [B6] (0148H) Get the graphics cursor (GCRSRPOS)
-BOX_B6         = 0x8DA4 @ 6 ; [B6] (0124H) Draw a filled box (BOX)
-BOXSIDE        = 0x8DEF @ 6 ; [B6] Draw one side of a filled box (clipped)
-DOTPOS         = 0x8E94 @ 6 ; [B6] Select page and column of dot (x, y) on the right controller
-DOTRDBYTE      = 0x8EB5 @ 6 ; [B6] Read the display byte holding dot (HL, DE) -> A (0 outside the screen)
-DOTWRBYTE      = 0x8EDF @ 6 ; [B6] Write the display byte holding dot (HL, DE)
-GPTNREAD_B6    = 0x8F03 @ 6 ; [B6] (015AH) Read an 8-bit dot pattern at the graphics cursor (GPTNREAD)
-PRTGPTN_B6     = 0x8F48 @ 6 ; [B6] (0154H) Draw an 8-bit dot pattern at the graphics cursor (PRTGPTN)
-PRTGPTNA       = 0x8F4E @ 6 ; [B6] Draw pattern A at the graphic cursor (PRTGPTN without hook and CRSROFF)
-GPTNMERGE      = 0x8FC2 @ 6 ; [B6] Merge a pattern byte with the display per GDRMODE (set / reset / xor)
-CPY150LCD_B6   = 0x8FD1 @ 6 ; [B6] (0157H) Copy the bottom text row of the LCD to the PC-1500 image (CPY150LCD)
-CPY150COL      = 0x9029 @ 6 ; [B6] Copy one column of the PC-1500 LCD image (F600H..) to the display
-PRTDBL_B6      = 0x9090 @ 6 ; [B6] (0103H) Print the 2-byte character DE (PRTDBL)
-CGNORM80_B6    = 0x90C5 @ 6 ; [B6] (020BH) User CG for codes >= 80H back to the ROM font (CGNORM80)
-KEYSCAN_B6     = 0x90D1 @ 6 ; [B6] KEYSCAN (1/64 s interrupt, bank 3 calls 80B7H)
-EXTKEY         = 0x91C9 @ 6 ; [B6] External keyboard on the sub-CPU (bank 3 calls 8075H)
-KBPUT          = 0x91DF @ 6 ; [B6] Put A into the key buffer (key click when enabled)
-FKEYINT        = 0x9212 @ 6 ; [B6] F1..F6: set the ON KEY GOSUB request bit in BINTP2
-COMCALL        = 0x922A @ 6 ; [B6] Call the COM IOCS with AF' preserved
-COMKEY         = 0x9234 @ 6 ; [B6] Read a key byte from the COM port (IOCS 07H status, 05H read)
-SUBKEY         = 0x9250 @ 6 ; [B6] Read a key from the sub-CPU (timer IOCS 17H)
-KEYCTRL        = 0x925E @ 6 ; [B6] Note the control bytes of an external keyboard in KEYSTK
-KEYGET_B6      = 0x9296 @ 6 ; [B6] KEYBOARD IOCS (P0-B0 JUMP-TABLE ENTRIES)
-KEYGETR_B6     = 0x92BD @ 6 ; [B6] (0169H) Get a key without waiting (KEYGETR)
-KBGET          = 0x92C0 @ 6 ; [B6] Take the next code from the key buffer; C if empty
-BREAKCHK_B6    = 0x92F4 @ 6 ; [B6] (016FH) Test for ON/BREAK (BREAKCHK)
-KBFLUSH        = 0x9301 @ 6 ; [B6] Flush the keyboard input
-CURUDCHK_B6    = 0x933A @ 6 ; [B6] (0172H) Test the up / down cursor keys (CURUDCHK)
-KEYDIRECT_B6   = 0x9398 @ 6 ; [B6] (0175H) Read one key directly (KEYDIRECT)
-KEYSTRB_B6     = 0x93C4 @ 6 ; [B6] (0178H) Read keyboard column A (KEYSTRB)
-KEYAUX_B6      = 0x941E @ 6 ; [B6] (017BH) Select an external keyboard (KEYAUX)
-KEYSTATSET_B6  = 0x9441 @ 6 ; [B6] (017EH) Set the keyboard mode bits (KEYSTATSET)
-KEYSTATREAD_B6 = 0x9453 @ 6 ; [B6] (0181H) Read the keyboard mode bits (KEYSTATREAD)
-OFFCHK_B6      = 0x946B @ 6 ; [B6] (0184H) Test the OFF key (OFFCHK)
-KEYGETND_B6    = 0x948D @ 6 ; [B6] (0187H) Peek at the next key without removing it (KEYGETND)
-BREAKRESET_B6  = 0x94AF @ 6 ; [B6] (018AH) Clear the BREAK latch and the key input (BREAKRESET)
-KBLOCK6        = 0x94C4 @ 6 ; [B6] Lock the keyboard buffer against the interrupt (KEYWK2 b3 := 1)
-KBUNLOCK6      = 0x94CC @ 6 ; [B6] Unlock the keyboard buffer (KEYWK2 b3 := 0)
-KEYNORM_B6     = 0x94D4 @ 6 ; [B6] (0217H) Reset the four key-code tables to the ROM tables (KEYNORM)
-INTOPERANDS    = 0x9638 @ 6 ; [B6] BCD FLOATING-POINT ARITHMETIC
-INTPART        = 0x968B @ 6 ; [B6] Get the integer part of XX
-OPIDIV_B6      = 0x96AD @ 6 ; [B6] (0229H) Integer division XX := X \ Y (OPIDIV)
-IDIVCORE       = 0x96B1 @ 6 ; [B6] Integer division core (OPDIV, then the integer part)
-OPMOD_B6       = 0x96D5 @ 6 ; [B6] (0226H) XX := X MOD Y (OPMOD)
-OPADD_B6       = 0x973D @ 6 ; [B6] Add YY to XX (BCD floating point)
-OPSUB_B6       = 0x9740 @ 6 ; [B6] Subtract YY from XX (BCD floating point)
-OPMUL_B6       = 0x9743 @ 6 ; [B6] Multiply XX by YY (BCD floating point)
-OPDIV_B6       = 0x9746 @ 6 ; [B6] Divide XX by YY (BCD floating point)
-FPSHR          = 0x9749 @ 6 ; [B6] Copy YY to XX (8 bytes)
-FPYMANT        = 0x9756 @ 6 ; [B6] Copy the 7-byte mantissa of YY to XX
-FPXMANT        = 0x975E @ 6 ; [B6] Copy the 7-byte mantissa of XX to YY
-FPALIGN        = 0x9768 @ 6 ; [B6] Align the mantissa by the exponent difference A (digit shifts)
-FPYDIG         = 0x9794 @ 6 ; [B6] Clear the 7-byte mantissa of YY
-FPXDIG         = 0x9799 @ 6 ; [B6] Clear the 7-byte mantissa of XX
-FPCOPY         = 0x979C @ 6 ; [B6] Clear 7 bytes at HL
-FPSHL1         = 0x97A4 @ 6 ; [B6] Add the BCD digits at FA1FH to XX's mantissa
-FPSHL          = 0x97A9 @ 6 ; [B6] Add the BCD digits at FA17H to XX's mantissa
-FPSHLX         = 0x97AC @ 6 ; [B6] Add 7 BCD bytes ending at DE to those ending at FA07H (ADC, DAA)
-FPCLR          = 0x97BB @ 6 ; [B6] Subtract the BCD digits at FA27H from XX's mantissa
-FPNEG          = 0x97C0 @ 6 ; [B6] Subtract the BCD digits at FA17H from XX's mantissa
-FPADDM         = 0x97D4 @ 6 ; [B6] Shift XX's mantissa right by one digit (RRD)
-FPADDM2        = 0x97D7 @ 6 ; [B6] Shift the 7-byte mantissa after HL right by one digit
-FPSUBM         = 0x97E0 @ 6 ; [B6] Shift YY's mantissa left by one digit (RLD)
-FPSUBM2        = 0x97E5 @ 6 ; [B6] Shift the 7 bytes below ZZ left by one digit
-FPSIGNS        = 0x97F1 @ 6 ; [B6] Compare the signs of XX and YY (C = different) and clear YY's sign
-FPXEXP         = 0x9803 @ 6 ; [B6] Get and clear the byte at FA01H
-FPRND          = 0x980A @ 6 ; [B6] Complement XX's mantissa (0 - x, decimal)
-FPMULDIG       = 0x9819 @ 6 ; [B6] Multiply step: add the partial products for digit A
-FPEXPDIF       = 0x982F @ 6 ; [B6] Exponent difference (C = 2) of the operands
-FPEXPSUM       = 0x9833 @ 6 ; [B6] Exponent sum (C = 3) of the operands
-FPNORM         = 0x9852 @ 6 ; [B6] Normalise and store, the sign taken from FA01H
-FPSTOREZ       = 0x9857 @ 6 ; [B6] Store the result with A = 0 (unreferenced)
-FPSTORE        = 0x9858 @ 6 ; [B6] Normalise XX and store the sign
-FPSUBCORE      = 0x98AD @ 6 ; [B6] Subtract YY from XX (OPSUB)
-FPADDCORE      = 0x98B4 @ 6 ; [B6] Add YY to XX (OPADD)
-FPMULCORE      = 0x9912 @ 6 ; [B6] Multiply XX by YY (OPMUL)
-FPDIVCORE      = 0x995E @ 6 ; [B6] Divide XX by YY (OPDIV)
-JAPAN01DB_B6   = 0x99C9 @ 6 ; [B6] (01DBH) Roman-to-kana conversion for the kana input
-KNLETTER       = 0x9AD2 @ 6 ; [B6] Classify a roman letter for the kana conversion (vowel table KNVOWELS)
-COM_B6         = 0x9DE3 @ 6 ; [B6] (01D8H) COM IOCS dispatcher
-COMRET         = 0x9DFD @ 6 ; [B6] Common return of the COM IOCS functions
-COMF19         = 0x9DFE @ 6 ; [B6] COM function 19H
-COMF23         = 0x9E47 @ 6 ; [B6] COM function 23H
-DELAYHL        = 0x9E5B @ 6 ; [B6] Delay HL x ~50 loops
-COMF22         = 0x9E67 @ 6 ; [B6] COM function 22H
-RTSON          = 0x9E93 @ 6 ; [B6] Raise RTS unless a COM file is active (F14EH b6)
-CSRCVB         = 0x9EA4 @ 6 ; [B6] COM IOCS 17H CSRCVB: reserve a receive buffer (HL = size)
-COMF0D         = 0x9EEE @ 6 ; [B6] COM function 0DH
-COMF00         = 0x9F13 @ 6 ; [B6] COM function 00H
-COMF1D         = 0x9F7E @ 6 ; [B6] COM function 1DH
-CRESHS         = 0x9F8B @ 6 ; [B6] COM IOCS 0FH CRESHS: drive RS and ER low (auto handshake)
-XONRESUME      = 0x9FB1 @ 6 ; [B6] If we sent XOFF (F152H b7): send XON again
-CWOUTS         = 0x9FBE @ 6 ; [B6] COM IOCS 10H CWOUTS: set the outgoing control signals RS, ER (E)
-CPCSELSET      = 0x9FCF @ 6 ; [B6] Select the CPC register for the channel
-CPCSEL         = 0x9FD4 @ 6 ; [B6] Set the port 23H image F14FH := A, port 23H := A AND 7FH
-CRCVA          = 0x9FEC @ 6 ; [B6] COM IOCS 04H CRCVA: receive one byte -> A, waiting
-CRCV1          = 0xA028 @ 6 ; [B6] COM IOCS 07H CRCV1: receive one byte -> A without waiting
-COMRDCHK       = 0xA02B @ 6 ; [B6] Receive a byte, handling the binary header (C = 8)
-COMRDBYTE      = 0xA040 @ 6 ; [B6] Take a byte from the receive ring (C if empty / error)
-RINGNEXT       = 0xA0C4 @ 6 ; [B6] Advance the receive ring pointer (wrapping at F142H)
-COMRDXFER      = 0xA10E @ 6 ; [B6] Transfer a received byte in binary mode (F13FH b6)
-COMSETTERM     = 0xA2AA @ 6 ; [B6] Set the line terminator A (F128H) if the channel is idle
-COMSETT1       = 0xA2B0 @ 6 ; [B6] Set the line terminator A (F128H)
-COMSETT2       = 0xA2BB @ 6 ; [B6] Set the two-byte line terminator HL (F128H)
-COMCHKSTAT     = 0xA2CB @ 6 ; [B6] F152H := (F152H AND m) OR v, m and v being the two bytes after the CALL
-CWCOM          = 0xA2E1 @ 6 ; [B6] COM IOCS 01H CWCOM: set the communication parameters
-CRCOM          = 0xA32C @ 6 ; [B6] COM IOCS 02H CRCOM: get the parameter block address -> DE
-CHANSEL        = 0xA338 @ 6 ; [B6] Select the channel D (channel A / B)
-CHANISB        = 0xA342 @ 6 ; [B6] Test whether the current COM channel is channel B (F14EH b6): C = yes
-CSBRK          = 0xA34C @ 6 ; [B6] COM IOCS 16H CSBRK: send break characters
-CESND          = 0xA36B @ 6 ; [B6] COM IOCS 14H CESND: send only while the given signals are high
-CERCV          = 0xA37D @ 6 ; [B6] COM IOCS 15H CERCV: receive only while the given signals are high
-CRCTRL         = 0xA382 @ 6 ; [B6] COM IOCS 11H CRCTRL: read the control-signal status -> A
-CRDEV          = 0xA3AE @ 6 ; [B6] COM IOCS 13H CRDEV: read the channel and device parameters -> A
-COMF1A         = 0xA3B2 @ 6 ; [B6] COM function 1AH
-COMF1F         = 0xA3BB @ 6 ; [B6] COM function 1FH
-COMF1E         = 0xA3C4 @ 6 ; [B6] COM function 1EH
-COMF06         = 0xA3C9 @ 6 ; [B6] COM function 06H
-COMF0C         = 0xA3D3 @ 6 ; [B6] COM function 0CH
-COMF0B         = 0xA3D8 @ 6 ; [B6] COM function 0BH
-CWDEV          = 0xA3F1 @ 6 ; [B6] COM IOCS 12H CWDEV: select a channel and set its device parameters (A)
-CCLRRB         = 0xA43B @ 6 ; [B6] COM IOCS 1CH CCLRRB: clear the receive buffer and the error flags
-COMF18         = 0xA481 @ 6 ; [B6] COM function 18H
-CCLRSB         = 0xA495 @ 6 ; [B6] COM IOCS 1BH CCLRSB: initialise the send work area
-COMF09         = 0xA4B8 @ 6 ; [B6] COM function 09H
-COMF05         = 0xA4DE @ 6 ; [B6] COM function 05H
-COMF0A         = 0xA4E8 @ 6 ; [B6] COM function 0AH
-COMSENDBYTE    = 0xA503 @ 6 ; [B6] Send A, waiting for CTS / XON, with timeout (F156H) and BREAK check
-SENDXON        = 0xA576 @ 6 ; [B6] Send XON
-SENDCTRL       = 0xA578 @ 6 ; [B6] Send the control character A' (XON / XOFF)
-DTRCHK         = 0xA590 @ 6 ; [B6] Check DTR before sending
-DTRCHK2        = 0xA5B7 @ 6 ; [B6] Check DTR (second form)
-LINESTAT       = 0xA5BD @ 6 ; [B6] Read the line status of the channel
-SISET          = 0xA5DB @ 6 ; [B6] Send the kanji-in sequence (F135H..F137H) before a two-byte character
-SORESET        = 0xA5F1 @ 6 ; [B6] Shift-out handling (F151H b5)
-SORESET2       = 0xA5F7 @ 6 ; [B6] Shift-out handling (BMODE b7)
-CSNDA          = 0xA612 @ 6 ; [B6] COM IOCS 03H CSNDA: send one byte A on the channel
-COMPUTC2       = 0xA690 @ 6 ; [B6] Send one byte (after the DTR check)
-CHKJIS         = 0xA6D8 @ 6 ; [B6] HL a valid JIS code (21H..7EH, 21H..7EH)? C if not
-COMF20         = 0xA705 @ 6 ; [B6] COM function 20H
-CHKSJIS        = 0xA70B @ 6 ; [B6] Test for a valid Shift-JIS second byte (L >= 40H)
-COMF21         = 0xA744 @ 6 ; [B6] COM function 21H
-TIMER_B6       = 0xA798 @ 6 ; [B6] (01D5H) Timer IOCS dispatcher: C = function 00H..26H
-TIMERRET       = 0xA7B7 @ 6 ; [B6] Common return of the timer IOCS: restore the interrupt mask
-SINIT          = 0xA7BE @ 6 ; [B6] Timer IOCS 00H SINIT: initialise the timer and the analog port
-SUBDEF         = 0xA833 @ 6 ; [B6] Set the default alarm (5 bytes from A846H) through SWA2T
-SUBDEF2        = 0xA836 @ 6 ; [B6] Set the alarm from HL (5 bytes) through SWA2T
-SWA2T          = 0xA84B @ 6 ; [B6] Write timer C (02H SWRT, 04H SWWT, 06H SWA1T, 08H SWA2T)
-TIMCIOFF       = 0xA86C @ 6 ; [B6] Clear F12CH b4 (unreferenced)
-TIMCION        = 0xA873 @ 6 ; [B6] Set F12CH b4 (unreferenced)
-SUBCMDC        = 0xA87B @ 6 ; [B6] Send the function's command byte 90H+C (IOCS 01H SBEEP = 91H, key click)
-SRA2T          = 0xA881 @ 6 ; [B6] Read timer C (03H SRRT, 05H SRWT, 07H SRA1T, 09H SRA2T; 4 bytes for C <= 3, else 3)
-TIMF20         = 0xA88E @ 6 ; [B6] Timer function 20H
-SWPON          = 0xA893 @ 6 ; [B6] Timer IOCS 14H SWPON: set the power-on condition mask
-SRPON          = 0xA89C @ 6 ; [B6] Timer IOCS 21H SRPON: read the power-on condition values
-SWAB           = 0xA8A4 @ 6 ; [B6] Timer IOCS 22H SWAB: set the alarm-signal condition
-SRAB           = 0xA8BE @ 6 ; [B6] Timer IOCS 23H SRAB: read the alarm-signal condition
-TIMF1E         = 0xA8C2 @ 6 ; [B6] Timer IOCS 1EH: select the sub-CPU port mode, A = 1 analog input, 2 external keyboard (F12CH b0 / b1)
-SWMSK          = 0xA8E7 @ 6 ; [B6] Timer IOCS 10H SWMSK: set the sub-CPU interrupt mask (A)
-SRA2           = 0xA8F0 @ 6 ; [B6] Send 90H+C and read one byte (IOCS 11H-13H, 15H, 17H-1DH, 1FH; 1AH SRA2 = battery voltage)
-TIMF16         = 0xA8F8 @ 6 ; [B6] Timer function 16H
-TIMF0A         = 0xA905 @ 6 ; [B6] Timer function 0AH
-TIMF0F         = 0xA92F @ 6 ; [B6] Timer function 0FH
-SWA1A          = 0xA93B @ 6 ; [B6] Timer IOCS 24H SWA1A: set the analog-input interrupt thresholds
-TIMF25         = 0xA951 @ 6 ; [B6] Timer function 25H
-TIMF26         = 0xA96C @ 6 ; [B6] Timer function 26H
-SUBOUTHL       = 0xA971 @ 6 ; [B6] Send the command byte at HL to the sub-CPU
-SUBOUTCMD      = 0xA972 @ 6 ; [B6] Send command A (+F0H) to the sub-CPU
-SUBOUT         = 0xA974 @ 6 ; [B6] Send one nibble-coded byte to the sub-CPU
-SUBWAIT        = 0xA98C @ 6 ; [B6] Wait for the sub-CPU (port 23H b6), with timeout
-SUBINBCD       = 0xA9A1 @ 6 ; [B6] Receive B packed BCD bytes from the sub-CPU into (HL)
-SUBIN          = 0xA9B6 @ 6 ; [B6] Receive one byte from the sub-CPU
-SUBOUTBCD      = 0xA9CF @ 6 ; [B6] Send B packed BCD bytes at HL+1 to the sub-CPU
-SUBOUTBCD2     = 0xA9D2 @ 6 ; [B6] Send the packed BCD byte at (HL) to the sub-CPU as two nibbles
-SUBOUTHI       = 0xA9E1 @ 6 ; [B6] Send the high nibble of A (command form), then the low nibble
-SUBOUTLO       = 0xA9EA @ 6 ; [B6] Send the low nibble of A (+80H) to the sub-CPU
-SUBOUTHI2      = 0xA9F1 @ 6 ; [B6] Send the high nibble of A, then the low nibble (data form)
-CPCPAROUT      = 0xA9FB @ 6 ; [B6] Output A to the CPC parallel port (64 Hz pacing unless SYSFLG b0)
-INTSOFF        = 0xAA26 @ 6 ; [B6] Mask all Z-80 interrupts (port 35H := 0), A preserved
-CPCERRCHK      = 0xAA33 @ 6 ; [B6] Service a serial receive while the sub-CPU is talked to with interrupts masked
-K_RXDS         = 0xAA5E @ 6 ; [B6] Basic function RXD$
-K_ASC          = 0xAA85 @ 6 ; [B6] Basic function ASC
-K_ERN          = 0xAAA8 @ 6 ; [B6] Basic function ERN
-K_ERL          = 0xAAB7 @ 6 ; [B6] Basic function ERL
-ISLEAD2B6      = 0xAAC5 @ 6 ; [B6] Test for the lead byte of a 2-byte (SJIS) code: NC = yes
-STRRES         = 0xAAD3 @ 6 ; [B6] Return the string (HL, B) as the function result, type D0H
-STRRESL        = 0xAAD5 @ 6 ; [B6] Return the string (HL, B) as the function result, type byte in A
-ARGBYTE        = 0xAAEF @ 6 ; [B6] Get a byte argument from the stack (errors 11H / 12H / 13H)
-STRBUFHL       = 0xAB13 @ 6 ; [B6] Get the string buffer pointer -> HL (FBxxH)
-ARGWORD        = 0xAB1A @ 6 ; [B6] Convert the argument in XX to an unsigned word -> HL
-ARGSWORD       = 0xAB2A @ 6 ; [B6] Get a signed word argument from the stack -> HL
-ARGSWORD2      = 0xAB2F @ 6 ; [B6] Convert the argument in XX to a signed word -> HL
-ARGSTR         = 0xAB3F @ 6 ; [B6] Get a string argument from the stack -> HL (address), length
-ARGSTR2        = 0xAB44 @ 6 ; [B6] Get the string in XX -> HL (address), length
-POPARG         = 0xAB5C @ 6 ; [B6] Pop a function argument into XX
-NUMRESA        = 0xAB67 @ 6 ; [B6] Return A as the numeric function result (short integer form B2H)
-ERR0F6         = 0xAB77 @ 6 ; [B6] Error exits of the bank-6 functions: A = error code, CY
-ERR276         = 0xAB87 @ 6 ; [B6] Report error 27H
-CHRCNV0_B6     = 0xAB8B @ 6 ; [B6] CHRCNV0..2: no conversion in this (European) ROM
-K_POINT        = 0xAB8C @ 6 ; [B6] Basic function POINT
-K_INP          = 0xABCB @ 6 ; [B6] Basic function INP(port)
-K_PEEK         = 0xABD5 @ 6 ; [B6] Basic function PEEK(addr)
-K_PEEKB        = 0xABDD @ 6 ; [B6] Basic function PEEK#(bank, addr)
-K_CHRS         = 0xAC04 @ 6 ; [B6] Basic function CHR$(n)
-K_HEXS         = 0xAC26 @ 6 ; [B6] Basic function HEX$(n)
-HEXWORD        = 0xAC36 @ 6 ; [B6] Convert DE to hex digits (up to 4)
-HEXDIGITS      = 0xAC38 @ 6 ; [B6] Convert DE to hex digits, recursively
-KJSNOP         = 0xAC62 @ 6 ; [B6] JS$ and KN$: plain RET (argument returned unchanged)
-K_INSTR        = 0xAC63 @ 6 ; [B6] Basic function INSTR([n,] a$, b$)
-STRSEARCH      = 0xACB2 @ 6 ; [B6] Search string (DE, B) in string (HL, C)
-CMPBDE         = 0xACE0 @ 6 ; [B6] Compare B bytes at (DE) with (HL): Z = equal
-KNOTSUP        = 0xACE9 @ 6 ; [B6] KLEN, KLEFT$, KMID$, KRIGHT$, ACNV$, KCNV$: plain RET (no kanji support here)
-TOKSRH_B6      = 0xACEA @ 6 ; [B6] (02B6H) Search the keyword at HL in the token tables (TOKSRH)
-TOKLETTER      = 0xAD2C @ 6 ; [B6] Get the token table section of letter (DE)
-TOKFLAG        = 0xAD66 @ 6 ; [B6] Merge the token flag (E b7) into A
-TOKCMPNAME     = 0xAD6C @ 6 ; [B6] Compare the keyword at DE with a table entry
+P1START          = 0x4000 @ 0 ; [P1-B0] Continue KEYLABEL: run the program from the label found (DEF-key execution)
+ROWPTR           = 0x4056 @ 0 ; [P1-B0] Get the address of row A's segment in the line record at F3C8H
+LAYOUTLN         = 0x4076 @ 0 ; [P1-B0] Lay out the logical line from HL over the display rows (row records)
+LAYOUTNEXT       = 0x40D3 @ 0 ; [P1-B0] Lay out the next row of the same line (LAYOUTLN continuation)
+LAYOUTNEW        = 0x40DB @ 0 ; [P1-B0] Start a new line layout
+PREVLHIST        = 0x4134 @ 0 ; [P1-B0] Pop the newest entry of the previous-lines history FE19H-FE21H
+ADDPFX           = 0x4155 @ 0 ; [P1-B0] Unreferenced: add EDPFXLEN to B
+ROWREC           = 0x415B @ 0 ; [P1-B0] Append (HL) 2 bytes + XX as a 3-byte row record at IX
+EDTXTOFS         = 0x4171 @ 0 ; [P1-B0] Get the offset of the editable text in INBUF
+FINDROWLN        = 0x4178 @ 0 ; [P1-B0] Find the next row that starts a program line
+SHOWLINE         = 0x41C0 @ 0 ; [P1-B0] Display the line text HL at the start of the current row
+TRONSTEP         = 0x41DA @ 0 ; [P1-B0]
+SHOWPROGLN       = 0x42D9 @ 0 ; [P1-B0] Show the program line at HL in the editor rows
+BOTROW0          = 0x42F8 @ 0 ; [P1-B0] Get the bottom display row (A <> 0) or 0
+BOTROW           = 0x4303 @ 0 ; [P1-B0] Get the bottom display row (1 in a one-line window, else 3)
+CSRRIGHT         = 0x430E @ 0 ; [P1-B0] Cursor one right within the line (Z = at the end)
+CSRLEFT          = 0x431F @ 0 ; [P1-B0] Cursor one left (C = at the start)
+WAITKEYT         = 0x4331 @ 0 ; [P1-B0] Wait (0500H polls) for a key: down-arrow -> TRONMODE 3, C; BREAK -> C
+CMPBOTROW        = 0x434E @ 0 ; [P1-B0] Z if A is the bottom display row
+ERRPOS           = 0x435D @ 0 ; [P1-B0]
+CSRATLIM         = 0x439F @ 0 ; [P1-B0] Unreferenced: compare EDCSR with EDLIM
+SKIPBL           = 0x43A9 @ 0 ; [P1-B0] Skip blanks and 1EH marks at HL
+LINLIST_I        = 0x43B4 @ 0 ; [P1-B0]
+LISTBODY         = 0x43ED @ 0 ; [P1-B0] Append the detokenized elements from HL up to the CR
+STORELINE        = 0x443D @ 0 ; [P1-B0] Store the tokenized line in LISTBUF in the program
+DELLINE          = 0x4567 @ 0 ; [P1-B0] Delete the line EDLINENO
+CSRROWPTR        = 0x45BA @ 0 ; [P1-B0] Unreferenced: pointer into INBUF at the cursor (falls into INBPTR)
+INBPTR           = 0x45C0 @ 0 ; [P1-B0] Get the address of INBUF + A -> HL (DE preserved)
+LISTWIDTH        = 0x45CA @ 0 ; [P1-B0] Get the display width of the elements from HL up to the CR -> B
+SLOTBASE         = 0x45E8 @ 0 ; [P1-B0] Get the base page of the TITLE slot's program area
+SLOTBASEA        = 0x45EB @ 0 ; [P1-B0] Get the base page of slot A's program area (A = 0-2)
+RSVSELECT        = 0x45FF @ 0 ; [P1-B0] Copy the selected RESERVE label set to YY
+RSVSELECTA       = 0x4606 @ 0 ; [P1-B0] Copy the RESERVE label set chosen by the pushed A to YY
+RSVGET           = 0x4614 @ 0 ; [P1-B0] Make room for key A's definition in the RESERVE key table
+RSVFIND          = 0x4638 @ 0 ; [P1-B0] Find key A's definition in the RESERVE key table
+RSVCOPY          = 0x4660 @ 0 ; [P1-B0] Close the gap left by a removed key definition -> C = free bytes
+RSVPUT           = 0x4688 @ 0 ; [P1-B0] Store a key definition: key number, text, 00
+RSVSET           = 0x46A2 @ 0 ; [P1-B0] Get the start of RESERVE set B (b7/b6) -> HL
+EDITCURLINE      = 0x46B4 @ 0 ; [P1-B0] Put the program line at PROCPTR into the editor
+REDRAW           = 0x46EB @ 0 ; [P1-B0] Redraw the logical line from INBUF+B on the display
+CLRPREFIX        = 0x4773 @ 0 ; [P1-B0] Erase the "nnn:" prefix at the start of the display
+SHOWPREFIX       = 0x4795 @ 0 ; [P1-B0] Redisplay the "nnn:" prefix
+CSRSHAPE         = 0x47C3 @ 0 ; [P1-B0] Set the cursor type from EDFLG
+CSRSHAPEA        = 0x47D7 @ 0 ; [P1-B0] Set the cursor type for the character A (CR: 1, other: 2)
+CSRCOL           = 0x47E1 @ 0 ; [P1-B0] Get the display column of the cursor in the current segment -> C
+SHOWBOTROW       = 0x47F5 @ 0 ; [P1-B0] Print the row text at HL on the bottom display row, cursor kept
+SHOWROWDE        = 0x480D @ 0 ; [P1-B0] Entry SHOWROWDE: the row text is in DE instead of HL
+SHOWROW          = 0x480E @ 0 ; [P1-B0] Print the row text HL at cursor DE
+ENTERLINE        = 0x4845 @ 0 ; [P1-B0] The ENTER key in the editor
+ENTERRSV         = 0x4912 @ 0 ; [P1-B0] Store a RESERVE key definition from INBUF
+ENTERRSVTXT      = 0x495F @ 0 ; [P1-B0] Store a '"text"' line as key text of the selected RESERVE set
+ENTERDIRECT      = 0x4993 @ 0 ; [P1-B0] Tokenize and execute the direct-mode line
+ENTERERR         = 0x49B8 @ 0 ; [P1-B0] Error return of ENTERLINE: print the error (A, CY)
+EDITERRLN0       = 0x49BE @ 0 ; [P1-B0] Edit the line of the last error, if it is in the current block
+EDITLINE         = 0x49C2 @ 0 ; [P1-B0] Start editing program line DE
+EDITSAVED0       = 0x4A1B @ 0 ; [P1-B0] Unreferenced: edit the line at the saved position
+LISTCUR          = 0x4A21 @ 0 ; [P1-B0] Program browsing: list from the start of the current block
+LISTWALK         = 0x4A4A @ 0 ; [P1-B0] List from the line WALKLIST finds
+LISTUP           = 0x4A58 @ 0 ; [P1-B0] List from the line before the one shown
+LISTAT           = 0x4A88 @ 0 ; [P1-B0] Program browsing: list from the line at PROCPTR/LBINTP
+LISTDOWN         = 0x4AC8 @ 0 ; [P1-B0] List around the line after the one shown
+REDRAWROWS       = 0x4B23 @ 0 ; [P1-B0] Draw every row record (ROWTAB) on the display
+LOADLINE         = 0x4B55 @ 0 ; [P1-B0] Load the line at DE into INBUF and lay it out
+EDITSAVED        = 0x4B8F @ 0 ; [P1-B0] Get the text of the line at the saved position into YY
+EDITERR          = 0x4B94 @ 0 ; [P1-B0] Get the text of the line of the last error into YY
+SPLITCSR         = 0x4BD0 @ 0 ; [P1-B0] Copy INBUF to YY / LINEINFO around the cursor for redisplay
+ERRLINEPOS       = 0x4C12 @ 0 ; [P1-B0] Get the position of the last error in the current program block
+POSINBLOCK       = 0x4C20 @ 0 ; [P1-B0] Common part: check that bank (A) and block start (HL) are the current ones
+SAVEDLINEPOS     = 0x4C42 @ 0 ; [P1-B0] Entry SAVEDLINEPOS: the position saved by SAVEPOS (F8A0H-F8A4H, F1C6H)
+LINLISTB         = 0x4C52 @ 0 ; [P1-B0] LINLIST, then get the end index of the text in INBUF -> B
+LINLISTB2        = 0x4C55 @ 0 ; [P1-B0] LINLIST, then get the end index of the text in INBUF -> B
+LISTFITS         = 0x4C61 @ 0 ; [P1-B0] Unreferenced: get the end index if LISTBUF fits, else A = 70H
+SETPOS           = 0x4C79 @ 0 ; [P1-B0] Set the execution position to HL in logical bank A
+K_DELETE         = 0x4CD0 @ 0 ; [P1-B0] handler of DELETE (F2B9H)
+DELRANGE2        = 0x4D45 @ 0 ; [P1-B0]
+DELCHKORD        = 0x4DB9 @ 0 ; [P1-B0] End >= start?
+DELBLOCK         = 0x4DD4 @ 0 ; [P1-B0] Remove a range of program text
+DELMOVE          = 0x4E94 @ 0 ; [P1-B0] Move text down until the range end bank is exhausted
+DELSETEND2       = 0x4EDF @ 0 ; [P1-B0] Store the end mark at DE in bank A and set the program end
+DELSETEND3       = 0x4EE7 @ 0 ; [P1-B0] Set the program end of the current slot to DE, bank A
+DELRETH          = 0x4F37 @ 0 ; [P1-B0] Return exit of the DELETE parser: A = H shifted right, CY = H b0
+NEXTLNADR        = 0x4F3B @ 0 ; [P1-B0] Get the line after the one at DE (bank A) -> FE25H/FE27H
+DELENDTGT        = 0x4F61 @ 0 ; [P1-B0] Parse the range end (line or label)
+DELSAMEBANK      = 0x4FA5 @ 0 ; [P1-B0] Move within one bank: LDIR the tail down
+DELMOVETAIL      = 0x4FB4 @ 0 ; [P1-B0] Move the text from DE up to the program end HL down to FE22H
+DELCROSSBANK     = 0x4FCC @ 0 ; [P1-B0] Collect the following lines into INBUF for the multi-bank move
+DELFLUSH         = 0x508A @ 0 ; [P1-B0] Copy the lines counted since the last flush from the source to INBUF
+DELREFILL        = 0x50BA @ 0 ; [P1-B0] Write the collected lines back, continuing into the next bank at 8000H
+GETINTHL         = 0x5161 @ 0 ; [P1-B0] Store BCDBIN(XX) at (HL)
+ATPRGEND         = 0x516A @ 0 ; [P1-B0] Test whether FE25H/FE27H is the program end: Z = yes
+OPENGAP          = 0x517D @ 0 ; [P1-B0] Make room for a new line and copy LISTBUF into it
+OPENGAP2         = 0x51BA @ 0 ; [P1-B0] Make room for a new line: main loop
+SHIFTUP          = 0x5478 @ 0 ; [P1-B0] Shift the text from HL to the end of the bank up by DE
+SETNEWEND        = 0x54AE @ 0 ; [P1-B0] Write the new FFH end mark and update the program end
+MEMLIMIT         = 0x54F1 @ 0 ; [P1-B0] Get the highest usable address / bank of the TITLE slot's program area
+ISLASTBANK       = 0x5524 @ 0 ; [P1-B0] Compare bank A with the last usable bank (FE2CH)
+COPYPREVBANK     = 0x552C @ 0 ; [P1-B0] LDIR in the previous logical bank
+COPYTHISBANK     = 0x553A @ 0 ; [P1-B0] LDIR in the current logical bank
+SETBANKEND       = 0x5545 @ 0 ; [P1-B0] Write the 0000H end-of-bank mark at YY in the previous bank
+K_CLEAR          = 0x555B @ 0 ; [P1-B0] handler of CLEAR (F187H)
+K_RESTORE        = 0x5564 @ 0 ; [P1-B0] handler of RESTORE (F1A7H)
+K_CURSOR         = 0x558A @ 0 ; [P1-B0] handler of CURSOR (F084H)
+K_WIDTH          = 0x5635 @ 0 ; [P1-B0] handler of WIDTH (F087H)
+K_MODE           = 0x5696 @ 0 ; [P1-B0] handler of MODE (F2B3H)
+K_CLS            = 0x5700 @ 0 ; [P1-B0] handler of CLS (F088H)
+PRTHOME          = 0x5707 @ 0 ; [P1-B0] Reset the PRINT and graphics cursors to the home position
+SYMCLR2          = 0x5742 @ 0 ; [P1-B0] Clear status symbol byte 2 b3 if FD00H was set
+K_IF             = 0x5756 @ 0 ; [P1-B0] handler of IF (F196H)
+SKIPELSE         = 0x57B2 @ 0 ; [P1-B0] Skip to the ELSE belonging to this IF (nested IFs counted): C = found
+AUTORUN_I        = 0x57ED @ 0 ; [P1-B0]
+K_RUN            = 0x5801 @ 0 ; [P1-B0] handler of RUN (F1A4H)
+K_GOTO           = 0x580D @ 0 ; [P1-B0] handler of GOTO (F192H)
+GOTOSTART        = 0x5812 @ 0 ; [P1-B0] Go to the target, without one to the start of the block
+GOTOADDR         = 0x585E @ 0 ; [P1-B0] Go to the line at DE in bank A
+GOTOSET          = 0x5870 @ 0 ; [P1-B0] Set the execution position and continue there
+K_GOSUB          = 0x588C @ 0 ; [P1-B0] handler of GOSUB (F194H)
+POPFRAME         = 0x58C6 @ 0 ; [P1-B0] Read a stack frame: DE line address, BC -> SRCHLINE, BC block
+K_RETURN         = 0x58D6 @ 0 ; [P1-B0] handler of RETURN (F199H)
+RETURN2          = 0x58DA @ 0 ; [P1-B0] Pop the top GOSUB frame and continue at its position
+K_FOR            = 0x5904 @ 0 ; [P1-B0] handler of FOR (F1A5H)
+K_NEXT           = 0x59F6 @ 0 ; [P1-B0] handler of NEXT (F19AH)
+NEXTDONE         = 0x5AB6 @ 0 ; [P1-B0] Loop finished: drop the FOR frame
+NEXTLOOP         = 0x5AC8 @ 0 ; [P1-B0] Jump back to the statement after the FOR
+RESUMEPOS        = 0x5AE0 @ 0 ; [P1-B0] Continue at the frame's position (used by RETURN too)
+FORROOM          = 0x5AF2 @ 0 ; [P1-B0] Test for room for a FOR frame below the GOSUB stack: C = no
+FORDROP          = 0x5B00 @ 0 ; [P1-B0] Drop the FOR frame of variable DE and the ones above it: C = none
+SINT2BCD         = 0x5B37 @ 0 ; [P1-B0] Signed integer DE (sign in A.7) -> BCD at HL
+K_RETI           = 0x5B4D @ 0 ; [P1-B0] handler of RETI (F28EH)
+K_RESUME         = 0x5B78 @ 0 ; [P1-B0] handler of RESUME (F28DH)
+RESUMEERR        = 0x5BAE @ 0 ; [P1-B0] Position on the error statement (A = 0 RESUME, 1 RESUME NEXT)
+RESUMEGO         = 0x5BE8 @ 0 ; [P1-B0] Leave the error mode and go to the line
+K_DIM            = 0x5C3A @ 0 ; [P1-B0] handler of DIM (F18BH)
+DIMHDR           = 0x5D14 @ 0 ; [P1-B0] Write the 7-byte array header at the allocated space
+VARTOINBUF       = 0x5D60 @ 0 ; [P1-B0] Copy C bytes of the variable at HL' - BC + 1 to INBUF
+INBUFTOVAR       = 0x5D6F @ 0 ; [P1-B0] Copy C bytes from INBUF to the variable at DE' - BC + 1
+K_ERASE          = 0x5D81 @ 0 ; [P1-B0] handler of ERASE (F2B7H)
+VARDELETE        = 0x5DE7 @ 0 ; [P1-B0] Remove the bytes HL..DE from the variable area, adjust VARPTR
+VARMOVE          = 0x5E3D @ 0 ; [P1-B0] Move a block of variables in chunks of 255 bytes through INBUF
+INPUT1_I         = 0x5E6B @ 0 ; [P1-B0]
+INPUTITEM        = 0x5E70 @ 0 ; [P1-B0] Handle one INPUT item: prompt string and variable
+INPUTWAIT        = 0x5ED8 @ 0 ; [P1-B0] Show the prompt, then wait in the editor (via P0-B0 B0DISPATCH1)
+INPUTNEWLN       = 0x5EF4 @ 0 ; [P1-B0] Clear the input side and start a new INPUT row
+INPUTROW         = 0x5EFA @ 0 ; [P1-B0] Start a new INPUT row
+INPUTEDIT        = 0x5F1C @ 0 ; [P1-B0] Enter the editor loop for the input
+INPUTSYNERR      = 0x5F2B @ 0 ; [P1-B0] Leave INPUT with error 1 (syntax)
+INPUTFAIL        = 0x5F31 @ 0 ; [P1-B0] Leave INPUT with error A
+INPUTDONE        = 0x5F42 @ 0 ; [P1-B0] Take the value typed for INPUT (ENTER pressed)
+INPUTSTR         = 0x5F7E @ 0 ; [P1-B0] Store the typed text in the string variable
+INPUTNEXT        = 0x5FA9 @ 0 ; [P1-B0] Go on with the next INPUT item
+INPUTEMPTY       = 0x5FDC @ 0 ; [P1-B0] Nothing typed: skip the rest of the statement
+INPUTCHKEND      = 0x5FE2 @ 0 ; [P1-B0] Clear the INPUT print state and check for the end of the statement
+INPUTEND         = 0x5FF0 @ 0 ; [P1-B0] End of INPUT: clear the state and return to the caller
+INPUTERR07       = 0x6001 @ 0 ; [P1-B0] Typed value of the wrong type: error 7
+INPUTERR         = 0x6003 @ 0 ; [P1-B0] Error in the typed value: direct-mode error message
+INPROMPT         = 0x600E @ 0 ; [P1-B0] Print the INPUT prompt
+K_LET            = 0x608B @ 0 ; [P1-B0] handler of LET (F198H)
+K_READ           = 0x60D1 @ 0 ; [P1-B0] handler of READ (F1A6H)
+READFIND         = 0x610C @ 0 ; [P1-B0] Step: search the next DATA statement
+READSEARCH       = 0x610F @ 0 ; [P1-B0] Search the next DATA statement from HL
+READITEM         = 0x6114 @ 0 ; [P1-B0] Step: evaluate the item, save the pointer, assign to the variable
+READSYN          = 0x6133 @ 0 ; [P1-B0] Leave READ with error 1 (syntax)
+ERR04            = 0x6137 @ 0 ; [P1-B0] Leave READ with error 4 (out of DATA)
+FINDDATA         = 0x6146 @ 0 ; [P1-B0] Find the next DATA statement
+AREAD            = 0x61E6 @ 0 ; [P1-B0] Basic command AREAD v
+AREADSTR         = 0x6231 @ 0 ; [P1-B0] Step: string result from INBUF, skipping a leading quote
+AREADNONE        = 0x6254 @ 0 ; [P1-B0] Step: no input-line text; restore the saved value or clear the variable
+AREADLET         = 0x6272 @ 0 ; [P1-B0] Step: assign XX to the variable and leave
+AREADEXIT        = 0x627B @ 0 ; [P1-B0] Leave AREAD without error: store PROCPTR, restore SP
+AREADERR         = 0x628E @ 0 ; [P1-B0] Leave AREAD with the error in A: restore SP
+K_WAIT           = 0x6293 @ 0 ; [P1-B0] handler of WAIT (F1B3H)
+K_PAUSE          = 0x62E4 @ 0 ; [P1-B0] handler of PAUSE (F1A2H)
+K_STOP           = 0x630B @ 0 ; [P1-B0] handler of STOP (F1ACH)
+K_END            = 0x6315 @ 0 ; [P1-B0] handler of END (F18EH)
+PRTUSING         = 0x631C @ 0 ; [P1-B0] Set up "USING format" inside PRINT
+K_PRINT          = 0x6333 @ 0 ; [P1-B0]
+PRINTEXPR        = 0x6365 @ 0 ; [P1-B0] Step: evaluate the item and decide between new line, zone and same line
+PRINTITEM        = 0x63CB @ 0 ; [P1-B0] Step: print the item, then handle the separator that follows
+PRINTBRK         = 0x6416 @ 0 ; [P1-B0] Stopped by BREAK during the wait
+PRINTDONE        = 0x6421 @ 0 ; [P1-B0] Step: end of the PRINT: apply the WAIT setting
+PRTEND           = 0x642D @ 0 ; [P1-B0]
+PRTSTOP          = 0x644D @ 0 ; [P1-B0] Step: stop the program for the user to read the display
+PRTCONT          = 0x646B @ 0 ; [P1-B0] Continue the program after the PRINT stop (ENTER pressed)
+PRINT1500        = 0x647D @ 0 ; [P1-B0] MODE 1 PRINT: PC-1500 style, ',' splits the line into halves
+PRINT1500SEP     = 0x6499 @ 0 ; [P1-B0] Step: separators in the MODE 1 PRINT
+PRINT1500COMMA   = 0x64C3 @ 0 ; [P1-B0] Step: ',' in MODE 1: new line, item printed at the start
+PRINT1500LAST    = 0x64E9 @ 0 ; [P1-B0] Step: print the last item, reset the MODE 1 state
+PRINT1500END     = 0x64EF @ 0 ; [P1-B0] End of a MODE 1 PRINT: reset the line state
+K_USING          = 0x64FC @ 0 ; [P1-B0] handler of USING (F085H)
+PRTITEM          = 0x6505 @ 0 ; [P1-B0] Print the value in XX at the next column
+PRTITEM2         = 0x650C @ 0 ; [P1-B0] Step: choose the print position (zone, same line or new line)
+PRTITEMCOL       = 0x652C @ 0 ; [P1-B0] Step: get the zone column of the item; new line if it does not fit
+PRTITEMOUT       = 0x6588 @ 0 ; [P1-B0] Step: print the text; a continuation goes round again
+PRTITEMERR       = 0x65B4 @ 0 ; [P1-B0] Step: exits
+PRTITEMOK        = 0x65BA @ 0 ; [P1-B0] Item printed: clear b2 / b3 of the state, return NZ
+K_INKEYS         = 0x65C2 @ 0 ; [P1-B0] handler of INKEY$ (F15CH)
+K_KBUFFS         = 0x660F @ 0 ; [P1-B0] handler of KBUFF$ (F284H)
+K_KEYSTAT        = 0x6643 @ 0 ; [P1-B0] handler of KEYSTAT (F286H)
+KEYSTATCLK       = 0x667D @ 0 ; [P1-B0]
+KEYSTATREP       = 0x66A8 @ 0 ; [P1-B0] Step: repeat argument
+KEYSTATSETA      = 0x66CB @ 0 ; [P1-B0] Step: write the status
+GETBYTE          = 0x66D2 @ 0 ; [P1-B0] Evaluate an expression -> A (0-255); errors 11H / 13H
+K_LOCK           = 0x66EE @ 0 ; [P1-B0] handler of LOCK (F1B5H)
+K_UNLOCK         = 0x66F1 @ 0 ; [P1-B0] Basic command UNLOCK (F1B6H)
+LOCKSTORE        = 0x66F3 @ 0 ; [P1-B0] Store A in LOCKF and check for the end of the statement
+K_BREAK          = 0x66F9 @ 0 ; [P1-B0] handler of BREAK (F0B3H)
+KEYSTATERR       = 0x6724 @ 0 ; [P1-B0] Step: KEYSTAT error exit
+ERR01A           = 0x6729 @ 0 ; [P1-B0] Report error codes (BASIC numbers in hex)
+ERR01P           = 0x672D @ 0 ; [P1-B0] Error 1 (syntax), at PROCPTR - 1
+ERR02P           = 0x6731 @ 0 ; [P1-B0] Error 2, at PROCPTR - 1
+ERR02            = 0x6735 @ 0 ; [P1-B0] Error 2, at HL
+ERR07P           = 0x6739 @ 0 ; [P1-B0]
+ERR07H           = 0x673D @ 0 ; [P1-B0] Error 7, at HL - 1
+ERR0BP           = 0x6741 @ 0 ; [P1-B0] Error 11, at PROCPTR - 1
+ERR0EP           = 0x6745 @ 0 ; [P1-B0] Error 14, at PROCPTR - 1
+ERR0FP           = 0x6749 @ 0 ; [P1-B0] Error 15, at PROCPTR - 1
+ERR11P           = 0x674D @ 0 ; [P1-B0] Error 17, at PROCPTR - 1
+ERR13P           = 0x6751 @ 0 ; [P1-B0] Error 19, at PROCPTR - 1
+ERR13H           = 0x6754 @ 0 ; [P1-B0] Error 19, at HL - 1
+ERR18P           = 0x6759 @ 0 ; [P1-B0] Error 24, at PROCPTR - 2
+ERR24H           = 0x675D @ 0 ; [P1-B0]
+ERRAP            = 0x6761 @ 0 ; [P1-B0]
+ERRSETP          = 0x6766 @ 0 ; [P1-B0] Report error A at PROCPTR - 1
+ERRSETH          = 0x6769 @ 0 ; [P1-B0] Report error A at HL - 1
+ERRSET           = 0x676A @ 0 ; [P1-B0] Report error A at HL: ERL := A, CY
+ERRSETP2         = 0x676F @ 0 ; [P1-B0] Report error A at PROCPTR - 2
+RSVCOPYIN        = 0x67F4 @ 0 ; [P1-B0]
+RSVCLIP          = 0x6804 @ 0 ; [P1-B0] Shorten the text at HL to at most 26 bytes
+RSVTOYY          = 0x6816 @ 0 ; [P1-B0] Copy the RESERVE text at HL (26 bytes, 0-terminated) to YY with CR
+EDSHIFT          = 0x6835 @ 0 ; [P1-B0] EDITOR MAIN LOOP (command mode and INPUT)
+EDLOOP           = 0x6844 @ 0 ; [P1-B0] Editor main loop entry (CURLINE := 0)
+EDMODKEY         = 0x684A @ 0 ; [P1-B0] Toggle the modifier state in HL (S74D9), then wait for the next key
+EDCHARKEY        = 0x68F9 @ 0 ; [P1-B0] Not a CTRL combination: control code, space or character
+EDINSCHAR        = 0x6908 @ 0 ; [P1-B0] Type a character, unless a pending conversion takes it
+JPHLED           = 0x690F @ 0 ; [P1-B0] Unreferenced: jump to (HL)
+EDCTLCODE        = 0x6910 @ 0 ; [P1-B0] Editor: control codes 08H-0FH and 18H-1FH
+EDFKEY           = 0x692A @ 0 ; [P1-B0] F1-F6: RESERVE key text (or PF key default), kana conversion first
+EDFKEYTXT        = 0x6965 @ 0 ; [P1-B0] Insert the key text from LISTBUF (ZZ := 11H)
+EDRSVMODE        = 0x697B @ 0 ; [P1-B0] RESERVE mode (SYMB1.4): show "Fn:" and edit that key's text
+EDRSVEDIT        = 0x697C @ 0 ; [P1-B0] Show "Fn:" and edit the RESERVE text of key A
+EDSTART          = 0x69BA @ 0 ; [P1-B0] Start editing with the cursor at D
+EDSPACE          = 0x69BE @ 0 ; [P1-B0] Space key
+EDSHORTCUT       = 0x69CB @ 0 ; [P1-B0] Editor: DEF + key (SYMB0.7)
+EDSHORTTAB       = 0x69E6 @ 0 ; [P1-B0] Type the keyword of table HL, index A, if there is one
+EDDEFLABEL       = 0x69EE @ 0 ; [P1-B0] Run the program at the label of the key (KEYLABEL)
+EDSHORTTXT       = 0x6A04 @ 0 ; [P1-B0] Type the keyword text: length, then the text, into LISTBUF
+EDPLAINCHAR      = 0x6A14 @ 0 ; [P1-B0] Editor: ordinary character
+EDPUTCHAR        = 0x6A2A @ 0 ; [P1-B0] Type character A at the cursor
+EDCHGSHOW        = 0x6A75 @ 0 ; [P1-B0] Show the changed line from the cursor
+EDMARKSHOW       = 0x6A8B @ 0 ; [P1-B0] Move the cursor to the mark in A, redraw flags 42H
+EDCSRDELTA       = 0x6A8D @ 0 ; [P1-B0] Move the cursor to the mark in A
+EDINSSHOW2       = 0x6A97 @ 0 ; [P1-B0] Redraw after typing, with the redraw flags in L
+EDCSRMOVE        = 0x6ABD @ 0 ; [P1-B0] Apply the edit at the cursor (A := H, B := EDCSR)
+EDPUTSPECIAL     = 0x6AC5 @ 0 ; [P1-B0] Special result of the kana hook (A <> 0)
+EDSHOWLN         = 0x6B07 @ 0 ; [P1-B0] Change the line, redraw it and enter it if L b2 is set
+EDREDRAW         = 0x6B1F @ 0 ; [P1-B0] Redraw the line and set the cursor shape
+EDSETCSR         = 0x6B22 @ 0 ; [P1-B0] Set the cursor shape and return to the loop
+EDSCROLLB        = 0x6B25 @ 0 ; [P1-B0] Scroll so that the cursor is visible, B := A first
+EDSCROLL         = 0x6B26 @ 0 ; [P1-B0] Scroll so that the cursor is visible, set its shape
+EDAUTOLN         = 0x6B2C @ 0 ; [P1-B0] Show the next AUTO line number (from P0-B0 DIRDONE)
+EDMOVE           = 0x6B32 @ 0 ; [P1-B0] Move the cursor (S7A77); if the line must be entered -> as ENTER
+EDASENTER        = 0x6B36 @ 0 ; [P1-B0] Enter the line as with the ENTER key
+EDOFF            = 0x6B3F @ 0 ; [P1-B0] Editor: OFF key
+EDCL             = 0x6B59 @ 0 ; [P1-B0] Editor: CL key
+EDCLEAR          = 0x6B5C @ 0 ; [P1-B0] Empty the input line (INPUT: back to the prompt text)
+EDBREAK          = 0x6B83 @ 0 ; [P1-B0] Editor: ON/BREAK key
+EDMODE           = 0x6B9C @ 0 ; [P1-B0] Editor: MODE key (1EH/1FH)
+PROMPT           = 0x6BB0 @ 0 ; [P1-B0]
+PROMPTDE         = 0x6BB3 @ 0 ; [P1-B0] New line without a prefix, then the ">" prompt
+PROMPTCLS        = 0x6BB8 @ 0 ; [P1-B0] Back to command mode with the display cleared
+RESCA_I          = 0x6BBD @ 0 ; [P1-B0] (0253H) Back to command mode (RESCA)
+EDCA             = 0x6BC0 @ 0 ; [P1-B0] CA (code 1AH): clear all input (SCA), CLS, prompt
+PROMPTCLS2       = 0x6BC3 @ 0 ; [P1-B0] Clear the screen and show the ">" prompt
+PROMPTLINE       = 0x6BC9 @ 0 ; [P1-B0] Empty the input line and show the ">" prompt
+PROMPTCHAR       = 0x6BCC @ 0 ; [P1-B0] Print the ">" prompt and set the input start
+EDPROMPTCH       = 0x6BCE @ 0 ; [P1-B0] Print the prompt character A, set the input start
+EDSETMODE0       = 0x6BDC @ 0 ; [P1-B0] Set the editor mode to 0: plain command line
+EDSETMODE        = 0x6BDE @ 0 ; [P1-B0] Set the editor mode: EDFLG := A, EDKFLG := 0
+EDSETKFLG        = 0x6BE3 @ 0 ; [P1-B0] Set EDKFLG := A
+EDRESETLN        = 0x6BE6 @ 0 ; [P1-B0] Clear marks, prefix, row state
+EDENTRY          = 0x6BFB @ 0 ; [P1-B0]
+EDKEYIN          = 0x6C0C @ 0 ; [P1-B0]
+EDBS             = 0x6C1B @ 0 ; [P1-B0] Editor: BS (and CTRL+H)
+EDROCKER         = 0x6C5E @ 0 ; [P1-B0] Editor: rocker switch
+EDRSVSHOW        = 0x6C6D @ 0 ; [P1-B0] Select the RESERVE set and show its template
+EDRCL            = 0x6C73 @ 0 ; [P1-B0] Editor: RCL key
+EDSML            = 0x6C7C @ 0 ; [P1-B0] Editor: SML key
+EDSMLTOGGLE      = 0x6C89 @ 0 ; [P1-B0] Toggle the SYMB0 bits in A and update the symbols
+EDSYMUPD         = 0x6C8B @ 0 ; [P1-B0] Update the status-line symbols from the modifier state (74F8H)
+EDSMLSTEP        = 0x6C8E @ 0 ; [P1-B0] SML key with BMODE b7 clear: step the SML / SHIFT-lock state
+EDSMLSET         = 0x6C96 @ 0 ; [P1-B0] Set SYMB0 b2 and STAT2 b2, update the symbols
+EDSMLCLR         = 0x6CA4 @ 0 ; [P1-B0] Clear SYMB0 b2 and STAT2 b2, update the symbols
+EDKBII           = 0x6CB3 @ 0 ; [P1-B0] Editor: KBII key
+EDENTER          = 0x6D0B @ 0 ; [P1-B0] Editor: ENTER key
+EDENTER2         = 0x6D0C @ 0 ; [P1-B0] ENTER, also taken when a line must be entered by itself
+EDCTRLUD         = 0x6D5C @ 0 ; [P1-B0] Editor: up / down arrows (CTRL + arrow: page keys)
+EDLISTFROM       = 0x6D97 @ 0 ; [P1-B0] Browse the program from the current line (B b0: direction)
+EDLISTSHOW       = 0x6DA3 @ 0 ; [P1-B0] Show the program line found (EDFLG := 14H), CY: none
+EDLISTAT         = 0x6DAD @ 0 ; [P1-B0] Show the program at the current line (from P0-B0 DIRDONE)
+EDUDLINE         = 0x6DB2 @ 0 ; [P1-B0] Arrow key inside a multi-row input line (CY) or a program line
+EDLISTDOWN       = 0x6E22 @ 0 ; [P1-B0] Show the next program line
+EDUDRECALL       = 0x6E28 @ 0 ; [P1-B0] Editor: plain up / down arrow, no program line shown (EDFLG b4 clear)
+EDSETFLAGS       = 0x6E49 @ 0 ; [P1-B0] Clear the marks and set EDFLG := C, CY: nothing to do
+TRONSHOWLN       = 0x6E7B @ 0 ; [P1-B0]
+TRONSHOWERR      = 0x6E88 @ 0 ; [P1-B0] Show the line of the last error while an arrow key is held
+EDDOWNLINE       = 0x6E9E @ 0 ; [P1-B0] Cursor one row down, at the bottom the next program line
+EDCODE1C         = 0x6EAD @ 0 ; [P1-B0] codes 1CH/1DH
+EDINSDEL         = 0x6EAF @ 0 ; [P1-B0] Cursor left / right, insert or delete, by the key code in B
+EDRIGHT          = 0x6EF7 @ 0 ; [P1-B0] Editor: right arrow (left arrow: EDLEFT 6F73H)
+EDSETFLG         = 0x6F90 @ 0 ; [P1-B0] Set EDFLG := A and the cursor shape
+KANJIDISP        = 0x6F96 @ 0 ; [P1-B0] Show the conversion candidate text
+KANJISEL         = 0x6F9C @ 0 ; [P1-B0] Show conversion candidate number A - 2
+KANJIEND         = 0x7012 @ 0 ; [P1-B0] End the conversion display: show the original text again
+KANJIPOS         = 0x7045 @ 0 ; [P1-B0] Remember the shown length: FDFDH := FDF9H
+EDCTRLF          = 0x704C @ 0 ; [P1-B0] Editor: CTRL+F, cursor to the next word (after the next blank)
+EDCTRLLEFT       = 0x7078 @ 0 ; [P1-B0] Editor: CTRL+left / CTRL+right, cursor to the start / end of the input
+EDCTRLD          = 0x7088 @ 0 ; [P1-B0] Editor: CTRL+D, delete from the input start to the cursor
+EDDELTO          = 0x7094 @ 0 ; [P1-B0] Delete A characters (redraw flags 80H)
+EDDELTO2         = 0x7096 @ 0 ; [P1-B0] Delete A characters, redraw flags in L
+EDCTRLE          = 0x709B @ 0 ; [P1-B0] Editor: CTRL+E, delete from the cursor to the end of the line
+CHKMSG_I         = 0x70A8 @ 0 ; [P1-B0]
+ERRMSG           = 0x70F3 @ 0 ; [P1-B0]
+ERRMSGSHOW       = 0x7109 @ 0 ; [P1-B0] Print the message on the cursor row and enter the editor
+BRKMSG           = 0x712E @ 0 ; [P1-B0]
+MODKEY           = 0x7147 @ 0 ; [P1-B0]
+PRTLINE2         = 0x717E @ 0 ; [P1-B0] Print a message that may need a second display line
+SHOWSAVEDLN      = 0x7192 @ 0 ; [P1-B0] Display the program line of the saved position on the bottom row
+SHOWERRLN        = 0x719B @ 0 ; [P1-B0] Display the line of the last error on the bottom row
+EDNEWLINE2       = 0x71CF @ 0 ; [P1-B0] Clear the rows of the line extent in the one-line text window
+CLSHOME          = 0x71DD @ 0 ; [P1-B0] CLS and cursor to 0,0
+EDNEWLINE        = 0x71E6 @ 0 ; [P1-B0] Prepare the display for new input
+EDNEWLN0         = 0x71FB @ 0 ; [P1-B0] Start the input on the current row
+EDNEWLN2         = 0x71FE @ 0 ; [P1-B0] Start a new input row, keeping the column (A = 2)
+EDNEWLN3         = 0x7200 @ 0 ; [P1-B0] Start a new input row as A says (EDNEWLN0 enters here with A = 0)
+EDNEWLNP         = 0x7202 @ 0 ; [P1-B0] Start a new input row without the "nnn:" prefix
+EDNEWLNF         = 0x7206 @ 0 ; [P1-B0] Start the input, on a new row if EDFLG b1 is set
+EDNEWLNA         = 0x720C @ 0 ; [P1-B0] Start a new input row: A b0 = new row (scroll at the bottom), b1 = keep the column
+EDNEWLNOPFX      = 0x722B @ 0 ; [P1-B0] New line without "nnn:" prefix
+EDERASEMSG       = 0x7232 @ 0 ; [P1-B0] Erase the message rows and start the input there
+KANAINPUT        = 0x7249 @ 0 ; [P1-B0] Convert the typed text to kana / kanji through the JAPAN hook
+STRLENZ          = 0x72C4 @ 0 ; [P1-B0] C := length of the 0-terminated text at HL
+ISALPHAC         = 0x72F5 @ 0 ; [P1-B0] Test for a letter (A-Z, a-z): NC = yes
+CALCCHAIN        = 0x7303 @ 0 ; [P1-B0] Chain a calculation after a result is shown
+CSRUPPOS         = 0x7369 @ 0 ; [P1-B0] Position one display row up within the logical line (C = none)
+CSRDNPOS         = 0x73AC @ 0 ; [P1-B0] Position one display row down within the logical line
+CSRROWSTEP       = 0x73CD @ 0 ; [P1-B0] Step along the text to the next row start or to the column C
+CSRROWSTART      = 0x73FB @ 0 ; [P1-B0] Next row start: D := first column, E := 0
+MODEKEY          = 0x7407 @ 0 ; [P1-B0] Editor: MODE key
+MODERUNPRO       = 0x7427 @ 0 ; [P1-B0] RUN <-> PRO: RESERVE or PRO -> RUN, RUN -> PRO
+MODESETRUN       = 0x7432 @ 0 ; [P1-B0] Switch to RUN mode: A = SYMB1 on entry
+MODESTORE        = 0x743C @ 0 ; [P1-B0] Write the mode bits A to the status line (byte 1)
+MODERSV          = 0x7441 @ 0 ; [P1-B0] SHIFT+MODE: RUN -> RESERVE, RESERVE -> RUN
+ATBOTROW         = 0x744E @ 0 ; [P1-B0] Test whether the cursor is on the bottom display row: Z = yes
+FKEYNUM          = 0x7456 @ 0 ; [P1-B0] Get the number of RESERVE key B in the selected set (0..17H)
+KEYTAB           = 0x7467 @ 0 ; [P1-B0] Inline table lookup: B = key; NC: HL = handler (see above)
+INRUNWAIT        = 0x748E @ 0 ; [P1-B0] Test for a program waiting in INPUT / PRINT stop in RUN mode (SYMB1.6): C = yes
+RSVSETSYM        = 0x749D @ 0 ; [P1-B0] Rocker: advance the RESERVE set I -> II -> III in the status line
+KBIISTATE        = 0x74B7 @ 0 ; [P1-B0] Get the KBII / kana keyboard state from STAT2 / SYMB0 -> A
+KANAMARK         = 0x74CE @ 0 ; [P1-B0] Get B = 1 / 2 for the kana voicing marks DEH / DFH (C = other)
+MODSET           = 0x74D9 @ 0 ; [P1-B0] Toggle modifier bits in the status line
+SYMWRITE         = 0x74F8 @ 0 ; [P1-B0] Write status symbol byte 0 := H, byte 2 := L
+SYMWRITEA        = 0x74F9 @ 0 ; [P1-B0] Write status symbol byte 0 := A, byte 2 := L
+SYMWRITE2        = 0x74FF @ 0 ; [P1-B0] Write status symbol byte 2 := A
+EDRESET_I        = 0x7504 @ 0 ; [P1-B0]
+LINEROWS         = 0x7535 @ 0 ; [P1-B0] Find where index B lies on the display relative to the cursor
+LINEROWSB        = 0x753B @ 0 ; [P1-B0] Find where index B lies on the display, from index A at (D, E)
+SCROLLTOCSR      = 0x75AD @ 0 ; [P1-B0] Scroll the display so that index B (the new cursor) is visible
+ROWSTARTS        = 0x7610 @ 0 ; [P1-B0] Build the table of display row starts of the logical line
+ROWSTARTNEW      = 0x7649 @ 0 ; [P1-B0]
+ROWOFIDX         = 0x766F @ 0 ; [P1-B0] Row start pair (B = column, C = index) of the row containing index A
+FIRSTCOL         = 0x768B @ 0 ; [P1-B0] Get the first column of the input -> A (FE60H in RUN-mode input)
+BRKCLR           = 0x7694 @ 0 ; [P1-B0] Clear the BREAK state; NZ if BREAK OFF
+ALARMSHOW        = 0x769D @ 0 ; [P1-B0]
+OVLREST          = 0x76B3 @ 0 ; [P1-B0] Restore the display rows saved by OVLSAVE
+OVLREST2         = 0x76CF @ 0 ; [P1-B0] Restore the saved rows if EDKFLG b1 is set, clear b0 and b1
+LOADROW          = 0x770E @ 0 ; [P1-B0] LOADLCD row A from FB10H
+OVLSAVE          = 0x7714 @ 0 ; [P1-B0] Save the display rows a temporary message will overwrite
+OVLSAVEA         = 0x771C @ 0 ; [P1-B0] Save the bottom row, EDKFLG flag bits given in A
+SAVEROW          = 0x7755 @ 0 ; [P1-B0] SAVELCD row B to FB10H, FE69H := B
+GETSYMS          = 0x775F @ 0 ; [P1-B0] Get the symbol byte images: H := SYMB0, L := STAT2
+CLRINPUT         = 0x7767 @ 0 ; [P1-B0]
+CLRINPUTLIM      = 0x776B @ 0 ; [P1-B0] Clear the input from EDLIM on, keep EDLIM
+INBINSERT        = 0x7784 @ 0 ; [P1-B0] Open a gap of A bytes at index B of INBUF
+INBEND           = 0x77B3 @ 0 ; [P1-B0] Terminate the input at EDEND with CR
+CSRSEGMENT       = 0x77D3 @ 0 ; [P1-B0] Get the display column of index A in the current row window -> D
+CSRATEND         = 0x780B @ 0 ; [P1-B0] Compare the cursor with the end: B := EDCSR, Z = at the end
+MARKSET2         = 0x7815 @ 0 ; [P1-B0] Set EDMARK2 for the KBII/kana selection
+MARKSET2A        = 0x7822 @ 0 ; [P1-B0] Fill the mark at HL from EDMARK, the cursor or EDLIM
+MARKSTORE        = 0x7836 @ 0 ; [P1-B0] Store the mark A through HL
+MARKSET          = 0x7838 @ 0 ; [P1-B0] Set EDMARK (selection start) if STAT2 b2, else clear it
+MARKCLR          = 0x7846 @ 0 ; [P1-B0] Clear both marks and EDFLG b0
+MARKCLR2         = 0x7849 @ 0 ; [P1-B0] Clear EDMARK2 and EDFLG b0
+MARKCLR1         = 0x7857 @ 0 ; [P1-B0] Clear EDMARK
+INBSCAN          = 0x785D @ 0 ; [P1-B0] Get the index of the C-th character position -> A
+INBSCANHL        = 0x7860 @ 0 ; [P1-B0] Find the character boundary before index C in the text at HL
+INBIDX           = 0x7874 @ 0 ; [P1-B0] Get the INBUF index of HL -> A
+INBREPLACE       = 0x7880 @ 0 ; [P1-B0] Replace A characters at index B of INBUF by the C characters at DE
+INBTOKEXP        = 0x78E6 @ 0 ; [P1-B0] Expand the LISTBUF listing to (DE)
+LISTBODYDE       = 0x78F1 @ 0 ; [P1-B0] Expand the LISTBUF listing to (HL)
+LISTBODYCSR      = 0x78F2 @ 0 ; [P1-B0] LISTBODY from LISTBUF to (HL) keeping EDCSR
+CSRPREV          = 0x7901 @ 0 ; [P1-B0] Find the previous character position
+CHRBEFORE        = 0x790A @ 0 ; [P1-B0] Index of the character before B -> B
+FIRSTPOS         = 0x7917 @ 0 ; [P1-B0] Set DE to the first column of row 0
+CLRROWS0         = 0x791E @ 0 ; [P1-B0] Erase the display from row 0 to the end of the window
+CLRROWS          = 0x7921 @ 0 ; [P1-B0] Erase the display from DE to the end of the window
+CLRROWSHL        = 0x7929 @ 0 ; [P1-B0] Erase the display from DE to HL (H column, L row)
+LINEEXTENT       = 0x794E @ 0 ; [P1-B0] Display rows covered by the line from EDLIM to EDEND
+LINEEXTOFF       = 0x796A @ 0 ; [P1-B0] Start beyond the window: erase the line area to the end of the window
+FINDAT           = 0x798C @ 0 ; [P1-B0] Find '@' in the listing text of LISTBUF (D = 80H none / C0H found)
+LASTROW          = 0x79A8 @ 0 ; [P1-B0] Get the last used display row (row records at F447H) -> E
+LASTROWNEXT      = 0x79C3 @ 0 ; [P1-B0] Cursor to the row after the last used one (scrolling)
+EDCHANGE         = 0x79D1 @ 0 ; [P1-B0] Apply an edit (INBREPLACE) and fix the cursor and marks
+EDFIXMARKS       = 0x79E2 @ 0 ; [P1-B0] Fix cursor and marks after an edit
+EDKANJIFIT       = 0x7A51 @ 0 ; [P1-B0] Keep a kana/kanji selection within 41 (29H) characters
+EDAPPLY          = 0x7A77 @ 0 ; [P1-B0] Apply an edit and redraw the affected rows
+EDAPPLYDRAW      = 0x7ABA @ 0 ; [P1-B0] Redraw the line and erase the rows it no longer covers
+EDAPPLYWRAP      = 0x7AD3 @ 0 ; [P1-B0] Edit at the start of a display row, in row 0
+RSVTEMPL         = 0x7AE5 @ 0 ; [P1-B0] Show the RESERVE template of set 20H (for ALARM$ / RCL)
+SHOWONBOT        = 0x7AEF @ 0 ; [P1-B0] Save the bottom row (OVLSAVE) and print the text DE there
+CSRSHAPE2        = 0x7AFF @ 0 ; [P1-B0] Set the cursor shape, unless the cursor is hidden on the bottom row
+MARK2            = 0x7B0D @ 0 ; [P1-B0] Get EDMARK2 -> A: Z = none (FFH)
+ANYMARK          = 0x7B12 @ 0 ; [P1-B0] Get the active mark: NZ = EDMARK2 set, else A := EDMARK, Z = none
+MARK1            = 0x7B16 @ 0 ; [P1-B0] Get EDMARK -> A: Z = none (FFH)
+CSRADJ           = 0x7B1C @ 0 ; [P1-B0] If L b0: move EDCSR by E (D b0 = direction)
+CSRADJ2          = 0x7B20 @ 0 ; [P1-B0] Move EDCSR by E, without the test of L b0
+MARKADJ          = 0x7B29 @ 0 ; [P1-B0] Move EDMARK by E
+MARKSPAN         = 0x7B31 @ 0 ; [P1-B0] Get the selection length EDMARK2 - EDMARK (or - EDCSR) -> A
+CSRMINUS         = 0x7B3B @ 0 ; [P1-B0] Get EDCSR - B -> A
+IDXADD           = 0x7B40 @ 0 ; [P1-B0] A +/- E (D b0), limited to FEH (C = overflow)
+KANJICANCEL      = 0x7B54 @ 0 ; [P1-B0] Cancel a pending kana/kanji conversion (JAPAN hook 7)
+KANJIPEND        = 0x7B5D @ 0 ; [P1-B0] Pending conversion? (JAPAN hook 1); C = keep the key
+KANJICOMMIT      = 0x7B6C @ 0 ; [P1-B0] Commit the conversion: KANJISEL, then EDKFLG b7 := 0
+KANJISTART       = 0x7B7A @ 0 ; [P1-B0] Copy the text to convert (C chars at index A) to FD01H
+KANJIACTIVE      = 0x7B92 @ 0 ; [P1-B0] Z if no conversion active (FD00H)
+KANJIBEGIN       = 0x7BA5 @ 0 ; [P1-B0] Start the conversion of the selection
+INBDELETE        = 0x7BBA @ 0 ; [P1-B0] Delete A characters at index B of INBUF (tail moves left, CR fill)
+MODCLEAR         = 0x7BE3 @ 0 ; [P1-B0] Cursor off, clear SHIFT/DEF (symbol byte 0) and CTRL (byte 2)
+CSRNEXT          = 0x7BFF @ 0 ; [P1-B0] Get the index of the character after the cursor -> B: Z = at the end
+CHRAFTER         = 0x7C03 @ 0 ; [P1-B0] Get the index of the character after index B -> B: Z = at the end
+EDRESTART        = 0x7C15 @ 0 ; [P1-B0] Restart the editor loop
+ROWPAIR          = 0x7C32 @ 0 ; [P1-B0] Advance HL by 1 + 2A (row pair table)
+CSRAFTERNUM      = 0x7C37 @ 0 ; [P1-B0] Cursor after the "nnn:" of the line shown in LINEINFO (row EDROW0)
+SORTROWS         = 0x7C4B @ 0 ; [P1-B0] Sort the row records at F447H by line number (bubble sort)
+JAPANSVC         = 0x7C90 @ 0 ; [P1-B0]
+ROWTEXT          = 0x7CA5 @ 0 ; [P1-B0] Copy the part of the line that fits one display row (two-byte safe)
+DELINSMARKS      = 0x7CE2 @ 0 ; [P1-B0] Remove the 1EH insert marks between EDLIM and EDEND
+PFKDEFAULT       = 0x7D07 @ 0 ; [P1-B0] F1-F6 with DEF: type the default PF key text
+PRTWAITK_I       = 0x7D39 @ 0 ; [P1-B0]
+TOKENIZE_I       = 0x7D4C @ 0 ; [P1-B0]
+TOKLOOP          = 0x7D56 @ 0 ; [P1-B0] Convert the next source character, flags in C
+TOKEND           = 0x7DA6 @ 0 ; [P1-B0] End of TOKENIZE: restore IX and AF'
+TOKCHAR          = 0x7DB0 @ 0 ; [P1-B0] Not a keyword start: clear C and store the character
+TOKQUOTE         = 0x7DCB @ 0 ; [P1-B0] A quote toggles the quote flag (C b1), then is stored
+TOKSTORE1        = 0x7DCF @ 0 ; [P1-B0] Store the single byte B at the destination
+TOKDIGIT         = 0x7DF1 @ 0 ; [P1-B0] Digits: a line number after a jump token becomes 1FH hi lo 00H
+TOKBINLINE       = 0x7E20 @ 0 ; [P1-B0] Store 1FH, hi, lo, 00H
+TOKNOTLINE       = 0x7E48 @ 0 ; [P1-B0] Not a line number: store the first digit as a plain character
+TOKBLANK         = 0x7E4E @ 0 ; [P1-B0] Skip a blank, store any other character
+TOKREM           = 0x7E56 @ 0 ; [P1-B0] REM / apostrophe: set REM mode
+TOKROOM          = 0x7E5B @ 0 ; [P1-B0] EDLEN += A; C if the line would exceed 80 bytes (CR stored)
+CSRTOEND         = 0x7E6D @ 0 ; [P1-B0] Cursor to the end of the input on the display
+EDCTRLA          = 0x7E84 @ 0 ; [P1-B0] Editor: CTRL+A, toggle the cursor blink speed (LCDWK1 b4)
+EDCTRLR          = 0x7E8E @ 0 ; [P1-B0] Editor: CTRL+R, toggle key repeat (KEYWK1 b2)
+TOGGLEBIT        = 0x7E97 @ 0 ; [P1-B0] Toggle the bits A in (HL)
+BLINKNORM        = 0x7E9A @ 0 ; [P1-B0] Normal cursor blink (LCDWK1 b4 := 0)
+KANAKEY          = 0x7EA3 @ 0 ; [P1-B0] Editor: a key in kana mode
+KANAKEY1         = 0x7EF6 @ 0 ; [P1-B0] Plain key: convert the character (CHRCNV0)
+KANARESULT       = 0x7F04 @ 0 ; [P1-B0] Return DE -> XX, the converted text
+KANASTR          = 0x7F0F @ 0 ; [P1-B0] Convert a selected string character by character
+KANACNV          = 0x7F6C @ 0 ; [P1-B0] Key -> kana code (CHRCNV0)
+KANACNVB         = 0x7F74 @ 0 ; [P1-B0] Combine HL with the voicing mark in B (CHRCNV2)
+EDCTRLOTHER      = 0x7F7B @ 0 ; [P1-B0] Editor: CTRL + other keys
+CTRLKANA2        = 0x7FA5 @ 0 ; [P1-B0] Insert the code the handler put in B as a character
+KANAOPENBR       = 0x7FAB @ 0 ; [P1-B0] Kana opening bracket, code A2H (CTRL+6)
+KANALONG         = 0x7FAE @ 0 ; [P1-B0] Kana long-vowel mark, code B0H (CTRL+9)
+KANASTOP         = 0x7FB1 @ 0 ; [P1-B0] Kana full stop, code A1H (CTRL++)
+KANACOMMA        = 0x7FB4 @ 0 ; [P1-B0] Kana comma, code A4H (CTRL+=)
+KANADOT          = 0x7FB7 @ 0 ; [P1-B0] Kana middle dot, code A5H (CTRL+-)
+CTRLMATRIX       = 0x7FBA @ 0 ; [P1-B0] CTRL+F1: toggle the 16-dot matrix; the prompt line is redrawn
+SETMATRIX        = 0x7FC9 @ 0 ; [P1-B0] Select the character matrix
+SETWIDTH         = 0x7FE1 @ 0 ; [P1-B0] Set the window width A and leave MODE 1
+SETKANJI         = 0x7FEF @ 0 ; [P1-B0] 16-dot matrix
+B3RESET          = 0x4002 @ 3 ; [B3] Module +02H: reset / power functions (A = 0..7)
+B3RDSK           = 0x4008 @ 3 ; [B3] Module +08H: RAM-disk IOCS (C = 80H..90H, A = slot)
+B3AUTORUN        = 0x400E @ 3 ; [B3] Module +0EH: AUTORUN.BAS search
+B3FILE           = 0x4015 @ 3 ; [B3] Module +15H: file handler
+MODRET           = 0x4020 @ 3 ; [B3]
+B3INT            = 0x4021 @ 3 ; [B3] Interrupt dispatcher (called by P0-B0 INTHND)
+T_PRTASTRO       = 0x4024 @ 3 ; [B3]
+T_DBLMATR        = 0x4027 @ 3 ; [B3]
+T_ERSSTR         = 0x402A @ 3 ; [B3]
+T_PRTGCHR        = 0x402D @ 3 ; [B3]
+T_PRTGSTRO       = 0x4030 @ 3 ; [B3]
+T_SAVELCD        = 0x4033 @ 3 ; [B3]
+T_LOADLCD        = 0x4036 @ 3 ; [B3]
+T_PRTBSTRO       = 0x4039 @ 3 ; [B3]
+T_KBUFSET        = 0x403C @ 3 ; [B3]
+T_CALLH          = 0x403F @ 3 ; [B3]
+T_PWROFF         = 0x4042 @ 3 ; [B3]
+T_INT150         = 0x4045 @ 3 ; [B3]
+T_NMI150         = 0x4048 @ 3 ; [B3]
+T_USCNVL         = 0x404B @ 3 ; [B3]
+T_PUTCHR         = 0x404E @ 3 ; [B3]
+T_KEYMATRIX      = 0x4051 @ 3 ; [B3]
+T_KEYCONV        = 0x4054 @ 3 ; [B3]
+T_ANKPAT         = 0x4057 @ 3 ; [B3]
+T_KANJIPAT       = 0x405A @ 3 ; [B3]
+T_JAPAN01F0      = 0x405D @ 3 ; [B3]
+T_OPPOWER        = 0x4060 @ 3 ; [B3]
+T_OPAND          = 0x4063 @ 3 ; [B3]
+T_OPOR           = 0x4066 @ 3 ; [B3]
+T_CMPNUM         = 0x4069 @ 3 ; [B3]
+T_CMPSTR         = 0x406C @ 3 ; [B3]
+T_FUNC           = 0x406F @ 3 ; [B3]
+T_HEXNUM         = 0x4072 @ 3 ; [B3]
+T_SLOTCHK1AA6    = 0x4075 @ 3 ; [B3]
+T_SSLOTMP        = 0x4078 @ 3 ; [B3]
+T_SETPRSLOT      = 0x407B @ 3 ; [B3]
+T_APOTST         = 0x407E @ 3 ; [B3]
+T_WAKESLET       = 0x4081 @ 3 ; [B3]
+T_POWERCMD       = 0x4084 @ 3 ; [B3]
+T_CALLCMD        = 0x4087 @ 3 ; [B3]
+T_OUTCMD         = 0x408A @ 3 ; [B3]
+T_POKECMD        = 0x408D @ 3 ; [B3]
+T_JAPAN0050      = 0x4090 @ 3 ; [B3]
+T_JAPAN0053      = 0x4093 @ 3 ; [B3]
+T_EXROMAWK       = 0x4096 @ 3 ; [B3]
+T_SUSING2        = 0x409C @ 3 ; [B3]
+T_USGCNT         = 0x409F @ 3 ; [B3]
+T_SLOTST         = 0x40A2 @ 3 ; [B3]
+T_RSLT150        = 0x40A5 @ 3 ; [B3]
+T_FOTOK1500      = 0x40A8 @ 3 ; [B3]
+T_TOK1500        = 0x40AB @ 3 ; [B3]
+T_EXCOMM1500     = 0x40AE @ 3 ; [B3]
+T_PRTASTR        = 0x40B1 @ 3 ; [B3]
+T_PRTGSTR        = 0x40B4 @ 3 ; [B3]
+T_PRTBSTR        = 0x40B7 @ 3 ; [B3]
+T_WAKES          = 0x40BA @ 3 ; [B3]
+T_LOC            = 0x40BD @ 3 ; [B3]
+T_LOF            = 0x40C0 @ 3 ; [B3]
+T_EOF            = 0x40C3 @ 3 ; [B3]
+T_DSKF           = 0x40C6 @ 3 ; [B3]
+T_PUTCODE        = 0x40C9 @ 3 ; [B3]
+T_COMRXINT       = 0x40CC @ 3 ; [B3]
+T_BOUT           = 0x40CF @ 3 ; [B3]
+T_SOUT           = 0x40D2 @ 3 ; [B3]
+T_SWAIT          = 0x40D5 @ 3 ; [B3]
+T_BONOFF         = 0x40D8 @ 3 ; [B3]
+T_BON            = 0x40DB @ 3 ; [B3]
+T_BUZON          = 0x40DE @ 3 ; [B3]
+T_RSTEXT1        = 0x40E1 @ 3 ; [B3]
+T_RSTEXT2        = 0x40E4 @ 3 ; [B3]
+T_RSTEXT3        = 0x40E7 @ 3 ; [B3]
+T_RSTEXT4        = 0x40EA @ 3 ; [B3]
+CRSROFF6         = 0x40ED @ 3 ; [B3] Turn the cursor off (bank 6 809CH)
+FONTADR6         = 0x40F0 @ 3 ; [B3] Get the address of the character pattern (bank 6 809FH)
+CRSRON6          = 0x40F3 @ 3 ; [B3] Turn the cursor on (bank 6 80A2H)
+GPTNOUT6         = 0x40F6 @ 3 ; [B3] Output one 8-dot graphic pattern column (bank 6 80A8H)
+SYMGET6          = 0x40F9 @ 3 ; [B3] Get the status-line symbols (bank 6 80B1H, T_STATSYMGET)
+B3INTHND         = 0x40FC @ 3 ; [B3] IM2 interrupt dispatcher
+INTEXIT          = 0x42C0 @ 3 ; [B3] Common exit of the interrupt dispatcher
+CALLUHOOK        = 0x42D2 @ 3 ; [B3] User interrupt hook: bank byte A (only when b7 and b6 set), address HL
+LCDIN            = 0x42E8 @ 3 ; [B3] Read the LCD controller at port C when it is ready (A preserved)
+LCDSETCOL        = 0x42FC @ 3 ; [B3] LCD command "set column" (40H + A)
+CRSRHOME         = 0x4308 @ 3 ; [B3] Cursor home: CRSRX := CRSRY := 0
+LCDWK1B0         = 0x4310 @ 3 ; [B3] Test LCDWK1 b0 (HL preserved)
+LCDWK1B1         = 0x4318 @ 3 ; [B3] Test LCDWK1 b1 (HL preserved)
+LCDWK1B2         = 0x4320 @ 3 ; [B3] Test LCDWK1 b2 (unreferenced)
+PRTASTRO_B3      = 0x4328 @ 3 ; [B3] (0106H) Print the string at DE, normal matrix only (PRTASTRO)
+PRTASTR_B3       = 0x4329 @ 3 ; [B3] Print the string at DE up to terminator A, normal matrix only (PRTASTR)
+PRTSTR_HL        = 0x4334 @ 3 ; [B3] Print the string at HL up to terminator B at the text cursor
+PRTGSTRO_B3      = 0x435B @ 3 ; [B3] (0151H) Print a string at the graphic cursor, normal matrix only (PRTGSTRO)
+PRTGSTR_B3       = 0x435C @ 3 ; [B3] Print the string at DE up to terminator A at the graphic cursor (PRTGSTR)
+SAVELCD_B3       = 0x4378 @ 3 ; [B3] (015DH) Copy one text row of the display into RAM (SAVELCD)
+LOADLCD_B3       = 0x43D9 @ 3 ; [B3] (0160H) Copy a RAM buffer back into one text row of the display (LOADLCD)
+PRTBSTRO_B3      = 0x442E @ 3 ; [B3] (0163H) Print a string with 2-byte characters, terminator 00H (PRTBSTRO)
+PRTBSTR_B3       = 0x442F @ 3 ; [B3] Print a string with 2-byte characters up to terminator A (PRTBSTR)
+ISLEAD2          = 0x448D @ 3 ; [B3] Test for the lead byte of a 2-byte (SJIS) code: NC = yes (81H-9FH, E0H-FCH)
+DBLMATR_B3       = 0x449B @ 3 ; [B3] (010CH) Switch to the 16x16 (double) character matrix (DBLMATR)
+HASKANJI         = 0x44B0 @ 3 ; [B3] Test for a JAPAN ROM (MODCFG b0): NZ = present
+ERSSTR_B3        = 0x44B8 @ 3 ; [B3] (013FH) Erase B characters (ERSSTR)
+ERSGRAPH         = 0x4502 @ 3 ; [B3] Graphic erase: B blanks at the graphic position X = DE, Y = HL
+PUTCHR           = 0x4530 @ 3 ; [B3] Draw character A at column D, row E (text cursor) and advance D
+PUTCHRNXT        = 0x457B @ 3 ; [B3] Common end of PUTCHR and PUTSPLIT: restore registers, advance the column
+PUTSPLIT         = 0x4599 @ 3 ; [B3] Draw a split character: A = character, E = row, A' = which column
+PUTCODE          = 0x45FB @ 3 ; [B3] Draw a 1- or 2-byte character DE at column B, row C and advance B
+PUT16X16         = 0x4652 @ 3 ; [B3] Draw a 16x16 pattern fetched into FCB0H (KANJIPAT 7ABCH / ANKPAT 7A5DH)
+PRTGCHR_B3       = 0x46BE @ 3 ; [B3] (014EH) Draw character A at the graphic cursor (PRTGCHR)
+GPUTCHR          = 0x46D4 @ 3 ; [B3] Draw a 6-column character pattern at the graphic cursor
+FONTMAP          = 0x46ED @ 3 ; [B3] Map the bank holding the pattern at HL
+FONTUNMAP        = 0x4716 @ 3 ; [B3] Restore port 31H saved by FONTMAP
+KBUFSET_B3       = 0x4720 @ 3 ; [B3] (016CH) Put key codes into the key buffer (KBUFSET)
+KBLOCK           = 0x4758 @ 3 ; [B3] Lock the keyboard buffer against the interrupt (KEYWK2 b3 := 1)
+KBUNLOCK         = 0x4760 @ 3 ; [B3] Unlock the keyboard buffer (KEYWK2 b3 := 0)
+KEYMATRIX        = 0x4768 @ 3 ; [B3] Scan the key matrix (slot 4051H)
+KEYSCANCODE      = 0x4845 @ 3 ; [B3] Single key found: fetch its code from the key table
+KEYSCANNONE      = 0x485B @ 3 ; [B3] Exit "no key": A = 0, NC
+KEYSCANRET       = 0x485C @ 3 ; [B3] Common exit of the key scan: restore BC, DE, HL
+KEYSCANMULT      = 0x4860 @ 3 ; [B3] Exit "several keys / ghosting": carry set (A undefined)
+KBCOLSOFF        = 0x4863 @ 3 ; [B3] Keyboard: all strobe lines high, PA back to input (A preserved)
+KBANYKEY         = 0x486F @ 3 ; [B3] Test whether any key is pressed (all strobe lines low): NZ = yes
+KBSTROBEON       = 0x4887 @ 3 ; [B3] Keyboard: activate strobe 8 (PB6 output, low)
+KBSTROBEOFF      = 0x4896 @ 3 ; [B3] Keyboard: release strobe 8 (PB6 high, then input)
+KEYCONV          = 0x48A7 @ 3 ; [B3] Translate key code A through the shift tables (slot 4054H)
+KEYTABLOOK       = 0x496A @ 3 ; [B3] Read key table entry A-8 at HL in bank D -> A
+AUTORUNSRCH      = 0x4993 @ 3 ; [B3] AUTORUN search (module +0EH)
+B3FILEHND        = 0x49B2 @ 3 ; [B3] File handler of bank 3 (module +15H) for the RAM disks S1: / S2:
+RDSKIOCS         = 0x49BE @ 3 ; [B3] RAM-disk IOCS entry (module +08H): save port 31H, check the function
+FNDISPATCH       = 0x49E2 @ 3 ; [B3] Dispatch: enter the routine of a table entry, with return to FILEEXIT
+FNBAD            = 0x49F7 @ 3 ; [B3] Bad function: error index 20 (ERL 158)
+FILEEXIT         = 0x49F9 @ 3 ; [B3] Common exit of the file handler
+FILETAB          = 0x4A1F @ 3 ; [B3] FILE function table (FILE IOCS 0FH-23H)
+RDSKTAB          = 0x4A5E @ 3 ; [B3] RAM-disk IOCS table: JP per function 80H..90H (module +08H)
+RDGETALLOC       = 0x4ABD @ 3 ; [B3] function 1BH
+RDFORMAT         = 0x4AF6 @ 3 ; [B3] function 83H
+RDSETDSKSIZ      = 0x4B7D @ 3 ; [B3] function 90H
+RDCNCTDRV        = 0x4BCC @ 3 ; [B3] function 81H
+RDDREAD          = 0x4BD1 @ 3 ; [B3] function 84H
+RDSECTORS        = 0x4BD3 @ 3 ; [B3] Common part of DREAD / DWRITE / DVERIFY: B sectors in mode C
+RDGETDRVST       = 0x4BF9 @ 3 ; [B3] function 87H
+RDFINDMOD        = 0x4C03 @ 3 ; [B3] Find the RAM-disk header in the three 16 KB banks of slot A
+RDCHKHDR         = 0x4C44 @ 3 ; [B3] Check the RAM-disk header in bank D of slot A
+SUM256           = 0x4C71 @ 3 ; [B3] Sum of B bytes at HL (B = 0: 256)
+SUM32            = 0x4C7B @ 3 ; [B3] Sum of 32 bytes at HL
+NEXTSECT         = 0x4C80 @ 3 ; [B3] Next sector: E = 0..7, then next track D
+RDMAPDRV         = 0x4C88 @ 3 ; [B3] IX -> RDSKS1/RDSKS2 work area of drive A, map its bank
+RDMAPBANK        = 0x4C9E @ 3 ; [B3] Map 16 KB bank D/4 of slot A (1 = S1 / 2 = S2) into page 2
+RDSECTIO         = 0x4CCC @ 3 ; [B3] One 512-byte sector (track D, sector E) <-> (HL) according to FC4BH
+RDDWRITE         = 0x4D14 @ 3 ; [B3] Function 85H
+RDDVERIFY        = 0x4D19 @ 3 ; [B3] Function 86H
+RDSETID          = 0x4D1E @ 3 ; [B3] function 88H
+RDSECTSET        = 0x4DA0 @ 3 ; [B3] function 89H
+FILL512          = 0x4DC5 @ 3 ; [B3] Fill the 512-byte sector at HL with A
+RDLOGREAD        = 0x4DD6 @ 3 ; [B3] function 8AH
+RDLOGWRITE       = 0x4DE7 @ 3 ; [B3] Function 8BH
+LOG2TS           = 0x4DF6 @ 3 ; [B3] Logical sector DE -> track D / sector E of the current drive
+RDGETDSKSIZ      = 0x4E15 @ 3 ; [B3] function 8CH
+RDGETRAMSIZ      = 0x4E7E @ 3 ; [B3] function 8DH
+IYRDSK           = 0x4EB7 @ 3 ; [B3] IY -> RDSKS1 (RAM-disk work area)
+FATTIME          = 0x4EBC @ 3 ; [B3] Read the RTC (timer IOCS 03H) -> DE = date, BC = time in directory-entry format
+BCDBIN1          = 0x4F03 @ 3 ; [B3] Convert the packed BCD byte at (HL) to binary in place
+RDSKINIT         = 0x4F13 @ 3 ; [B3] function 80H
+RDSELECT         = 0x4F16 @ 3 ; [B3] Select the RAM disk of DEVNAME
+RDWPCHK          = 0x4FC1 @ 3 ; [B3] Test whether the RAM disk of DEVNAME is write protected: NZ, A = 10H = yes
+RDRETC           = 0x4FD4 @ 3 ; [B3] Return CY (unreferenced)
+RDMAPTRK         = 0x4FD6 @ 3 ; [B3] Map track C of the current drive (port 31H saved at FC55H)
+RDUNMAP          = 0x4FEB @ 3 ; [B3] Restore port 28H and port 31H (FC55H) after sector access
+BANKSAVE         = 0x5005 @ 3 ; [B3] Save port 31H at FC56H
+BANKREST         = 0x500D @ 3 ; [B3] Restore port 31H from FC56H, port 28H := 0
+B3RESETFN        = 0x50D7 @ 3 ; [B3] Module reset functions of bank 3 (module +02H, A = function)
+RDSRCHBOOT       = 0x50EF @ 3 ; [B3] function 8EH
+RDBOOTRET        = 0x5110 @ 3 ; [B3] Restore the bank selection and return, flags kept
+BOOTSEARCH       = 0x5114 @ 3 ; [B3] Function 5 (boot search): note a bootable RAM disk in UU
+BOOTSTART        = 0x5124 @ 3 ; [B3] Function 6 (boot start): start the boot program when UU = 10H
+RDSTARTBOOT      = 0x512A @ 3 ; [B3] function 8FH
+RDOPEN           = 0x516E @ 3 ; [B3] function 0FH
+FCBFILL          = 0x5176 @ 3 ; [B3] Fill the FCB from the directory entry and count the open file
+RDWORK           = 0x51BA @ 3 ; [B3] HL -> work area of drive A (RDSKS1 for S1:, RDSKS2 for S2:)
+RDFINDFILE       = 0x51C8 @ 3 ; [B3] Name from the FCB at DE -> FC17H, select the drive, search the directory: HL = entry
+RDFINDSEL        = 0x51CC @ 3 ; [B3] Select the drive, then search the directory (RDSEARCH)
+RDSEARCH         = 0x51D0 @ 3 ; [B3] Search the directory for the name at FC17H
+RDNOTFOUND       = 0x521C @ 3 ; [B3] Return "not found": CY, A = 1
+GETFNAME         = 0x5220 @ 3 ; [B3] FCB name (DE+9, 11 bytes) -> FC17H (a leading E5H is stored as 05H); map the drive
+COPYFNAME        = 0x522F @ 3 ; [B3] Copy an 11-character file name from HL to DE
+DIRFIRST         = 0x524C @ 3 ; [B3] Start the directory search at the entry after FC22H
+DIRENTRY         = 0x5256 @ 3 ; [B3] Get the address of directory entry A (16 entries per 512-byte sector) -> HL
+CMPFNAME         = 0x5285 @ 3 ; [B3] Compare B bytes at HL with the name at FC17H: Z = equal
+CMPB3            = 0x5288 @ 3 ; [B3] Compare B bytes at (DE) with (HL): Z = equal
+DIRNEXT          = 0x5291 @ 3 ; [B3] Advance to the next directory entry (mapping the next sector): CY = end
+DIRSECT          = 0x52B4 @ 3 ; [B3] Get the address of directory sector C (work +10H/+11H = first) -> HL
+RDDRVNUM         = 0x52D0 @ 3 ; [B3] Get the drive number (FC48H, or FC49H for drive 1) (unreferenced)
+RDCREATE         = 0x52DA @ 3 ; [B3] function 16H
+FATFREE          = 0x5374 @ 3 ; [B3] Free the cluster chain starting at A (FAT at DE) and recompute the FAT checksum
+FATFREEL         = 0x53A4 @ 3 ; [B3] Free the FAT chain starting at cluster L
+FATGET           = 0x53A7 @ 3 ; [B3] Read FAT entry A (table at DE) -> A
+FATSET           = 0x53AE @ 3 ; [B3] Write FAT entry A (table at DE) := C
+ADDADE           = 0x53B7 @ 3 ; [B3] DE := DE + A
+RDCLOSE          = 0x53BD @ 3 ; [B3] function 10H
+RDCLOSECNT       = 0x5456 @ 3 ; [B3] Count the close: one open file less (work +7), A (status) is preserved
+RDCLOSELOST      = 0x5468 @ 3 ; [B3] Entry lost: forget the FAT and directory pointers, A := 2
+RDCLOSEALL       = 0x547E @ 3 ; [B3] Close with count FFH (unreferenced)
+RDFATADR         = 0x548A @ 3 ; [B3] Get the FAT address of the current drive (work +2/+3) -> HL: Z = none
+RDDELETE         = 0x5499 @ 3 ; [B3] function 13H
+RDDRVPARM        = 0x54E4 @ 3 ; [B3] Get the drive parameters: A, B, DE, C from the work area at IX (unreferenced)
+RDGETLEN         = 0x54F4 @ 3 ; [B3] function 23H
+RDRENAME         = 0x552E @ 3 ; [B3] function 17H
+RDSFIRST         = 0x55AA @ 3 ; [B3] function 11H
+RDSFOUND         = 0x55B1 @ 3 ; [B3] Common end of SEARCH FIRST / NEXT: copy the entry found to the DMA address
+RDSNOMORE        = 0x55D1 @ 3 ; [B3] SEARCH NEXT after the end: A = 5 (no more)
+RDSNOMATCH       = 0x55D3 @ 3 ; [B3] Leave a search without a match: FCB+2DH := FFH, A kept
+RDSNEXT          = 0x55DA @ 3 ; [B3] Function 12H
+RDSETATTR        = 0x55FB @ 3 ; [B3] function 1EH
+RDSEQRD          = 0x5636 @ 3 ; [B3] function 14H
+RDSEQADV         = 0x564A @ 3 ; [B3] Advance the record pointer of the FCB after a sequential transfer
+RDSEQWR          = 0x5663 @ 3 ; [B3] Function 15H
+RDREAD           = 0x567F @ 3 ; [B3] Read records from the RAM-disk file (RDSEQRD)
+RDXFER           = 0x56DF @ 3 ; [B3] Cluster engine behind SEQUENTIAL READ/WRITE
+RDXFERTAIL       = 0x572A @ 3 ; [B3] Transfer the partial last sector, then finish the read
+RDXFEREND        = 0x5732 @ 3 ; [B3] Finish a read: pad the last record, check the count, update the FCB
+RDSAVECLUST      = 0x576A @ 3 ; [B3] Store the current and the previous cluster in the FCB, then return
+RDRETRECORD      = 0x577C @ 3 ; [B3] Return the number of the last record done
+RDEOF            = 0x578E @ 3 ; [B3] End of file: status 9 in FC3BH, nothing done
+RDNOCLUSTER      = 0x5794 @ 3 ; [B3] No free cluster: status 0CH in FC3BH, nothing done
+RDCHAINSHORT     = 0x579A @ 3 ; [B3] Cluster chain too short: status 0AH in FC3BH, nothing done
+RDREADONLY       = 0x57A3 @ 3 ; [B3] Read-only file: status 4 in FC3BH
+RDZEROCOUNT      = 0x57A9 @ 3 ; [B3] Zero byte count: status 0BH in FC3BH
+RDWRITE          = 0x57AE @ 3 ; [B3] Write records to a RAM-disk file (RDWRITE)
+RDSETUP          = 0x58D3 @ 3 ; [B3] Save the registers, compute position / cluster / sector for the FCB record pointer
+CLUSTFIND        = 0x596A @ 3 ; [B3] Follow the FAT chain to the cluster holding the position (C: past the end)
+CLUSTNEXT        = 0x5987 @ 3 ; [B3] Follow the FAT chain one cluster from L (BC = 0: none)
+XFERSPLIT        = 0x59A8 @ 3 ; [B3] Split a transfer at the sector boundary (FC34H = offset in the sector)
+RECPOS           = 0x59E2 @ 3 ; [B3] Convert the FCB record number (FCB+30H..32H, 128-byte units) to a position DE:BC
+INC32            = 0x59FC @ 3 ; [B3] Increment the 32-bit position DE:HL unless Z
+DIV16            = 0x5A05 @ 3 ; [B3] Divide BC by DE
+DIV16HL          = 0x5A08 @ 3 ; [B3] Divide HL:BC by DE: BC = quotient, HL = remainder
+MUL16X           = 0x5A27 @ 3 ; [B3] BC * DE -> HL:BC (low word in BC)
+MUL16ADD         = 0x5A2A @ 3 ; [B3] Multiply BC by DE and add HL (MUL16X tail)
+CLUST2SECT       = 0x5A3E @ 3 ; [B3] Convert cluster HL, sector A to a logical sector (data start: media block +0BH)
+XFERINIT         = 0x5A57 @ 3 ; [B3] Initialise a transfer: clear the sector offset, copy the record count
+CLUSTSTART       = 0x5A6E @ 3 ; [B3] Find the cluster and sector of the current position for a transfer
+SECTFLUSH        = 0x5AB3 @ 3 ; [B3] Write the sector buffer back (FC10H bytes, SECTMAP) if it holds data
+SECTLOAD         = 0x5AC8 @ 3 ; [B3] Load the next sector into the buffer (FC10H bytes)
+SECTMAP          = 0x5AE4 @ 3 ; [B3] Map the current sector: FC50H := A (direction), HL -> it in the RAM-disk bank
+CLUSTALLOC       = 0x5B30 @ 3 ; [B3] Append a free cluster to the chain and update the FAT checksum
+FATFINDFREE      = 0x5B37 @ 3 ; [B3] Find a free cluster in the FAT (FATLINK links it)
+FATLINK          = 0x5B80 @ 3 ; [B3] Link cluster L into the chain after the found free one
+FATSUM           = 0x5BD3 @ 3 ; [B3] Recompute the FAT checksum of the current drive (registers preserved)
+CALLH_B3         = 0x5BF4 @ 3 ; [B3] (01C6H) Run LH5803 (PC-1500 mode) code (CALLH)
+CALLHGO          = 0x5C06 @ 3 ; [B3] Run the LH5803 with the register image and mode already set
+CPUSWITCH        = 0x5C17 @ 3 ; [B3] Hand over to the LH5803 and wait until it switches back
+ZSERVICE         = 0x5C37 @ 3 ; [B3] Run a Z-80 routine for the LH5803
+ZCALLRET         = 0x5C54 @ 3 ; [B3]
+CALLHAGAIN       = 0x5C77 @ 3 ; [B3] Resume the LH5803 after a service: F003H := 0 (5C7EH: FFH)
+CALLHBUSY        = 0x5C7E @ 3 ; [B3] Fresh CALLH call: F003H := FFH, then run the LH5803
+ZSVCFUNC         = 0x5C82 @ 3 ; [B3] Service request with b6 set: only F000H = 43H is handled
+ZSVCEVAL         = 0x5CC1 @ 3 ; [B3] Evaluate an expression for the LH-5803 side (EXPRESS)
+ZREGSOUT         = 0x5CC5 @ 3 ; [B3] Load the registers from the CALLH block (F000H b4 set)
+JPSTACK          = 0x5CE6 @ 3 ; [B3] Jump to the address pushed last (RET)
+INT150_B3        = 0x5CE7 @ 3 ; [B3] (01CCH) A PC-1500 peripheral interrupt (port 34H b2)
+LHSERVICE        = 0x5CEE @ 3 ; [B3] Run CALLH in mode A, with the F000H..F003H block and the mask saved
+PWROFF_B3        = 0x5D12 @ 3 ; [B3] Power-off step on the LH5803 side
+FUNC_B3          = 0x5D1D @ 3 ; [B3] PC-1500 arithmetic through the LH5803 ROM
+LHCALLDE         = 0x5D20 @ 3 ; [B3] Call an LH-5803 routine with the registers from DE
+LHCALL           = 0x5D25 @ 3 ; [B3] Call LH-5803 routine HL with A and DE passed (CALLH mode 30H): CY = error
+CMPNUM_B3        = 0x5D3F @ 3 ; [B3] Compare two numbers through the LH5803 (CMPNUM, routine D0D2H)
+CMPSTR_B3        = 0x5D47 @ 3 ; [B3] Compare two strings through the LH5803 (CMPSTR, routine D0F9H); as CMPNUM
+OPPOWER_B3       = 0x5D4C @ 3 ; [B3] Power through the LH5803 (OPPOWER, routine F89CH); CY = error
+USCNVL_B3        = 0x5D56 @ 3 ; [B3] USING conversion through the LH5803 (USCNVL)
+NMI150           = 0x5D6D @ 3 ; [B3] NMI: the LH5803 wrote into the PC-1500 display RAM (slot 4048H)
+DSP1500          = 0x5D78 @ 3 ; [B3] Copy a changed PC-1500 display byte to the LCD
+DSP1500PG        = 0x5DCB @ 3 ; [B3] Write D at column command E in LCD page DSPLPTR + B
+LCDOUTE          = 0x5DDE @ 3 ; [B3] Output E to the HD61202 data port C+2 when it is ready
+SYM1500          = 0x5DE8 @ 3 ; [B3] Write the PC-1500 status symbol byte to the last LCD column
+FOTOK1500_B3     = 0x5DF3 @ 3 ; [B3] Look up a token in the PC-1500 peripheral tables (FOTOK1500, A = 0)
+TOK1500_B3       = 0x5DF6 @ 3 ; [B3] Look up a token in the PC-1500 peripheral tables (TOK1500, A = 1)
+EXCOMM1500_B3    = 0x5E1D @ 3 ; [B3] (01ABH) Execute a PC-1500 command token in the LH5803 ROM (EXCOMM1500)
+EXC1500          = 0x5E20 @ 3 ; [B3] Run the LH5803 command routine BC, with the special tokens handled
+EXC1500E4E7      = 0x5E83 @ 3 ; [B3] Execute PC-1500 routine E4E7H (unreferenced)
+EXC1500E4EA      = 0x5E88 @ 3 ; [B3] Execute PC-1500 routine E4EAH (unreferenced)
+RSLT150_B3       = 0x5E8D @ 3 ; [B3] (01A2H) Call LH5803 routine FB9DH (RSLT150)
+BOUT_B3          = 0x5E96 @ 3 ; [B3] (01B4H) Output a tone sequence (BOUT)
+SOUT_B3          = 0x5EB9 @ 3 ; [B3] (01B7H) Output a tone (SOUT)
+SNDDELAY         = 0x5EF7 @ 3 ; [B3] Delay loop of H iterations for SOUT
+BONOFF_B3        = 0x5EFE @ 3 ; [B3] Set the BEEP line from the BEEP OFF flag (BONOFF)
+SWAIT_B3         = 0x5F12 @ 3 ; [B3] (01BAH) Wait BC ticks of 1/64 s (SWAIT)
+BON_B3           = 0x5F31 @ 3 ; [B3] Switch BEEP on (BON): F86BH b0 := 0, then as BUZON
+BUZON_B3         = 0x5F39 @ 3 ; [B3] Speaker line and BEEP on (BUZON); BONOFF then sets b6 from F86BH b0
+COMFILE          = 0x5F41 @ 3 ; [B3] FILE functions for COM: / COM1: / COM2: (DEVNAME >= 4)
+COMOPEN          = 0x5F71 @ 3 ; [B3] FILE 0FH / 16H open and create for COM: / COM1: / COM2:
+COMCLOSE         = 0x5FF8 @ 3 ; [B3] FILE 10H close for COM:
+COMREAD          = 0x6012 @ 3 ; [B3] FILE 14H read one 256-byte record from COM:
+COMATEOF         = 0x60A7 @ 3 ; [B3] Already at the end of the file: A = 4
+COMGETC          = 0x60AA @ 3 ; [B3] Read one byte from COM (IOCS 04H); IX, DE, BC preserved
+COMRDEND         = 0x60B8 @ 3 ; [B3] Record end of COMREAD: stops the remote sender, success exit
+COMRDOK          = 0x60C6 @ 3 ; [B3] Success exit: mark the transfer done, A = 0
+COMEBUSY         = 0x60CD @ 3 ; [B3] Error 144 exit of COMOPEN
+COMEMODE         = 0x60D1 @ 3 ; [B3] Error 158 exit of COMOPEN (APPEND, unsupported function)
+COMERX           = 0x60D5 @ 3 ; [B3] Receive error exit: error 142, or break without an error
+COMETX           = 0x60E0 @ 3 ; [B3] Transmit error exit: error 143, or break without an error
+COMWRITE         = 0x60FD @ 3 ; [B3] FILE function 15H: write one record to COM: (COMWRITE)
+DEC24IX          = 0x61A3 @ 3 ; [B3] Decrement the 24-bit count at IX+0EH..10H
+COMEOF           = 0x61BE @ 3 ; [B3] End of the file reached: FCB EOF flag := 1, success exit
+CALLCMD_B3       = 0x61C7 @ 3 ; [B3] Basic command CALL [#bank,] addr [,var]
+CALLGO           = 0x61E1 @ 3 ; [B3] Calls the machine code of CALL and stores its result
+CALLSTORE        = 0x6210 @ 3 ; [B3] Assigns the result of CALL to the variable
+CALLEND          = 0x6225 @ 3 ; [B3] End of the CALL statement: checks the text after the arguments
+CALLNUMRES       = 0x622C @ 3 ; [B3] Numeric result: type B2H (integer?) with the value in DE
+CALLCMDVAR       = 0x6230 @ 3 ; [B3] ",var": parse the variable, remember its address and kind
+OUTCMD_B3        = 0x6272 @ 3 ; [B3] Basic command OUT port, byte [,byte ...]
+POPERR19         = 0x6292 @ 3 ; [B3] Shared error exits: 19 (out of range), 1 (syntax)
+RETERR19         = 0x6293 @ 3 ; [B3] Error exit: error 19 (out of range)
+RETERR1          = 0x6297 @ 3 ; [B3] Error exit: error 1 (syntax)
+RETERRCY         = 0x6299 @ 3 ; [B3] Error exit: CY := 1, error number in A
+POKECMD_B3       = 0x629B @ 3 ; [B3] Basic command POKE [#bank,] addr, byte [,byte ...]
+POPBCRET         = 0x62D4 @ 3 ; [B3] Error return that drops one saved register pair
+GETBANKOPT       = 0x62DD @ 3 ; [B3] Optional "#bank," (0..7) -> C
+GETNUMW          = 0x6304 @ 3 ; [B3] Numeric expression -> DE (binary); C with A = 11H (string) / 13H (range)
+CHKBYTE          = 0x6312 @ 3 ; [B3] DE < 256 -> A = E; else C, A = 13H
+NUM2BIN          = 0x631A @ 3 ; [B3] Convert the number in XX to binary (CY and A = 11H: a string)
+HEXNUM_B3        = 0x632C @ 3 ; [B3] (0205H) Convert a "&hhhh" constant to DE (HEXNUM)
+HEXPARSE         = 0x6338 @ 3 ; [B3] Convert hex digits at HL to a value -> DE (A = 13H for errors)
+HEXLOOP          = 0x6343 @ 3 ; [B3] Accumulate hex digits from (DE) into HL: CY = overflow
+HEXDIGIT         = 0x6358 @ 3 ; [B3] Convert hex digit A to its value: CY = not a hex digit
+HEXKANJI         = 0x636C @ 3 ; [B3] "&K": row and cell as decimal digits (BCD), converted to the JIS code
+BCD2ASCK         = 0x637E @ 3 ; [B3] Convert packed BCD A to binary + 20H (kanji row / cell code)
+HEXJIS           = 0x638E @ 3 ; [B3] "&J": JIS code in hex
+JISCONV          = 0x6393 @ 3 ; [B3] Converts the JIS code in DE with COM IOCS 20H
+SUSING2_B3       = 0x639B @ 3 ; [B3] (006DH) Parse a USING format through the LH5803 ROM (SUSING2)
+USGSTRYY         = 0x63DA @ 3 ; [B3] USCNVL 1: formatted number text -> YY (FA10H), terminated with 0; C (A = 24H) if none
+COMRXB           = 0x63F8 @ 3 ; [B3] COM1 receive path of COMRXINT (F14EH b6 = 0)
+COMRXSTORE0      = 0x6407 @ 3 ; [B3] Stores the byte C only when the modem-line condition is met (COM1)
+COMRXXON1        = 0x6417 @ 3 ; [B3] COM1 XON / XOFF characters (below 14H, F131H b6 = X-control)
+COMRXERR         = 0x6440 @ 3 ; [B3] Receive error: collects the error bits in F150H, drops the byte
+COMRXXON         = 0x645F @ 3 ; [B3] COM2 XON / XOFF characters (below 14H, F134H b6 = X-control)
+COMRXINT         = 0x6488 @ 3 ; [B3] Serial receive interrupt (cause b0) for the TC8576 (ports 20H..23H)
+COMRXPUT         = 0x64A2 @ 3 ; [B3] Puts the byte C into the ring buffer, sends XOFF when nearly full
+COMRXFULL        = 0x6512 @ 3 ; [B3] Buffer full: the byte is lost, F150H b2 := 1 (overrun)
+EXROMAWK_B3      = 0x6518 @ 3 ; [B3] (0056H) Resize the work area 0AH (EXROMAWK)
+WKALLOC          = 0x651A @ 3 ; [B3] Resizes the work area C of the pointer table PTRTAB
+WKRESIZE         = 0x653B @ 3 ; [B3] Resize the work area of module C (pointer table PTRTAB, entry C)
+VARPTRADJ        = 0x65E8 @ 3 ; [B3] Move VARPTR / VARPTRL up by H pages
+FREEMEM          = 0x65F8 @ 3 ; [B3] Get the free memory between the program end and the variables
+MOVEUP           = 0x661B @ 3 ; [B3] Move a memory block up (logical addresses), 256 bytes at a time via INBUF
+MOVE256UP        = 0x6648 @ 3 ; [B3] Move up to 256 bytes at logical address HL up (via INBUF)
+MOVEDOWN         = 0x6674 @ 3 ; [B3] Move a memory block down (logical addresses), 256 bytes at a time
+POP2RET          = 0x6692 @ 3 ; [B3] Return that drops two saved register pairs
+MOVE256DN        = 0x6695 @ 3 ; [B3] Move up to 256 bytes at logical address HL down (via F31CH)
+PTRTABADJ        = 0x66C1 @ 3 ; [B3] Add DE to the pointers of PTRTAB from entry C to 10H
+WKMOVE           = 0x66DD @ 3 ; [B3] Move the work areas above entry IX (from FCBPTR) by the size change
+SSLOTMP_B3       = 0x670A @ 3 ; [B3] (003BH) Set the system addresses of the memory / program modules (SSLOTMP)
+SMAPPAIR         = 0x6898 @ 3 ; [B3] Map a RAM module pair of slot C (bank 8000H)
+SMAPPROG         = 0x68D7 @ 3 ; [B3] Compute the program area start page for A banks (limit B) -> IX
+SMAPTEST         = 0x68E8 @ 3 ; [B3] Measure the RAM in bank A from B800H down (MEMORYCHK, 8 steps of 800H)
+SLOTSTF0         = 0x6904 @ 3 ; [B3] SLOTST, Z if the block is plain RAM (F0H)
+SLOTSTRAM        = 0x690C @ 3 ; [B3] Test for a plain RAM block (SLOTST = F0H): Z = yes
+SLOTST_B3        = 0x6914 @ 3 ; [B3] (00E8H) Classify the memory block at bank A / block IX (SLOTST)
+SMAPS0           = 0x6954 @ 3 ; [B3] The block becomes (part of) the S0 program area
+SMAPMOD          = 0x6981 @ 3 ; [B3] Enter a module block in the TITLE table
+SMAPEND          = 0x6A18 @ 3 ; [B3] Remember the highest block end (F3BDH/F3BEH)
+APOTST_B3        = 0x6A2D @ 3 ; [B3] (002BH) Test whether automatic power-on is possible (APOTST)
+APORESTORE       = 0x6AA0 @ 3 ; [B3] Restore the slot descriptors and ADTBL from the copy at IX
+APORESTEP        = 0x6AB3 @ 3 ; [B3] Restore the EPROM descriptors (S1EPROM, 12 bytes) from the copy at IX
+CMPBDEHL         = 0x6ABF @ 3 ; [B3] Compare B bytes at DE and HL: Z = equal
+SETPRSLOT_B3     = 0x6AC8 @ 3 ; [B3] (003EH) Set the system addresses F050H-F05BH (SETPRSLOT)
+PRSLOTROM        = 0x6B10 @ 3 ; [B3] Set up the EPROM descriptor of slot A for a ROM block at IX
+PRSLOTRAM        = 0x6B52 @ 3 ; [B3] Test a RAM block in slot C for a module header (SLOTST = F1H): Z = yes
+RSTEXT1_B3       = 0x6BAF @ 3 ; [B3] (0315H) Reset extension 1: dummy display, print, key and COM hooks
+DUMMYVEC         = 0x6BCB @ 3 ; [B3] Default vector: drop the return address and return to the caller's caller
+RSTEXT2_B3       = 0x6BD0 @ 3 ; [B3] (0318H) Reset extension 2: compare the memory configuration (RSTEXT2)
+RSTEXT3_B3       = 0x6BF0 @ 3 ; [B3] (031BH) Reset extension 3: releases work areas of absent modules
+WKRELEASE        = 0x6BFA @ 3 ; [B3] Release the work areas of the modules whose bit is clear in A (B from C)
+RSTEXT4_B3       = 0x6C0B @ 3 ; [B3] (031EH) Reset extension 4: record the ROM modules in slot 1 / 2 (RSTEXT4)
+MODSIG           = 0x6C7C @ 3 ; [B3] Store the signature of the block at IX (page, sum of the first byte of 8 pages) at IY
+SHOWNUM          = 0x6C94 @ 3 ; [B3]
+PRT2DIG          = 0x6CDB @ 3 ; [B3] Print A (0-99) as two digits, the tens as a blank if zero
+POWERCMD_B3      = 0x6CFB @ 3 ; [B3] (005CH) Basic command POWER (POWERCMD)
+WAKESLET_B3      = 0x6D56 @ 3 ; [B3] (0044H) Basic command WAKE$(n) = "..." (WAKESLET)
+WAKEERR11        = 0x6EAB @ 3 ; [B3] Report error 11H (WAKE$)
+WAKEERR13        = 0x6EAF @ 3 ; [B3] Report error 13H (WAKE$)
+WAKEERR17        = 0x6EB3 @ 3 ; [B3] Reports error 23: bad time text (WAKE$)
+WAKEERR          = 0x6EB7 @ 3 ; [B3] Common error exit of WAKE$: CY := 1, error number in A
+WAKEFLD          = 0x6EB9 @ 3 ; [B3] "/dd" field -> BCD in A ('?' = F / not set)
+WAKEDIGIT        = 0x6EE7 @ 3 ; [B3] Get the next WAKE$ digit from (HL) ('?' = not set, Z at the end DE)
+CMPHLDE3         = 0x6F00 @ 3 ; [B3] Compare HL with DE (HL preserved)
+WAKECHAR         = 0x6F06 @ 3 ; [B3] Get the next WAKE$ character, skipping character B if present
+SKIPCHAR         = 0x6F0E @ 3 ; [B3] Skip character B at (HL) if present (Z)
+GETBIT01         = 0x6F14 @ 3 ; [B3] Expression -> 0 or 1 (C with 13H / 11H otherwise)
+GETBIT01X        = 0x6F19 @ 3 ; [B3] Evaluate an expression that must be 0 or 1 (EXPREX)
+BIT01CHK         = 0x6F1C @ 3 ; [B3] Converts the expression result to A, it must be 0 or 1
+WAKES_B3         = 0x6F3C @ 3 ; [B3] (0041H) Basic function WAKE$(n): the wake-up settings as text (WAKES)
+FMTBCDSL         = 0x6FE5 @ 3 ; [B3] "/" and packed BCD (DE) as two digits at HL
+STRADD           = 0x6FFF @ 3 ; [B3] Append the 0-terminated text at HL (max 32) to the string buffer; C (0FH) if full
+STRRESULT        = 0x701F @ 3 ; [B3] Make XX the string descriptor of the buffer text A..STRBUFP
+FILENUMFCB       = 0x7031 @ 3 ; [B3] Get the FCB of the file number in XX -> HL: C (A = 99H) if not open
+EOF_B3           = 0x7054 @ 3 ; [B3] (00FAH) Basic function EOF(n)
+EOFERRDEV        = 0x708A @ 3 ; [B3] Error 158 exit of EOF, LOF and LOC: restores IX (device file)
+LOF_B3           = 0x70B4 @ 3 ; [B3] (00F7H) Basic function LOF(n)
+LOC_B3           = 0x70EC @ 3 ; [B3] (00F4H) Basic function LOC(n)
+DW2NUM           = 0x710B @ 3 ; [B3] Convert the 32-bit value D:E:B:C to a number in XX
+DSKF_B3          = 0x713C @ 3 ; [B3] (00FDH) Basic function DSKF("dev:")
+JAPAN01F0_B3     = 0x7193 @ 3 ; [B3] (01F0H) Kanji input front end (JAPAN01F0)
+KJTOGGLE         = 0x71B4 @ 3 ; [B3] Function 5: toggle the kana state or the conversion step
+KJSHOWLIST       = 0x71FA @ 3 ; [B3] Show the kanji candidate list of the current reading
+KJKEY            = 0x720E @ 3 ; [B3] Function 2: the down key or another key during the conversion
+KJKEYSHIFT       = 0x721E @ 3 ; [B3] Handles the key E with the SHIFT state in bit 0
+KJREFRESH        = 0x7285 @ 3 ; [B3] Shows the page of candidates again, state := 2
+KJDONE           = 0x7293 @ 3 ; [B3] Returns A = 0: key used up
+KJSETLIST        = 0x72BB @ 3 ; [B3] Make the code DE the only code of the list at FD2AH, state := 1
+KJSETSTATE       = 0x72C5 @ 3 ; [B3] State := A, FDFCH := A + 1
+KJLOOKUP         = 0x72CD @ 3 ; [B3] Look up the reading at DE in the JAPAN ROM dictionary -> first candidate
+KJLOOKUPV        = 0x7307 @ 3 ; [B3] Entry of KJLOOKUP from the vector at 7F89H: DE := DE - 1 first
+KJKEYCOD         = 0x730A @ 3 ; [B3] Key in state 1 that is not a code entry (called from KJKEY)
+KJCOLLECT        = 0x7323 @ 3 ; [B3] Collect the codes of the reading at FD01H into the candidate buffer FD2AH
+KJKANA2          = 0x7359 @ 3 ; [B3] Convert kana L (row 25H) from JIS to SJIS
+KJSHOW           = 0x7362 @ 3 ; [B3] Show the candidate list at FD2AH on the screen
+KJSVC1           = 0x7368 @ 3 ; [B3] Editor service 1 (OVLSAVEA) through JAPAN0309
+KJSVC2           = 0x736D @ 3 ; [B3] Editor service 2 (OVLREST2) through JAPAN0309
+KJSVC3           = 0x7372 @ 3 ; [B3] Editor service 3 (CSRSHAPE2) through JAPAN0309
+KJSVC5           = 0x7377 @ 3 ; [B3] Editor service 5 (MARKSPAN) through JAPAN0309
+KJNEXT           = 0x737C @ 3 ; [B3] Function 3: the up key, previous page of candidates
+KJFIX            = 0x73A6 @ 3 ; [B3] Function 8: space key, convert / accept
+KJSELECT         = 0x73C4 @ 3 ; [B3] Function 6: choose candidate number B of the page shown
+KJCANCEL         = 0x7415 @ 3 ; [B3] Function 9: backspace during the conversion
+KJCLEAR          = 0x7430 @ 3 ; [B3] Function 7: cancel the conversion
+KJCODE           = 0x744B @ 3 ; [B3] Function 4: redraw the current page of candidates (state 2 only)
+KJKEYOK          = 0x7457 @ 3 ; [B3] Function 1: is key B handled by the conversion
+KJINIT           = 0x749E @ 3 ; [B3] Function 0: enable the conversion
+KJENABLED        = 0x74B4 @ 3 ; [B3] Get the kana / kanji mode (FDF5H): Z = off
+KJMODE2          = 0x74B9 @ 3 ; [B3] Test for kanji mode 2 (FDF5H = 2): Z = yes
+KJSTATE          = 0x74BF @ 3 ; [B3] Get the conversion state: A = FD00H, D = state - 1
+KJHEX4           = 0x74C5 @ 3 ; [B3] Four hex digits at DE+1.. -> JIS code, converted to SJIS (JIS2SJIS)
+KJHEXDIG         = 0x74E7 @ 3 ; [B3] Get the next hex digit from (DE+1) -> A ('a'-'f' accepted)
+KJMSG            = 0x7508 @ 3 ; [B3] Show prompt message A of the JAPAN ROM
+KJPAGE0          = 0x7527 @ 3 ; [B3] Show the first page of candidates
+KJPAGEFWD        = 0x752A @ 3 ; [B3] Show the next page of candidates (6 per page, wrapping)
+KJSETPAGE        = 0x7535 @ 3 ; [B3] Sets the page start FD63H to A and shows the page
+KJPAGEBACK       = 0x753A @ 3 ; [B3] Show the previous page of candidates
+DIV8             = 0x7550 @ 3 ; [B3] L / C -> L quotient, H remainder
+KJPAGESHOW       = 0x755E @ 3 ; [B3] Convert the reading and show the current page of candidates
+KJCONVERT        = 0x7594 @ 3 ; [B3] Convert the reading at FD01H to candidates (JAPAN ROM dictionary)
+KJROMAN          = 0x77B0 @ 3 ; [B3] Match a romaji input character against the kana table
+KJROMAN2         = 0x77FA @ 3 ; [B3] Build the candidate display for the romaji input
+KJPUTCODE        = 0x7820 @ 3 ; [B3] Store a candidate code DE (with a leading blank) at IY, IY += 3
+KJKANATAB        = 0x7831 @ 3 ; [B3] Find E in the kana pair table at HL (50 entries): Z = found
+KJKANA3          = 0x7849 @ 3 ; [B3] Mark candidate A as used (bit set FD47H)
+KJKANA4          = 0x7860 @ 3 ; [B3] Select candidate A of the current page
+KJBITS3          = 0x78A4 @ 3 ; [B3] Test bit D of the bit set at HL: NZ = set
+KJBITS2          = 0x78A9 @ 3 ; [B3] Set bit D of the bit set at HL
+KJBITS1          = 0x78AF @ 3 ; [B3] Clear bit D of the bit set at HL
+KJBIT            = 0x78B6 @ 3 ; [B3] Get the byte of bit D in the bit set at HL -> HL, and its mask -> A
+KJBITS6          = 0x78CC @ 3 ; [B3] Mark the current candidate in both bit sets (FD40H, FD47H)
+KJSKIP           = 0x78DC @ 3 ; [B3] Clear the candidate bit sets FD40H / FD47H
+KJCLEARN         = 0x78EB @ 3 ; [B3] Clear BC+1 bytes of the pattern buffer
+JIS2SJIS         = 0x78F3 @ 3 ; [B3]
+SJIS2JIS         = 0x7921 @ 3 ; [B3] Convert Shift-JIS code DE to JIS row / cell
+KJDAKUTEN        = 0x795A @ 3 ; [B3] Apply a voicing mark (dakuten) to the kana at IX
+KJLOW6           = 0x7980 @ 3 ; [B3] Get the low 6 bits of (HL)
+KJNEXTE          = 0x7984 @ 3 ; [B3] E := A + 1 and get the high 2 bits of (HL)
+KJHIGH2          = 0x7988 @ 3 ; [B3] Get the high 2 bits of (HL)
+KJTABWORD        = 0x798E @ 3 ; [B3] Get table word A-20H at IX -> DE (IX advanced)
+KJDEDUP          = 0x79A6 @ 3 ; [B3] Remove duplicate candidates from the list at FD2AH
+KJREMEMBERHL     = 0x79A9 @ 3 ; [B3] Remembers the kanji at (HL) in the recent-use table
+KJREMEMBER       = 0x79B3 @ 3 ; [B3] Remembers the Shift-JIS code DE in the recent-use table
+KJDICT           = 0x7A24 @ 3 ; [B3] Look up the dictionary entry of the current reading
+KJNEWREADING     = 0x7A2A @ 3 ; [B3] Starts a new reading: FD01H := 82H, FD02H..FD29H := 0
+KJNEXTREADING    = 0x7A36 @ 3 ; [B3] Steps the reading at FD01H to the next kana string ?
+KJDICT2          = 0x7A45 @ 3 ; [B3] Advance the dictionary index (limit F1H)
+ANKPAT           = 0x7A5D @ 3 ; [B3] Get the 16-dot pattern of 1-byte character A (slot 4057H, ANKPAT)
+JROMFOUND        = 0x7A94 @ 3 ; [B3] Common success exit of the pattern routines: A = 0, NC
+JROMNOTFOUND     = 0x7AB8 @ 3 ; [B3] Common error exit of the pattern routines: not found, CY
+KANJIPAT         = 0x7ABC @ 3 ; [B3] Gets the 16x16 pattern of Shift-JIS code DE into the buffer HL
+JAPAN0050_B3     = 0x7ACD @ 3 ; [B3] (0050H) Gets the vector data of 1-byte character A into the buffer
+JROMCOPYVEC      = 0x7AF3 @ 3 ; [B3] Copies the vector data of the glyph found, B := byte count
+JAPAN0053_B3     = 0x7B08 @ 3 ; [B3] (0053H) As JAPAN0050 for Shift-JIS code DE (JAPAN0053)
+KJGLYPHADR       = 0x7B17 @ 3 ; [B3] Get the glyph address of SJIS code DE in the JAPAN ROM
+KJROWADR         = 0x7B3A @ 3 ; [B3] Get the address of kanji row D in the JAPAN ROM (table at 8002H)
+KJGROUPADR       = 0x7B4E @ 3 ; [B3] Gets the data offset of the group of cell E, table at HL
+KJCELLADR        = 0x7B62 @ 3 ; [B3] Get the address of kanji cell E in the row table
+KJGLYPHFIND      = 0x7B65 @ 3 ; [B3] Find a glyph in the JAPAN ROM (CY on entry: not available)
+KJNOGLYPH        = 0x7B8A @ 3 ; [B3] Error exit: no glyph, CY
+KJATTR           = 0x7B8C @ 3 ; [B3] Get the attribute record of a glyph and find it
+KJROMWORD        = 0x7BA2 @ 3 ; [B3] Read the ROM word at HL + A (CY on entry: skip)
+KJIDX13          = 0x7BAE @ 3 ; [B3] HL := HL + 13H * (A >> 4)
+KJIDX            = 0x7BBE @ 3 ; [B3] A := A >> 4
+MULDE            = 0x7BC7 @ 3 ; [B3] Multiply BC by DE -> HL
+KJOPEN           = 0x7BDA @ 3 ; [B3] Remember B/HL, map the JAPAN ROM (bank 4) into page 2
+KJUSERCHR        = 0x7BEA @ 3 ; [B3] Get the glyph address of a user-defined character (RAM)
+KJUSERCHK        = 0x7C06 @ 3 ; [B3] Test for a user-defined character (the code at FD67H)
+KJUSERCHK2       = 0x7C0A @ 3 ; [B3] Test for a user-defined character (JIS 0E21H..): HL -> its pattern (F042H); C = no
+KFONTDEC         = 0x7C2A @ 3 ; [B3] Expands a vector glyph into the 16x16 bitmap at FD69H
+KFSEGNEXT        = 0x7CF6 @ 3 ; [B3] Advance to the next stroke segment of a vector glyph
+KFSEG1           = 0x7D07 @ 3 ; [B3] Draw stroke segment type 1
+KFSEG2           = 0x7D1D @ 3 ; [B3] Draw stroke segment type 2
+KFSEG3           = 0x7D3B @ 3 ; [B3] Draw stroke segment type 3
+KFSEG4           = 0x7D5B @ 3 ; [B3] Draw stroke segment type 4
+KFSEG5           = 0x7D7B @ 3 ; [B3] Draw stroke segment type 5
+KFSEG6           = 0x7DA7 @ 3 ; [B3] Draw stroke segment type 6
+KFSEG7           = 0x7DD3 @ 3 ; [B3] Draw stroke segment type 7
+KFSEG8           = 0x7E07 @ 3 ; [B3] Draw stroke segment type 8
+KFSTEPA          = 0x7E3B @ 3 ; [B3] HL := HL + 10H (next pattern row)
+KFSTEPB          = 0x7E40 @ 3 ; [B3] HL := HL - 10H (previous pattern row)
+KFPLOT           = 0x7E47 @ 3 ; [B3] Plot a stroke point (difference D - B)
+KFPLOT2          = 0x7E6E @ 3 ; [B3] Plot a stroke point (difference E - C)
+KFPLOT3          = 0x7E72 @ 3 ; [B3] Plot a stroke point (both differences)
+KFWIDTH          = 0x7E87 @ 3 ; [B3] Get the width of a vector glyph
+JROMMAP          = 0x7F09 @ 3 ; [B3] Save the page-2 bank (FD62H) and map bank 4 (JAPAN ROM)
+JROMMAP4         = 0x7F0F @ 3 ; [B3] Maps bank 4 (JAPAN ROM) into page 2
+PG2BANK          = 0x7F11 @ 3 ; [B3] Select bank A in page 2
+JROMUNMAP        = 0x7F16 @ 3 ; [B3] Restore the page-2 bank saved at FD62H
+PG2READ          = 0x7F1B @ 3 ; [B3] Get the bank of page 2 -> A
+USGCNT_B3        = 0x7F20 @ 3 ; [B3] (005FH) Format the number for PRINT USING through USGSTRYY (USGCNT)
+BANKCPYNZ        = 0x7F6C @ 3 ; [B3] BANKCPY unless C = 0
+JRDW8000         = 0x7F9B @ 3 ; [B3] Read the word at 8000H of the JAPAN ROM -> DE
+JRCOPY           = 0x7FA4 @ 3 ; [B3] Copy BC bytes from the JAPAN ROM, then 7 more after a skipped byte
+JRCOPYX          = 0x7FB0 @ 3 ; [B3] Copy BC bytes from the ROM selected by FDF6H
+JRDWHL           = 0x7FBA @ 3 ; [B3] Read the ROM word at HL -> HL
+JRDBDW           = 0x7FC3 @ 3 ; [B3] Read the ROM byte and word at HL -> C, DE
+JRSUM            = 0x7FCD @ 3 ; [B3] Add B ROM bytes after HL to IX (carry into C)
+JRDBHL           = 0x7FDB @ 3 ; [B3] Read the ROM byte at HL+1 (JAPAN ROM) -> A
+JRDBHLX          = 0x7FE0 @ 3 ; [B3] Read the ROM byte at HL+1 (ROM selected by FDF6H) -> A
+SET3D02          = 0x7FF1 @ 3 ; [B3] Select the JAPAN ROM (port 3DH := 02H)
+SET3DA           = 0x7FF3 @ 3 ; [B3] Set port 3DH and its mirror := A
+SET3D05          = 0x7FF9 @ 3 ; [B3] Back to the normal ROM selection (port 3DH := 05H)
+T_PRTANK         = 0x8000 @ 6 ; [B6]
+T_PRTDBL         = 0x8003 @ 6 ; [B6]
+T_SETANK         = 0x8006 @ 6 ; [B6]
+T_LWIDTH         = 0x8009 @ 6 ; [B6]
+T_CLS            = 0x800C @ 6 ; [B6]
+T_CRSRSET        = 0x800F @ 6 ; [B6]
+T_BSPCTR         = 0x8012 @ 6 ; [B6]
+T_RVSCHR         = 0x8015 @ 6 ; [B6]
+T_CRSRSTAT       = 0x8018 @ 6 ; [B6]
+T_LINE           = 0x801B @ 6 ; [B6]
+T_BOX            = 0x801E @ 6 ; [B6]
+T_DOTSET         = 0x8021 @ 6 ; [B6]
+T_DOTREAD        = 0x8024 @ 6 ; [B6]
+T_UPSCRL         = 0x8027 @ 6 ; [B6]
+T_DOWNSCRL       = 0x802A @ 6 ; [B6]
+T_CGMODE         = 0x802D @ 6 ; [B6]
+T_CGSET80        = 0x8030 @ 6 ; [B6]
+T_SMBLREAD       = 0x8033 @ 6 ; [B6]
+T_SMBLSET        = 0x8036 @ 6 ; [B6]
+T_INS1LN         = 0x8039 @ 6 ; [B6]
+T_ERS1LN         = 0x803C @ 6 ; [B6]
+T_GCRSRPOS       = 0x803F @ 6 ; [B6]
+T_GCRSRSET       = 0x8042 @ 6 ; [B6]
+T_PRTGPTN        = 0x8045 @ 6 ; [B6]
+T_CPY150LCD      = 0x8048 @ 6 ; [B6]
+T_GPTNREAD       = 0x804B @ 6 ; [B6]
+T_KEYGET         = 0x804E @ 6 ; [B6]
+T_KEYGETR        = 0x8051 @ 6 ; [B6]
+T_BREAKCHK       = 0x8054 @ 6 ; [B6]
+T_CURUDCHK       = 0x8057 @ 6 ; [B6]
+T_KEYDIRECT      = 0x805A @ 6 ; [B6]
+T_KEYSTRB        = 0x805D @ 6 ; [B6]
+T_KEYAUX         = 0x8060 @ 6 ; [B6]
+T_KEYSTATSET     = 0x8063 @ 6 ; [B6]
+T_KEYSTATREAD    = 0x8066 @ 6 ; [B6]
+T_OFFCHK         = 0x8069 @ 6 ; [B6]
+T_KEYGETND       = 0x806C @ 6 ; [B6]
+T_BREAKRESET     = 0x806F @ 6 ; [B6]
+T_TOKSRH         = 0x8072 @ 6 ; [B6]
+T_EXTKEY         = 0x8075 @ 6 ; [B6]
+T_COM            = 0x8081 @ 6 ; [B6]
+T_TIMER          = 0x8084 @ 6 ; [B6]
+T_JAPAN01DB      = 0x8099 @ 6 ; [B6]
+T_CRSRVS         = 0x80AB @ 6 ; [B6]
+T_CGNORM80       = 0x80AE @ 6 ; [B6]
+T_STATSYMGET     = 0x80B1 @ 6 ; [B6]
+T_STATSYMSET     = 0x80B4 @ 6 ; [B6]
+T_KEYSCAN        = 0x80B7 @ 6 ; [B6]
+T_KEYNORM        = 0x80BA @ 6 ; [B6]
+T_OPADD          = 0x80BD @ 6 ; [B6]
+T_OPSUB          = 0x80C0 @ 6 ; [B6]
+T_OPMUL          = 0x80C3 @ 6 ; [B6]
+T_OPDIV          = 0x80C6 @ 6 ; [B6]
+T_OPMOD          = 0x80C9 @ 6 ; [B6]
+T_OPIDIV         = 0x80CC @ 6 ; [B6]
+T_CHRCNV0        = 0x80CF @ 6 ; [B6]
+T_CHRCNV1        = 0x80D2 @ 6 ; [B6]
+T_CHRCNV2        = 0x80D5 @ 6 ; [B6]
+T_INP            = 0x80D8 @ 6 ; [B6] Keyword INP
+T_PEEK           = 0x80DB @ 6 ; [B6] Keyword PEEK
+T_PEEKB          = 0x80DE @ 6 ; [B6] Keyword PEEKB
+T_POINT          = 0x80E1 @ 6 ; [B6] Keyword POINT
+T_CHRS           = 0x80E4 @ 6 ; [B6] Keyword CHR$
+T_HEXS           = 0x80E7 @ 6 ; [B6] Keyword HEX$
+T_JSS            = 0x80EA @ 6 ; [B6] Keyword J$$
+T_KNS            = 0x80ED @ 6 ; [B6] Keyword KN$
+T_INSTR          = 0x80F0 @ 6 ; [B6] Keyword INSTR
+T_KLEN           = 0x80F3 @ 6 ; [B6] Keyword KLEN
+T_KLEFTS         = 0x80F6 @ 6 ; [B6] Keyword KLEFT$
+T_KMIDS          = 0x80F9 @ 6 ; [B6] Keyword KMID$
+T_KRIGHTS        = 0x80FC @ 6 ; [B6] Keyword KRIGHT$
+T_ACNVS          = 0x80FF @ 6 ; [B6] Keyword ACNV$
+T_KCNVS          = 0x8102 @ 6 ; [B6] Keyword KCNV$
+T_ASC            = 0x8105 @ 6 ; [B6] Keyword ASC
+T_ERN            = 0x810E @ 6 ; [B6] Keyword ERN
+T_ERL            = 0x8111 @ 6 ; [B6] Keyword ERL
+T_RXDS           = 0x8114 @ 6 ; [B6] Keyword RXD$
+B3PUTCHR         = 0x8117 @ 6 ; [B6]
+B3PUTCODE        = 0x811A @ 6 ; [B6]
+B3KEYMATRIX      = 0x811D @ 6 ; [B6]
+B3KEYCONV        = 0x8120 @ 6 ; [B6]
+BSPCTR_B6        = 0x8123 @ 6 ; [B6] DISPLAY IOCS
+CLS_B6           = 0x8130 @ 6 ; [B6] (0112H) Clear the screen (CLS)
+ERS1LN_B6        = 0x818D @ 6 ; [B6] (0145H) Erase text row A (ERS1LN)
+ERSROW           = 0x819B @ 6 ; [B6] Erase text row A (two display rows in kanji mode) on both controllers
+LCDREAD          = 0x81E8 @ 6 ; [B6] Read the LCD data port C (dummy read first)
+LCDCOL           = 0x81FC @ 6 ; [B6] LCD command "set column" (40H + A) to the controller at port C
+STATSYMGET_B6    = 0x8208 @ 6 ; [B6] Get status symbol byte A (STATSYMGET)
+STATSYMSET_B6    = 0x8220 @ 6 ; [B6] Set status symbol byte A to B (STATSYMSET)
+UPSCRL_B6        = 0x826E @ 6 ; [B6] (012DH) Scroll the text area one row up (UPSCRL)
+DOWNSCRL_B6      = 0x82AC @ 6 ; [B6] (0130H) Scroll the text area one row down (DOWNSCRL)
+SYMSAVE          = 0x82E4 @ 6 ; [B6] Save the status symbol bytes 4, 6, 7 on the stack
+SYMRESTORE       = 0x82FA @ 6 ; [B6] Restore the status symbol bytes saved by SYMSAVE
+SETANK_B6        = 0x8310 @ 6 ; [B6] (0109H) Back to normal (ANK) character mode, cursor home (SETANK)
+CRSRHOME6        = 0x8321 @ 6 ; [B6] Cursor home: CRSRX := CRSRY := 0
+ISKANJIM         = 0x8329 @ 6 ; [B6] Test for the kanji (16x16) matrix (LCDWK1 b0): NZ = yes
+IS40COL          = 0x8331 @ 6 ; [B6] Test for 40-column mode (LCDWK1 b1): NZ = yes
+ISLCDWK1B2       = 0x8339 @ 6 ; [B6] Test LCDWK1 b2
+LWIDTH_B6        = 0x8341 @ 6 ; [B6] (010FH) Set 26 / 40 columns: meant to take A b0 = 1 for 40 (LWIDTH)
+CRSRSET_B6       = 0x8357 @ 6 ; [B6] (0115H) Set the text cursor (CRSRSET)
+RVSCHR_B6        = 0x83A7 @ 6 ; [B6] (011BH) Invert A character cells from (D,E) along the row (RVSCHR)
+RVSNEXT          = 0x8451 @ 6 ; [B6] Next cell of RVSCHR
+RVSSPLITL        = 0x846D @ 6 ; [B6] Invert the ANK cell in column 10 (x 60-65)
+RVSSPLITR        = 0x84D0 @ 6 ; [B6] Invert the ANK cell in column 21 (x 126-131)
+LCDOUTHL         = 0x8537 @ 6 ; [B6] Write L then H to the LCD data port C
+LCDOUTA          = 0x853C @ 6 ; [B6] Write A to the LCD data port C
+CRSRDRAW         = 0x8543 @ 6 ; [B6] Draw the cursor at (CRSRX, CRSRY) in style A
+FONTADR          = 0x87A1 @ 6 ; [B6] (809FH) HL -> 6-byte font pattern of character A, A = its bank (FONTADR)
+MULBY6           = 0x881C @ 6 ; [B6] Multiply A by 6 (bytes per character pattern)
+PRTANK_B6        = 0x8825 @ 6 ; [B6] (0100H) Print character A at the text cursor and advance (PRTANK)
+CRSRERASE        = 0x8850 @ 6 ; [B6] Restore the cell under the cursor
+CRSROFF          = 0x8924 @ 6 ; [B6] Hide the cursor (if shown) - every output routine calls this first
+CRSRON           = 0x8946 @ 6 ; [B6] Show the cursor (and set its blink state)
+CRSRSTAT_B6      = 0x8969 @ 6 ; [B6] (011EH) Set the cursor style (CRSRSTAT)
+CGMODE_B6        = 0x897C @ 6 ; [B6] (0133H) Select the character set (CGMODE)
+CGSET80_B6       = 0x898A @ 6 ; [B6] (0136H) User CG for 80H..FFH at DE (CGSET80)
+SMBLREAD_B6      = 0x899A @ 6 ; [B6] (0139H) Read a status-symbol byte (SMBLREAD)
+SMBLSET_B6       = 0x89AF @ 6 ; [B6] (013CH) Set a status-symbol byte (SMBLSET)
+INS1LN_B6        = 0x89CC @ 6 ; [B6] (0142H) Insert an empty text row at row A (INS1LN)
+ROWCOPY          = 0x8A0F @ 6 ; [B6] Copy one text row (both controllers) to the next row
+LCDRD8           = 0x8AA2 @ 6 ; [B6] Read 4 bytes from the LCD data port C -> E, D, L, H
+LCDWR8           = 0x8ABA @ 6 ; [B6] Write E, D, L, H to the LCD data port C
+CRSRVS_B6        = 0x8ACF @ 6 ; [B6] (0208H) Cursor blink (1/64 s interrupt, bank 3 via 80ABH)
+LINE_B6          = 0x8B04 @ 6 ; [B6] GRAPHICS IOCS
+LINEDRAW         = 0x8B07 @ 6 ; [B6] Draw a line from (GX1, GY1) to (GX2, GY2) (after clipping)
+LINESWAP         = 0x8C39 @ 6 ; [B6] Order the line end points so that the major axis runs forward
+ABSDIFF          = 0x8C6E @ 6 ; [B6] Compare HL with DE as signed values: CY = HL < DE
+PLOTDOT          = 0x8C82 @ 6 ; [B6] Set / reset / xor the dot (BC, DE) per GDRMODE and the line pattern
+DOTADDR          = 0x8CEA @ 6 ; [B6] Get the LCD position of dot (GX1, GY1)
+PATSTEP          = 0x8CF5 @ 6 ; [B6] Rotate the line pattern GLNPAT one step
+LINECLIP         = 0x8D00 @ 6 ; [B6] Clip the line (GX1, GY1)-(GX2, GY2) to the screen: CY = invisible
+DOTSET_B6        = 0x8D4E @ 6 ; [B6] (0127H) Set a dot (DOTSET)
+DOTREAD_B6       = 0x8D5F @ 6 ; [B6] (012AH) Read the dot at (GX1, GY1) (DOTREAD)
+GCRSRSET_B6      = 0x8D85 @ 6 ; [B6] (014BH) Set the graphics cursor (GCRSRSET)
+GCRSRPOS_B6      = 0x8D9B @ 6 ; [B6] (0148H) Get the graphics cursor (GCRSRPOS)
+BOX_B6           = 0x8DA4 @ 6 ; [B6] (0124H) Draw a filled box (BOX)
+BOXSIDE          = 0x8DEF @ 6 ; [B6] Draw one side of a filled box (clipped)
+DOTPOS           = 0x8E94 @ 6 ; [B6] Select page and column of dot (x, y) on the right controller
+DOTRDBYTE        = 0x8EB5 @ 6 ; [B6] Read the display byte holding dot (HL, DE) -> A (0 outside the screen)
+DOTWRBYTE        = 0x8EDF @ 6 ; [B6] Write the display byte holding dot (HL, DE)
+GPTNREAD_B6      = 0x8F03 @ 6 ; [B6] (015AH) Read an 8-bit dot pattern at the graphics cursor (GPTNREAD)
+PRTGPTN_B6       = 0x8F48 @ 6 ; [B6] (0154H) Draw an 8-bit dot pattern at the graphics cursor (PRTGPTN)
+PRTGPTNA         = 0x8F4E @ 6 ; [B6] Draw pattern A at the graphic cursor (PRTGPTN without hook and CRSROFF)
+GPTNMERGE        = 0x8FC2 @ 6 ; [B6] Merge a pattern byte with the display per GDRMODE (set / reset / xor)
+CPY150LCD_B6     = 0x8FD1 @ 6 ; [B6] (0157H) Copy the bottom LCD text row to the PC-1500 image (CPY150LCD)
+CPY150COL        = 0x9029 @ 6 ; [B6] Copy one column of the PC-1500 LCD image (F600H..) to the display
+PRTDBL_B6        = 0x9090 @ 6 ; [B6] (0103H) Print the 2-byte character DE (PRTDBL)
+CGNORM80_B6      = 0x90C5 @ 6 ; [B6] (020BH) User CG for codes >= 80H back to the ROM font (CGNORM80)
+KEYSCAN_B6       = 0x90D1 @ 6 ; [B6] KEYSCAN (1/64 s interrupt, bank 3 calls 80B7H)
+EXTKEY           = 0x91C9 @ 6 ; [B6] External keyboard on the sub-CPU (bank 3 calls 8075H)
+KBPUT            = 0x91DF @ 6 ; [B6] Put A into the key buffer (key click when enabled)
+FKEYINT          = 0x9212 @ 6 ; [B6] F1..F6: set the ON KEY GOSUB request bit in BINTP2
+COMCALL          = 0x922A @ 6 ; [B6] Call the COM IOCS with AF' preserved
+COMKEY           = 0x9234 @ 6 ; [B6] Read a key byte from the COM port (IOCS 07H status, 05H read)
+SUBKEY           = 0x9250 @ 6 ; [B6] Read a key from the sub-CPU (timer IOCS 17H)
+KEYCTRL          = 0x925E @ 6 ; [B6] Note the control bytes of an external keyboard in KEYSTK
+KEYGET_B6        = 0x9296 @ 6 ; [B6] KEYBOARD IOCS (P0-B0 JUMP-TABLE ENTRIES)
+KEYGETR_B6       = 0x92BD @ 6 ; [B6] (0169H) Get a key without waiting (KEYGETR)
+KBGET            = 0x92C0 @ 6 ; [B6] Take the next code from the key buffer; C if empty
+BREAKCHK_B6      = 0x92F4 @ 6 ; [B6] (016FH) Test for ON/BREAK (BREAKCHK)
+KBFLUSH          = 0x9301 @ 6 ; [B6] Flush the keyboard input
+CURUDCHK_B6      = 0x933A @ 6 ; [B6] (0172H) Test the up / down cursor keys (CURUDCHK)
+KEYDIRECT_B6     = 0x9398 @ 6 ; [B6] (0175H) Read one key directly (KEYDIRECT)
+KEYSTRB_B6       = 0x93C4 @ 6 ; [B6] (0178H) Read keyboard column A (KEYSTRB)
+KEYAUX_B6        = 0x941E @ 6 ; [B6] (017BH) Select an external keyboard (KEYAUX)
+KEYSTATSET_B6    = 0x9441 @ 6 ; [B6] (017EH) Set the keyboard mode bits (KEYSTATSET)
+KEYSTATREAD_B6   = 0x9453 @ 6 ; [B6] (0181H) Read the keyboard mode bits (KEYSTATREAD)
+OFFCHK_B6        = 0x946B @ 6 ; [B6] (0184H) Test the OFF key (OFFCHK)
+KEYGETND_B6      = 0x948D @ 6 ; [B6] (0187H) Peek at the next key without removing it (KEYGETND)
+BREAKRESET_B6    = 0x94AF @ 6 ; [B6] (018AH) Clear the BREAK latch and the key input (BREAKRESET)
+KBLOCK6          = 0x94C4 @ 6 ; [B6] Lock the keyboard buffer against the interrupt (KEYWK2 b3 := 1)
+KBUNLOCK6        = 0x94CC @ 6 ; [B6] Unlock the keyboard buffer (KEYWK2 b3 := 0)
+KEYNORM_B6       = 0x94D4 @ 6 ; [B6] (0217H) Reset the four key-code tables to the ROM tables (KEYNORM)
+INTOPERANDS      = 0x9638 @ 6 ; [B6] BCD FLOATING-POINT ARITHMETIC
+INTPART          = 0x968B @ 6 ; [B6] Get the integer part of XX
+OPIDIV_B6        = 0x96AD @ 6 ; [B6] (0229H) Integer division XX := X \ Y (OPIDIV)
+IDIVCORE         = 0x96B1 @ 6 ; [B6] Integer division core (OPDIV, then the integer part)
+OPMOD_B6         = 0x96D5 @ 6 ; [B6] (0226H) XX := X MOD Y (OPMOD)
+OPADD_B6         = 0x973D @ 6 ; [B6] Add YY to XX (BCD floating point)
+OPSUB_B6         = 0x9740 @ 6 ; [B6] Subtract YY from XX (BCD floating point)
+OPMUL_B6         = 0x9743 @ 6 ; [B6] Multiply XX by YY (BCD floating point)
+OPDIV_B6         = 0x9746 @ 6 ; [B6] Divide XX by YY (BCD floating point)
+FPSHR            = 0x9749 @ 6 ; [B6] Copy YY to XX (8 bytes)
+FPCOPYN          = 0x9751 @ 6 ; [B6] Copy C bytes from HL to DE
+FPYMANT          = 0x9756 @ 6 ; [B6] Copy the 7-byte mantissa of YY to XX
+FPXMANT          = 0x975E @ 6 ; [B6] Copy the 7-byte mantissa of XX to YY
+FPCOPY7          = 0x9764 @ 6 ; [B6] Copy 7 bytes from HL to DE
+FPALIGN          = 0x9768 @ 6 ; [B6] Align the mantissa by the exponent difference A (digit shifts)
+FPCLRX           = 0x978D @ 6 ; [B6] Clear XX (all 8 bytes)
+FPYDIG           = 0x9794 @ 6 ; [B6] Clear the 7-byte mantissa of YY
+FPXDIG           = 0x9799 @ 6 ; [B6] Clear the 7-byte mantissa of XX
+FPCOPY           = 0x979C @ 6 ; [B6] Clear 7 bytes at HL
+FPCLRN           = 0x979E @ 6 ; [B6] Clear B bytes at HL
+FPSHL1           = 0x97A4 @ 6 ; [B6] Add the BCD digits at FA1FH to XX's mantissa
+FPSHL            = 0x97A9 @ 6 ; [B6] Add the BCD digits at FA17H to XX's mantissa
+FPSHLX           = 0x97AC @ 6 ; [B6] Add 7 BCD bytes ending at DE to those ending at FA07H (ADC, DAA)
+FPCLR            = 0x97BB @ 6 ; [B6] Subtract the BCD digits at FA27H from XX's mantissa
+FPNEG            = 0x97C0 @ 6 ; [B6] Subtract the BCD digits at FA17H from XX's mantissa
+FPSUBDE          = 0x97C3 @ 6 ; [B6] Subtract the 7 BCD bytes ending at DE from XX's mantissa
+FPADDM           = 0x97D4 @ 6 ; [B6] Shift XX's mantissa right by one digit (RRD)
+FPADDM2          = 0x97D7 @ 6 ; [B6] Shift the 7-byte mantissa after HL right by one digit
+FPSUBM           = 0x97E0 @ 6 ; [B6] Shift YY's mantissa left by one digit (RLD)
+FPSUBM2          = 0x97E5 @ 6 ; [B6] Shift the 7 bytes below ZZ left by one digit
+FPSHLHL          = 0x97E8 @ 6 ; [B6] Shift the 7 bytes below HL left by one digit
+FPSIGNS          = 0x97F1 @ 6 ; [B6] Compare the signs of XX and YY (C = different) and clear YY's sign
+FPXEXP           = 0x9803 @ 6 ; [B6] Get and clear the byte at FA01H
+FPRND            = 0x980A @ 6 ; [B6] Complement XX's mantissa (0 - x, decimal)
+FPMULDIG         = 0x9819 @ 6 ; [B6] Multiply step: add the partial products for digit A
+FPEXPDIF         = 0x982F @ 6 ; [B6] Exponent difference (C = 2) of the operands
+FPEXPSUM         = 0x9833 @ 6 ; [B6] Exponent sum (C = 3) of the operands
+FPDOUBLE         = 0x9835 @ 6 ; [B6] Build C successive doublings of YY's mantissa (2Y, 4Y, ..)
+FPNORM           = 0x9852 @ 6 ; [B6] Normalise and store, the sign taken from FA01H
+FPSTOREZ         = 0x9857 @ 6 ; [B6] Store the result with A = 0 (unreferenced)
+FPSTORE          = 0x9858 @ 6 ; [B6] Normalise XX and store the sign
+FPOVERFLOW       = 0x9895 @ 6 ; [B6] Overflow exit of the BCD operators: error 37
+FPRESULTYY       = 0x98A7 @ 6 ; [B6] Result of an addition with XX = 0: XX := YY
+FPSUBCORE        = 0x98AD @ 6 ; [B6] Subtract YY from XX (OPSUB)
+FPADDCORE        = 0x98B4 @ 6 ; [B6] Add YY to XX (OPADD)
+FPMULCORE        = 0x9912 @ 6 ; [B6] Multiply XX by YY (OPMUL)
+FPEXPOVF         = 0x991B @ 6 ; [B6] Exponent overflow in FPMULCORE / FPDIVCORE: error 37 or result 0
+FPMULDIVEND      = 0x9953 @ 6 ; [B6] Common end of multiply and divide
+FPDIVCORE        = 0x995E @ 6 ; [B6] Divide XX by YY (OPDIV)
+JAPAN01DB_B6     = 0x99C9 @ 6 ; [B6] (01DBH) Roman-to-kana conversion for the kana input
+KNLETTER         = 0x9AD2 @ 6 ; [B6] Classify a roman letter for the kana conversion (vowel table KNVOWELS)
+COM_B6           = 0x9DE3 @ 6 ; [B6] (01D8H) COM IOCS dispatcher
+COMRET           = 0x9DFD @ 6 ; [B6] Common return of the COM IOCS functions
+COMF19           = 0x9DFE @ 6 ; [B6] COM function 19H
+COMF23           = 0x9E47 @ 6 ; [B6] COM function 23H
+DELAYHL          = 0x9E5B @ 6 ; [B6] Delay HL x ~50 loops
+COMF22           = 0x9E67 @ 6 ; [B6] COM function 22H
+RTSON            = 0x9E93 @ 6 ; [B6] Raise RTS unless a COM file is active (F14EH b6)
+CSRCVB           = 0x9EA4 @ 6 ; [B6] COM IOCS 17H CSRCVB: reserve a receive buffer (HL = size)
+COMF0D           = 0x9EEE @ 6 ; [B6] COM function 0DH
+COMF00           = 0x9F13 @ 6 ; [B6] COM function 00H
+COMF1D           = 0x9F7E @ 6 ; [B6] COM function 1DH
+CRESHS           = 0x9F8B @ 6 ; [B6] COM IOCS 0FH CRESHS: drive RS and ER low (auto handshake)
+XONRESUME        = 0x9FB1 @ 6 ; [B6] If we sent XOFF (F152H b7): send XON again
+CWOUTS           = 0x9FBE @ 6 ; [B6] COM IOCS 10H CWOUTS: set the outgoing control signals RS, ER (E)
+CPCSELSET        = 0x9FCF @ 6 ; [B6] Select the CPC register for the channel
+CPCSEL           = 0x9FD4 @ 6 ; [B6] Set the port 23H image F14FH := A, port 23H := A AND 7FH
+CRCVA            = 0x9FEC @ 6 ; [B6] COM IOCS 04H CRCVA: receive one byte -> A, waiting
+CRCV1            = 0xA028 @ 6 ; [B6] COM IOCS 07H CRCV1: receive one byte -> A without waiting
+COMRDCHK         = 0xA02B @ 6 ; [B6] Receive a byte, handling the binary header (C = 8)
+COMRDBYTE        = 0xA040 @ 6 ; [B6] Take a byte from the receive ring (C if empty / error)
+RINGNEXT         = 0xA0C4 @ 6 ; [B6] Advance the receive ring pointer (wrapping at F142H)
+COMRDXFER        = 0xA10E @ 6 ; [B6] Transfer a received byte in binary mode (F13FH b6)
+COMSETTERM       = 0xA2AA @ 6 ; [B6] Set the line terminator A (F128H) if the channel is idle
+COMSETT1         = 0xA2B0 @ 6 ; [B6] Set the line terminator A (F128H)
+COMSETT2         = 0xA2BB @ 6 ; [B6] Set the two-byte line terminator HL (F128H)
+COMCHKSTAT       = 0xA2CB @ 6 ; [B6] F152H := (F152H AND m) OR v, m and v being the two bytes after the CALL
+CWCOM            = 0xA2E1 @ 6 ; [B6] COM IOCS 01H CWCOM: set the communication parameters
+CPCPROG          = 0xA306 @ 6 ; [B6] Programs the TC8576 for the current channel and stores the block
+CRCOM            = 0xA32C @ 6 ; [B6] COM IOCS 02H CRCOM: get the parameter block address -> DE
+CHANSEL          = 0xA338 @ 6 ; [B6] Select the channel D (channel A / B)
+CHANISB          = 0xA342 @ 6 ; [B6] Test whether the current COM channel is channel B (F14EH b6): C = yes
+CSBRK            = 0xA34C @ 6 ; [B6] COM IOCS 16H CSBRK: send break characters
+CESND            = 0xA36B @ 6 ; [B6] COM IOCS 14H CESND: send only while the given signals are high
+SETSIGTMO        = 0xA36E @ 6 ; [B6] Stores the signal mask (COM1 only) and the timeout of channel D
+CERCV            = 0xA37D @ 6 ; [B6] COM IOCS 15H CERCV: receive only while the given signals are high
+CRCTRL           = 0xA382 @ 6 ; [B6] COM IOCS 11H CRCTRL: read the control-signal status -> A
+CRDEV            = 0xA3AE @ 6 ; [B6] COM IOCS 13H CRDEV: read the channel and device parameters -> A
+COMF1A           = 0xA3B2 @ 6 ; [B6] COM function 1AH
+COMF1F           = 0xA3BB @ 6 ; [B6] COM function 1FH
+GETCHBYTE        = 0xA3BE @ 6 ; [B6] Reads the current channel's byte of the pair at HL
+COMF1E           = 0xA3C4 @ 6 ; [B6] COM function 1EH
+COMF06           = 0xA3C9 @ 6 ; [B6] COM function 06H
+SETCHBYTE        = 0xA3CC @ 6 ; [B6] Stores the caller's A in channel D's byte of the pair at HL
+COMF0C           = 0xA3D3 @ 6 ; [B6] COM function 0CH
+COMF0B           = 0xA3D8 @ 6 ; [B6] COM function 0BH
+CWDEV            = 0xA3F1 @ 6 ; [B6] COM IOCS 12H CWDEV: select a channel and set its device parameters (A)
+CCLRRB           = 0xA43B @ 6 ; [B6] COM IOCS 1CH CCLRRB: clear the receive buffer and the error flags
+CCLRRB2          = 0xA441 @ 6 ; [B6] Clears the receive buffer, interrupt mask already on the stack
+ZMSKRET          = 0xA47D @ 6 ; [B6] Restores the interrupt mask from the stack and returns (shared exit)
+COMF18           = 0xA481 @ 6 ; [B6] COM function 18H
+COPYRET          = 0xA48F @ 6 ; [B6] Copies BC bytes HL -> DE, then restores the mask
+CCLRSB           = 0xA495 @ 6 ; [B6] COM IOCS 1BH CCLRSB: initialise the send work area
+COMF09           = 0xA4B8 @ 6 ; [B6] COM function 09H
+COMF05           = 0xA4DE @ 6 ; [B6] COM function 05H
+COMF0A           = 0xA4E8 @ 6 ; [B6] COM function 0AH
+COMSENDBYTE      = 0xA503 @ 6 ; [B6] Send A, waiting for CTS / XON, with timeout (F156H) and BREAK check
+SENDXON          = 0xA576 @ 6 ; [B6] Send XON
+SENDCTRL         = 0xA578 @ 6 ; [B6] Send the control character A' (XON / XOFF)
+DTRCHK           = 0xA590 @ 6 ; [B6] Check DTR before sending
+DTRCHK2          = 0xA5B7 @ 6 ; [B6] Check DTR (second form)
+LINESTAT         = 0xA5BD @ 6 ; [B6] Read the line status of the channel
+SISET            = 0xA5DB @ 6 ; [B6] Send the kanji-in sequence (F135H..F137H) before a two-byte character
+SORESET          = 0xA5F1 @ 6 ; [B6] Shift-out handling (F151H b5)
+SORESET2         = 0xA5F7 @ 6 ; [B6] Shift-out handling (BMODE b7)
+SENDSEQ          = 0xA605 @ 6 ; [B6] Sends up to 3 bytes from DE, a 0 byte ends early
+CSNDA            = 0xA612 @ 6 ; [B6] COM IOCS 03H CSNDA: send one byte A on the channel
+COMPUTC2         = 0xA690 @ 6 ; [B6] Send one byte (after the DTR check)
+CHKJIS           = 0xA6D8 @ 6 ; [B6] HL a valid JIS code (21H..7EH, 21H..7EH)? C if not
+COMF20           = 0xA705 @ 6 ; [B6] COM function 20H
+CHKSJIS          = 0xA70B @ 6 ; [B6] Test for a valid Shift-JIS second byte (L >= 40H)
+COMF21           = 0xA744 @ 6 ; [B6] COM function 21H
+TIMER_B6         = 0xA798 @ 6 ; [B6] (01D5H) Timer IOCS dispatcher: C = function 00H..26H
+TIMERRET         = 0xA7B7 @ 6 ; [B6] Common return of the timer IOCS: restore the interrupt mask
+SINIT            = 0xA7BE @ 6 ; [B6] Timer IOCS 00H SINIT: initialise the timer and the analog port
+SUBDEF           = 0xA833 @ 6 ; [B6] Set the default alarm (5 bytes from A846H) through SWA2T
+SUBDEF2          = 0xA836 @ 6 ; [B6] Set the alarm from HL (5 bytes) through SWA2T
+SWA2T            = 0xA84B @ 6 ; [B6] Write timer C (02H SWRT, 04H SWWT, 06H SWA1T, 08H SWA2T)
+TIMCIOFF         = 0xA86C @ 6 ; [B6] Clear F12CH b4 (unreferenced)
+TIMCION          = 0xA873 @ 6 ; [B6] Set F12CH b4 (unreferenced)
+SUBCMDC          = 0xA87B @ 6 ; [B6] Send the function's command byte 90H+C (IOCS 01H SBEEP = 91H, key click)
+SRA2T            = 0xA881 @ 6 ; [B6] Read timer C (03H SRRT, 05H SRWT, 07H SRA1T, 09H SRA2T; 4 bytes for C <= 3, else 3)
+TIMF20           = 0xA88E @ 6 ; [B6] Timer function 20H
+SWPON            = 0xA893 @ 6 ; [B6] Timer IOCS 14H SWPON: set the power-on condition mask
+SRPON            = 0xA89C @ 6 ; [B6] Timer IOCS 21H SRPON: read the power-on condition values
+SUBQUERY         = 0xA89E @ 6 ; [B6] Sends the command A to the sub-CPU and fetches one answer byte
+SWAB             = 0xA8A4 @ 6 ; [B6] Timer IOCS 22H SWAB: set the alarm-signal condition
+SRAB             = 0xA8BE @ 6 ; [B6] Timer IOCS 23H SRAB: read the alarm-signal condition
+TIMF1E           = 0xA8C2 @ 6 ; [B6] Timer IOCS 1EH: select the sub-CPU port mode, A = 1 analog input, 2 external keyboard (F12CH b0 / b1)
+SWMSK            = 0xA8E7 @ 6 ; [B6] Timer IOCS 10H SWMSK: set the sub-CPU interrupt mask (A)
+SRA2             = 0xA8F0 @ 6 ; [B6] Send 90H+C and read one byte (IOCS 11H-13H, 15H, 17H-1DH, 1FH; 1AH SRA2 = battery voltage)
+TIMF16           = 0xA8F8 @ 6 ; [B6] Timer function 16H
+TIMF0A           = 0xA905 @ 6 ; [B6] Timer function 0AH
+TIMF0F           = 0xA92F @ 6 ; [B6] Timer function 0FH
+SWA1A            = 0xA93B @ 6 ; [B6] Timer IOCS 24H SWA1A: set the analog-input interrupt thresholds
+TIMF25           = 0xA951 @ 6 ; [B6] Timer function 25H
+TIMF26           = 0xA96C @ 6 ; [B6] Timer function 26H
+SUBOUTHL         = 0xA971 @ 6 ; [B6] Send the command byte at HL to the sub-CPU
+SUBOUTCMD        = 0xA972 @ 6 ; [B6] Send command A (+F0H) to the sub-CPU
+SUBOUT           = 0xA974 @ 6 ; [B6] Send one nibble-coded byte to the sub-CPU
+SUBWAIT          = 0xA98C @ 6 ; [B6] Wait for the sub-CPU (port 23H b6), with timeout
+SUBINBCD         = 0xA9A1 @ 6 ; [B6] Receive B packed BCD bytes from the sub-CPU into (HL)
+SUBINMONTH       = 0xA9AE @ 6 ; [B6] Receives the month as a single nibble, then B BCD bytes from HL+1
+SUBIN            = 0xA9B6 @ 6 ; [B6] Receive one byte from the sub-CPU
+SUBOUTBCD        = 0xA9CF @ 6 ; [B6] Send B packed BCD bytes at HL+1 to the sub-CPU
+SUBOUTBCD2       = 0xA9D2 @ 6 ; [B6] Send the packed BCD byte at (HL) to the sub-CPU as two nibbles
+SUBOUTHI         = 0xA9E1 @ 6 ; [B6] Send the high nibble of A (command form), then the low nibble
+SUBOUTLO         = 0xA9EA @ 6 ; [B6] Send the low nibble of A (+80H) to the sub-CPU
+SUBOUTHI2        = 0xA9F1 @ 6 ; [B6] Send the high nibble of A, then the low nibble (data form)
+CPCPAROUT        = 0xA9FB @ 6 ; [B6] Output A to the CPC parallel port (64 Hz pacing unless SYSFLG b0)
+INTSOFF          = 0xAA26 @ 6 ; [B6] Mask all Z-80 interrupts (port 35H := 0), A preserved
+INTSTIMER        = 0xAA2C @ 6 ; [B6] Sets the interrupt mask to 01H (only bit 0), A preserved
+CPCERRCHK        = 0xAA33 @ 6 ; [B6] Services a serial receive while talking to the sub-CPU
+K_RXDS           = 0xAA5E @ 6 ; [B6] Basic function RXD$
+K_ASC            = 0xAA85 @ 6 ; [B6] Basic function ASC
+K_ERN            = 0xAAA8 @ 6 ; [B6] Basic function ERN
+K_ERL            = 0xAAB7 @ 6 ; [B6] Basic function ERL
+ISLEAD2B6        = 0xAAC5 @ 6 ; [B6] Test for the lead byte of a 2-byte (SJIS) code: NC = yes
+STRRES           = 0xAAD3 @ 6 ; [B6] Return the string (HL, B) as the function result, type D0H
+STRRESL          = 0xAAD5 @ 6 ; [B6] Return the string (HL, B) as the function result, type byte in A
+ARGBYTE          = 0xAAEF @ 6 ; [B6] Get a byte argument from the stack (errors 11H / 12H / 13H)
+STRBUFHL         = 0xAB13 @ 6 ; [B6] Get the string buffer pointer -> HL (FBxxH)
+ARGWORD          = 0xAB1A @ 6 ; [B6] Convert the argument in XX to an unsigned word -> HL
+ARGSWORD         = 0xAB2A @ 6 ; [B6] Get a signed word argument from the stack -> HL
+ARGSWORD2        = 0xAB2F @ 6 ; [B6] Convert the argument in XX to a signed word -> HL
+ARGSTR           = 0xAB3F @ 6 ; [B6] Get a string argument from the stack -> HL (address), length
+ARGSTR2          = 0xAB44 @ 6 ; [B6] Get the string in XX -> HL (address), length
+POPARG           = 0xAB5C @ 6 ; [B6] Pop a function argument into XX
+NUMRESA          = 0xAB67 @ 6 ; [B6] Return A as the numeric function result (short integer form B2H)
+ERR0F6           = 0xAB77 @ 6 ; [B6] Error exits of the bank-6 functions: A = error code, CY
+ERR116           = 0xAB7B @ 6 ; [B6] Error exit: A = 17 (wrong type), CY
+ERR126           = 0xAB7F @ 6 ; [B6] Error exit: A = 18 (wrong argument), CY
+ERR136           = 0xAB83 @ 6 ; [B6] Error exit: A = 19 (out of range), CY
+ERR276           = 0xAB87 @ 6 ; [B6] Report error 27H
+CHRCNV0_B6       = 0xAB8B @ 6 ; [B6] CHRCNV0..2: no conversion in this (European) ROM
+K_POINT          = 0xAB8C @ 6 ; [B6] Basic function POINT
+ERR136POP        = 0xABC7 @ 6 ; [B6] Drops the pushed word and returns error 19
+K_INP            = 0xABCB @ 6 ; [B6] Basic function INP(port)
+K_PEEK           = 0xABD5 @ 6 ; [B6] Basic function PEEK(addr)
+BYTERES          = 0xABDA @ 6 ; [B6] Returns the number A as the function result
+K_PEEKB          = 0xABDD @ 6 ; [B6] Basic function PEEK#(bank, addr)
+K_CHRS           = 0xAC04 @ 6 ; [B6] Basic function CHR$(n)
+K_HEXS           = 0xAC26 @ 6 ; [B6] Basic function HEX$(n)
+HEXWORD          = 0xAC36 @ 6 ; [B6] Convert DE to hex digits (up to 4)
+HEXDIGITS        = 0xAC38 @ 6 ; [B6] Convert DE to hex digits, recursively
+KJSNOP           = 0xAC62 @ 6 ; [B6] JS$ and KN$: plain RET (argument returned unchanged)
+K_INSTR          = 0xAC63 @ 6 ; [B6] Basic function INSTR([n,] a$, b$)
+STRSEARCH        = 0xACB2 @ 6 ; [B6] Search string (DE, B) in string (HL, C)
+CMPBDE           = 0xACE0 @ 6 ; [B6] Compare B bytes at (DE) with (HL): Z = equal
+KNOTSUP          = 0xACE9 @ 6 ; [B6] Functions without kanji support: plain RET
+TOKSRH_B6        = 0xACEA @ 6 ; [B6] (02B6H) Search the keyword at HL in the token tables (TOKSRH)
+TOKLETTER        = 0xAD2C @ 6 ; [B6] Get the token table section of letter (DE)
+TOKFLAG          = 0xAD66 @ 6 ; [B6] Merge the token flag (E b7) into A
+TOKCMPNAME       = 0xAD6C @ 6 ; [B6] Compare the keyword at DE with a table entry
 
 ; ---- RAM ----
 
-LHMODE         = 0xF002     ; [P0-B0] CALLH: LH-5803 call mode (20H no params, 30H pass regs, 40H ...)
-LHREG_A        = 0xF005     ; [P0-B0] CALLH register block: A
-LHREG_X        = 0xF006     ; [P0-B0] CALLH register block: X (HL)
-LHREG_Y        = 0xF008     ; [P0-B0] CALLH register block: Y (DE)
-LHREG_U        = 0xF00A     ; [P0-B0] CALLH register block: U (BC)
-LHPC           = 0xF00C     ; [P0-B0] CALLH: LH-5803 start address
-LHPV           = 0xF00E     ; [P0-B0] CALLH: b0 = PV bank
-S1DESC         = 0xF015     ; [P0-B0] slot S1 descriptor (page byte of program-area base)
-S1MTB          = 0xF016     ; [P0-B0] first ADTBL index of S1 (program module)
-S1MBB          = 0xF018     ; [P0-B0] last ADTBL index of S1
-S2DESC         = 0xF01F     ; [P0-B0] slot S2 descriptor
-S2MTB          = 0xF020     ; [P0-B0] first ADTBL index of S2
-S2MBB          = 0xF022     ; [P0-B0] last ADTBL index of S2
-S0DESC         = 0xF029     ; [P0-B0] S0 program-area base page (b6-0), b7 flag
-S0MTB          = 0xF02A     ; [P0-B0] ADTBL index where S0 bank list starts
-PRGBANKS       = 0xF02B     ; [P0-B0] bank index of BASIC program start
-PRGBANKE       = 0xF02C     ; [P0-B0] bank index of BASIC program end
-FBNO           = 0xF02D     ; [P0-B0] MAXFILES value
-PTRTAB         = 0xF02E     ; [P0-B0] PTR1..PTRG pointer table (17 words)
-FBBP           = 0xF04C     ; [P0-B0] communication-buffer start address
-FCBPTR         = 0xF04E     ; [P0-B0] FCB (file) buffer start address
-S1EPROM        = 0xF050     ; [P0-B0] S1: EPROM / write-protected area
-S1RAM          = 0xF054     ; [P0-B0] S1: RAM only
-S2EPROM        = 0xF056     ; [P0-B0] S2: EPROM / write-protected area
-S2RAM          = 0xF05A     ; [P0-B0] S2: RAM only
-DSPLPTR        = 0xF05C     ; [P0-B0] LCD display start line
-LCDWK1         = 0xF05D     ; [P0-B0] LCD work 1 (b2 CG mode 1500, b3 ctrl-char display, b4 blink speed)
-LCDWK2         = 0xF05E     ; [P0-B0] LCD work 2 (b0 cursor visible, b1 suppress LCD access in ISR)
-CRSRY          = 0xF05F     ; [P0-B0] cursor y (row); F060 = x (column)
-CRSRX          = 0xF060     ; [P0-B0] cursor x
-CTRCGA         = 0xF061     ; [P0-B0] CG table address for control characters
-CTRCGB         = 0xF063     ; [P0-B0] bank of that CG table
-UPACGA         = 0xF064     ; [P0-B0] CG table address for codes 80H-FFH
-UPACGB         = 0xF066     ; [P0-B0] bank of that CG table
-CRSRST         = 0xF067     ; [P0-B0] cursor type 0 off,1 underline,2 block,3 blank
-CBLCTR         = 0xF068     ; [P0-B0] cursor blink counter
-CRSRSAV        = 0xF069     ; [P0-B0] 16 bytes: dot pattern under the cursor
-KEYWK1         = 0xF079     ; [P0-B0] key status 1 (b1 click, b2 repeat, ...)
-KEYWK2         = 0xF07A     ; [P0-B0] key status 2 (b0 debounce, b2 KEYGET waiting, b3 no kbd access in ISR, b4 force return)
-KEYWK3         = 0xF07B     ; [P0-B0] key status 3 (b0 KEYSTAT1, b1 APO1, b2 POWER OFF off, b3 KEYSTAT2)
-KEYSTK         = 0xF07C     ; [P0-B0] keys from KEYSTAT 1/2
-PORT3D_M       = 0xF07D     ; [P0-B0] mirror of port 3DH (write-only port)
-TMRMSK         = 0xF07E     ; [P0-B0] pending sub-CPU interrupt bits not yet serviced
-KBWP           = 0xF07F     ; [P0-B0] keyboard buffer write pointer (b7 = full)
-KBRP           = 0xF080     ; [P0-B0] keyboard buffer read pointer
-LASTKEY        = 0xF081     ; [P0-B0] last key pressed
-KREPCNT        = 0xF082     ; [P0-B0] key repeat counter
-LASTKEYS       = 0xF083     ; [P0-B0] last key incl. shift (for repeat)
-KTSHIFT        = 0xF084     ; [P0-B0] SHIFT key-code table address + bank (F086)
-KTKBII         = 0xF087     ; [P0-B0] KBII table address + bank (F089)
-KTSKBII        = 0xF08A     ; [P0-B0] SHIFT-KBII table address + bank (F08C)
-SLOTMAPM       = 0xF08D     ; [P0-B0] mirror of port 3CH (SLOTMAP)
-GX1            = 0xF08E     ; [P0-B0] LINE/PSET/GPRINT X1
-GY1            = 0xF090     ; [P0-B0] Y1
-GX2            = 0xF092     ; [P0-B0] X2
-GY2            = 0xF094     ; [P0-B0] Y2
-GDRMODE        = 0xF096     ; [P0-B0] draw mode 0 set, 1 or, 2 xor
-GLNPAT         = 0xF097     ; [P0-B0] line dot pattern
-GCRSRX         = 0xF099     ; [P0-B0] GCURSOR x
-GCRSRY         = 0xF09B     ; [P0-B0] GCURSOR y
-DSPVEC         = 0xF09D     ; [P0-B0] jump vector, display routines
-PRTVEC         = 0xF0A2     ; [P0-B0] jump vector, print routines
-KEYVEC         = 0xF0A7     ; [P0-B0] jump vector, keyboard routines
-APOCNT         = 0xF0AC     ; [P0-B0] auto-power-off counter
-ROM4MAP        = 0xF0AE     ; [P0-B0] bitmap of ROM modules starting at 4000H (b6 bank1 .. b0 bank7)
-ROM6MAP        = 0xF0AF     ; [P0-B0] bitmap of ROM modules starting at 6000H
-UH05EN         = 0xF0B5     ; [P0-B0] b7: enable user 0.5 s hook
-UH64EN         = 0xF0B7     ; [P0-B0] b7: enable user 1/64 s hook
-SYSFLG         = 0xF0B8     ; [P0-B0] b0: sub-CPU command pacing off (IOCS 25H result)
-CONTADR        = 0xF0B9     ; [P0-B0] CONT / restart address
-UH64           = 0xF0BC     ; [P0-B0] user hook 1/64 s timer: bank byte + address
-UH05           = 0xF0BF     ; [P0-B0] user hook 0.5 s timer
-UHALM1         = 0xF0C2     ; [P0-B0] user hook alarm 1 (ON TIME$)
-UHALM2         = 0xF0C5     ; [P0-B0] user hook alarm 2 (ALARM$)
-UHWAKE         = 0xF0C8     ; [P0-B0] user hook wake-up timer
-APONBK         = 0xF0CB     ; [P0-B0] auto-power-on handler: bank + address (F0CC)
-APONAD         = 0xF0CC     ; [P0-B0] auto-power-on handler address
-RST08V         = 0xF0CE     ; [P0-B0] RST 08H vector (JP xxxx in RAM)
-RST28V         = 0xF0D1     ; [P0-B0] RST 28H vector
-RST30V         = 0xF0D4     ; [P0-B0] RST 30H vector
-RST38V         = 0xF0D7     ; [P0-B0] RST 38H vector
-SAVESP         = 0xF0DA     ; [P0-B0] SP saved at auto power off
-BOOTBK         = 0xF0DC     ; [P0-B0] boot bank
-BOOTAD         = 0xF0DD     ; [P0-B0] boot address
-KEYBUF         = 0xF0DF     ; [P0-B0] keyboard buffer (64 bytes)
-KTNORM         = 0xF11F     ; [P0-B0] bank/address of normal key-code table
-MODCFG         = 0xF122     ; [P0-B0] coded module configuration (F122-F126)
-MODCFG1        = 0xF123     ; [P0-B0] module config words, compared at reset
-MODCFG2        = 0xF125     ; [P0-B0]
-BINTREQ        = 0xF127     ; [P0-B0] BASIC timer interrupt request (b7 WAKE$, b6 ON TIME$, b5 ALARM$)
-BINTEN         = 0xF12A     ; [P0-B0] enabled sub-CPU interrupt mask (SWMSK)
-EXCMDPTR       = 0xF1B2     ; [P0-B0] processing pointer for ROM-module commands
-AUTOLN         = 0xF1B5     ; [P0-B0] AUTO current line
-AUTOINC        = 0xF1B7     ; [P0-B0] AUTO increment
-BMODE          = 0xF1BC     ; [P0-B0] b7 port1F.3, b6 MODE 1, b1 BREAK OFF, b0 error routine running
-SRCHSLOT       = 0xF1BD     ; [P0-B0] slot where line search happens
-PCMDBANK       = 0xF1BE     ; [P0-B0] bank of found peripheral command
-ROMBIT         = 0xF1BF     ; [P0-B0] ROM-bit for peripheral token table
-LBCUR          = 0xF1C1     ; [P0-B0] logical bank: CURRENT
-LBSRCH         = 0xF1C2     ; [P0-B0] logical bank: SEARCH START
-LBFOUND        = 0xF1C3     ; [P0-B0] logical bank: SEARCH FOUND
-LBMERGE        = 0xF1C4     ; [P0-B0] logical bank: MERGED
-LBINTP         = 0xF1CE     ; [P0-B0] logical bank: INTERPRET (being executed)
-BINTST         = 0xF1CF     ; [P0-B0] BASIC interrupts STOP/ON state (F1CF-F1D4)
-BINTP1         = 0xF1D3     ; [P0-B0]
-BINTP2         = 0xF1D4     ; [P0-B0]
-TITLE          = 0xF1D5     ; [P0-B0] current program area 0=S0 1=S1 2=S2
-ADTBL          = 0xF1D6     ; [P0-B0] ADTBL+1..+5 bank descriptors
-INBUF          = 0xF21D     ; [P0-B0] BASIC input buffer F21D-F31C
-CMDTOK         = 0xF35F     ; [P0-B0] command token
-LROMBIT        = 0xF3BF     ; [P0-B0] last ROM-bit (for reset)
-COMVEC         = 0xF3C1     ; [P0-B0] COM-command entry point
-STAT2          = 0xF3C6     ; [P0-B0] status-symbol byte 2 image: b7 KBII, b3 S, b2, b1 CTRL, b0 BATT
-LINEINFO       = 0xF3C8     ; [P0-B0] editor: line segment records
-ROWTAB         = 0xF449     ; [P0-B0] editor: 3 bytes per display row (line start / flags), 4 rows
-SYMB0          = 0xF64E     ; [P0-B0] status-symbol byte 0 image: b7 DEF, b6-b4 RESERVE set I/II/III, b2 SML, b1 SHIFT
-SYMB1          = 0xF64F     ; [P0-B0] status-symbol byte 1 image: b6 RUN, b5 PRO, b4 RESERVE mode
-VARPTRL        = 0xF864     ; [P0-B0]
-PRGSTART       = 0xF865     ; [P0-B0] BASIC program start (H,L)
-PRGEND         = 0xF867     ; [P0-B0] BASIC program end (H,L)
-EDITHEAD       = 0xF869     ; [P0-B0] edit/merge head (H,L)
-EDFLG          = 0xF880     ; [P0-B0] editor mode flags (b0, b2, b4 insert-line, b6 no-echo / program input)
-ELEMKIND       = 0xF881     ; [P0-B0] evaluator: kind of the last element / type of the last value
-INTFLG         = 0xF88A     ; [P0-B0]
-TRONMODE       = 0xF88E     ; [P0-B0] TRON single-step state (1-4)
-OUTBUFP        = 0xF88F     ; [P0-B0] output buffer pointer
-FORPTR         = 0xF890     ; [P0-B0] FOR stack pointer
-GOSUBPTR       = 0xF891     ; [P0-B0] GOSUB stack pointer
-EVOPNDSP       = 0xF892     ; [P0-B0] evaluator operand stack pointer (page FAH)
-EVOPRSP        = 0xF893     ; [P0-B0] evaluator operator stack pointer (page FAH)
-STRBUFP        = 0xF894     ; [P0-B0] string buffer pointer
-USINGFF        = 0xF895     ; [P0-B0] USING format flags
-VARPTR         = 0xF899     ; [P0-B0] variable pointer (H,L)
-ERL            = 0xF89B     ; [P0-B0] error number
-CURLINE        = 0xF89C     ; [P0-B0] current line number (H,L)
-CURTOP         = 0xF89E     ; [P0-B0] current line's block start (H,L)
-SRCHADR        = 0xF8A6     ; [P0-B0] line search result address (H,L)
-SRCHLINE       = 0xF8A8     ; [P0-B0] line number after the one found (H,L)
-SRCHTOP        = 0xF8AA     ; [P0-B0] searched block start
-BRKADR         = 0xF8AC     ; [P0-B0] BREAK address
-BRKLINE        = 0xF8AE     ; [P0-B0] BREAK line
-BRKTOP         = 0xF8B0     ; [P0-B0] BREAK block
-ERRADR         = 0xF8B2     ; [P0-B0] error address
-ERRLINE        = 0xF8B4     ; [P0-B0] error line
-ERRTOP         = 0xF8B6     ; [P0-B0] error block
-ONERADR        = 0xF8B8     ; [P0-B0] ON ERROR target address
-ONERLINE       = 0xF8BA     ; [P0-B0] ON ERROR line
-ONERTOP        = 0xF8BC     ; [P0-B0] ON ERROR block
-OPNDV          = 0xF9D1     ; [P0-B0] attached PC-1500 peripheral designation (OPN)
-LOCKF          = 0xF9FF     ; [P0-B0] LOCK/UNLOCK state
-XX             = 0xFA00     ; [P0-B0] arithmetic register XX
-ZZ             = 0xFA08     ; [P0-B0] arithmetic register ZZ; FA08-FA0B power-off signature (A5H x4 = resume)
-YY             = 0xFA10     ; [P0-B0] arithmetic register YY
-UU             = 0xFA18     ; [P0-B0] arithmetic register UU
-RSTCAUSE       = 0xFA1B     ; [P0-B0] reset / power-on cause (b0 ALL RESET, b1 RESET sw, b2 ext reset, b4 ON key, b5 ext power-on, b6 WAKE$(0), b7 WAKE$(1))
-VV             = 0xFA20     ; [P0-B0] arithmetic register VV
-WW             = 0xFA28     ; [P0-B0] arithmetic register WW
-SS             = 0xFA30     ; [P0-B0] arithmetic register SS
-BASSTK         = 0xFA38     ; [P0-B0] BASIC stack (FA38-FAFF); also the initial SP
-RNDSEED        = 0xFB00     ; [P0-B0] random-number state
-CASHDR         = 0xFB60     ; [P0-B0] cassette header buffer
-LISTBUF        = 0xFBB0     ; [P0-B0] tokenized line / listing work buffer
-RDSKS1         = 0xFC00     ; [P0-B0] RAM-disk S1 work
-RDSKS2         = 0xFC08     ; [P0-B0] RAM-disk S2 work
-DEVNAME        = 0xFC16     ; [P0-B0] device code for file ops
-EDMARK2        = 0xFDF7     ; [P0-B0] editor: second mark (FFH = none)
-PROCPTR        = 0xFE00     ; [P0-B0] interpreter processing pointer (next byte of the program/line)
-EDLEN          = 0xFE05     ; [P0-B0] length of the tokenized line at LISTBUF (for storing it)
-EDLINENO       = 0xFE06     ; [P0-B0] line number of the line being stored / edited
-EDMARK         = 0xFE0E     ; [P0-B0] editor: secondary cursor / mark index into INBUF (FFH = none)
-EDPFXLEN       = 0xFE10     ; [P0-B0] editor: width of the "nnn:" line-number prefix in INBUF (0 = none)
-EDCSR          = 0xFE11     ; [P0-B0] editor: cursor index into INBUF
-EDEND          = 0xFE12     ; [P0-B0] editor: index of the end (CR) of the text in INBUF
-EDLIM          = 0xFE13     ; [P0-B0] editor: right limit index
-EDROW0         = 0xFE14     ; [P0-B0] editor: display row of the start of the logical line
-EDROW1         = 0xFE15     ; [P0-B0]
-EDROW2         = 0xFE16     ; [P0-B0] editor: display row of the end of the logical line
-LWIDTHW        = 0xFE18     ; [P0-B0] line width (characters per display row, x2 in the byte, see HALFWIDTH)
-EVOPER         = 0xFE36     ; [P0-B0] evaluator: current operator (code, priority)
-EVDEPTH        = 0xFE38     ; [P0-B0] evaluator: bracket depth
-EVFLAGS        = 0xFE39     ; [P0-B0] evaluator flags
-PRGSTA         = 0xFE3C     ; [P0-B0] current program start (addr hi^80H, lo), FE3EH bank
-PRGENDA        = 0xFE3F     ; [P0-B0] current program end, FE41H bank
-DSPMODE        = 0xFE42     ; [P0-B0] display mode flags (b2: one-line window)
-BANKSAV        = 0xFE61     ; [P0-B0] port 31H saved by SAVEBANK
-BANKSAV2       = 0xFE62     ; [P0-B0] port 31H saved by the CALL trampolines
-EDKFLG         = 0xFE63     ; [P0-B0] editor key flags (b0/b1 pending, b2 key in ZZ, b4 BREAK seen, b7)
-WAKE0          = 0xFF00     ; [P0-B0] WAKE$(0) command string
-WAKE1          = 0xFF20     ; [P0-B0] WAKE$(1) command string
+LHMODE           = 0xF002     ; [P0-B0] CALLH: LH-5803 call mode (20H no params, 30H pass regs, 40H ...)
+LHREG_A          = 0xF005     ; [P0-B0] CALLH register block: A
+LHREG_X          = 0xF006     ; [P0-B0] CALLH register block: X (HL)
+LHREG_Y          = 0xF008     ; [P0-B0] CALLH register block: Y (DE)
+LHREG_U          = 0xF00A     ; [P0-B0] CALLH register block: U (BC)
+LHPC             = 0xF00C     ; [P0-B0] CALLH: LH-5803 start address
+LHPV             = 0xF00E     ; [P0-B0] CALLH: b0 = PV bank
+S1DESC           = 0xF015     ; [P0-B0] slot S1 descriptor (page byte of program-area base)
+S1MTB            = 0xF016     ; [P0-B0] first ADTBL index of S1 (program module)
+S1MBB            = 0xF018     ; [P0-B0] last ADTBL index of S1
+S2DESC           = 0xF01F     ; [P0-B0] slot S2 descriptor
+S2MTB            = 0xF020     ; [P0-B0] first ADTBL index of S2
+S2MBB            = 0xF022     ; [P0-B0] last ADTBL index of S2
+S0DESC           = 0xF029     ; [P0-B0] S0 program-area base page (b6-0), b7 flag
+S0MTB            = 0xF02A     ; [P0-B0] ADTBL index where S0 bank list starts
+PRGBANKS         = 0xF02B     ; [P0-B0] bank index of BASIC program start
+PRGBANKE         = 0xF02C     ; [P0-B0] bank index of BASIC program end
+FBNO             = 0xF02D     ; [P0-B0] MAXFILES value
+PTRTAB           = 0xF02E     ; [P0-B0] PTR1..PTRG pointer table (17 words)
+FBBP             = 0xF04C     ; [P0-B0] communication-buffer start address
+FCBPTR           = 0xF04E     ; [P0-B0] FCB (file) buffer start address
+S1EPROM          = 0xF050     ; [P0-B0] S1: EPROM / write-protected area
+S1RAM            = 0xF054     ; [P0-B0] S1: RAM only
+S2EPROM          = 0xF056     ; [P0-B0] S2: EPROM / write-protected area
+S2RAM            = 0xF05A     ; [P0-B0] S2: RAM only
+DSPLPTR          = 0xF05C     ; [P0-B0] LCD display start line
+LCDWK1           = 0xF05D     ; [P0-B0] LCD work 1 (b2 CG mode 1500, b3 ctrl-char display, b4 blink speed)
+LCDWK2           = 0xF05E     ; [P0-B0] LCD work 2 (b0 cursor visible, b1 suppress LCD access in ISR)
+CRSRY            = 0xF05F     ; [P0-B0] cursor y (row); F060 = x (column)
+CRSRX            = 0xF060     ; [P0-B0] cursor x
+CTRCGA           = 0xF061     ; [P0-B0] CG table address for control characters
+CTRCGB           = 0xF063     ; [P0-B0] bank of that CG table
+UPACGA           = 0xF064     ; [P0-B0] CG table address for codes 80H-FFH
+UPACGB           = 0xF066     ; [P0-B0] bank of that CG table
+CRSRST           = 0xF067     ; [P0-B0] cursor type 0 off,1 underline,2 block,3 blank
+CBLCTR           = 0xF068     ; [P0-B0] cursor blink counter
+CRSRSAV          = 0xF069     ; [P0-B0] 16 bytes: dot pattern under the cursor
+KEYWK1           = 0xF079     ; [P0-B0] key status 1 (b1 click, b2 repeat, ...)
+KEYWK2           = 0xF07A     ; [P0-B0] key status 2 (b0 debounce, b2 KEYGET waiting, b3 no kbd access in ISR, b4 force return)
+KEYWK3           = 0xF07B     ; [P0-B0] key status 3 (b0 KEYSTAT1, b1 APO1, b2 POWER OFF off, b3 KEYSTAT2)
+KEYSTK           = 0xF07C     ; [P0-B0] keys from KEYSTAT 1/2
+PORT3D_M         = 0xF07D     ; [P0-B0] mirror of port 3DH (write-only port)
+TMRMSK           = 0xF07E     ; [P0-B0] pending sub-CPU interrupt bits not yet serviced
+KBWP             = 0xF07F     ; [P0-B0] keyboard buffer write pointer (b7 = full)
+KBRP             = 0xF080     ; [P0-B0] keyboard buffer read pointer
+LASTKEY          = 0xF081     ; [P0-B0] last key pressed
+KREPCNT          = 0xF082     ; [P0-B0] key repeat counter
+LASTKEYS         = 0xF083     ; [P0-B0] last key incl. shift (for repeat)
+KTSHIFT          = 0xF084     ; [P0-B0] SHIFT key-code table address + bank (F086)
+KTKBII           = 0xF087     ; [P0-B0] KBII table address + bank (F089)
+KTSKBII          = 0xF08A     ; [P0-B0] SHIFT-KBII table address + bank (F08C)
+SLOTMAPM         = 0xF08D     ; [P0-B0] mirror of port 3CH (SLOTMAP)
+GX1              = 0xF08E     ; [P0-B0] LINE/PSET/GPRINT X1
+GY1              = 0xF090     ; [P0-B0] Y1
+GX2              = 0xF092     ; [P0-B0] X2
+GY2              = 0xF094     ; [P0-B0] Y2
+GDRMODE          = 0xF096     ; [P0-B0] draw mode 0 set, 1 or, 2 xor
+GLNPAT           = 0xF097     ; [P0-B0] line dot pattern
+GCRSRX           = 0xF099     ; [P0-B0] GCURSOR x
+GCRSRY           = 0xF09B     ; [P0-B0] GCURSOR y
+DSPVEC           = 0xF09D     ; [P0-B0] jump vector, display routines
+PRTVEC           = 0xF0A2     ; [P0-B0] jump vector, print routines
+KEYVEC           = 0xF0A7     ; [P0-B0] jump vector, keyboard routines
+APOCNT           = 0xF0AC     ; [P0-B0] auto-power-off counter
+ROM4MAP          = 0xF0AE     ; [P0-B0] bitmap of ROM modules starting at 4000H (b6 bank1 .. b0 bank7)
+ROM6MAP          = 0xF0AF     ; [P0-B0] bitmap of ROM modules starting at 6000H
+UH05EN           = 0xF0B5     ; [P0-B0] b7: enable user 0.5 s hook
+UH64EN           = 0xF0B7     ; [P0-B0] b7: enable user 1/64 s hook
+SYSFLG           = 0xF0B8     ; [P0-B0] b0: sub-CPU command pacing off (IOCS 25H result)
+CONTADR          = 0xF0B9     ; [P0-B0] CONT / restart address
+UH64             = 0xF0BC     ; [P0-B0] user hook 1/64 s timer: bank byte + address
+UH05             = 0xF0BF     ; [P0-B0] user hook 0.5 s timer
+UHALM1           = 0xF0C2     ; [P0-B0] user hook alarm 1 (ON TIME$)
+UHALM2           = 0xF0C5     ; [P0-B0] user hook alarm 2 (ALARM$)
+UHWAKE           = 0xF0C8     ; [P0-B0] user hook wake-up timer
+APONBK           = 0xF0CB     ; [P0-B0] auto-power-on handler: bank + address (F0CC)
+APONAD           = 0xF0CC     ; [P0-B0] auto-power-on handler address
+RST08V           = 0xF0CE     ; [P0-B0] RST 08H vector (JP xxxx in RAM)
+RST28V           = 0xF0D1     ; [P0-B0] RST 28H vector
+RST30V           = 0xF0D4     ; [P0-B0] RST 30H vector
+RST38V           = 0xF0D7     ; [P0-B0] RST 38H vector
+SAVESP           = 0xF0DA     ; [P0-B0] SP saved at auto power off
+BOOTBK           = 0xF0DC     ; [P0-B0] boot bank
+BOOTAD           = 0xF0DD     ; [P0-B0] boot address
+KEYBUF           = 0xF0DF     ; [P0-B0] keyboard buffer (64 bytes)
+KTNORM           = 0xF11F     ; [P0-B0] bank/address of normal key-code table
+MODCFG           = 0xF122     ; [P0-B0] coded module configuration (F122-F126)
+MODCFG1          = 0xF123     ; [P0-B0] module config words, compared at reset
+MODCFG2          = 0xF125     ; [P0-B0]
+BINTREQ          = 0xF127     ; [P0-B0] BASIC timer interrupt request (b7 WAKE$, b6 ON TIME$, b5 ALARM$)
+BINTEN           = 0xF12A     ; [P0-B0] enabled sub-CPU interrupt mask (SWMSK)
+EXCMDPTR         = 0xF1B2     ; [P0-B0] processing pointer for ROM-module commands
+AUTOLN           = 0xF1B5     ; [P0-B0] AUTO current line
+AUTOINC          = 0xF1B7     ; [P0-B0] AUTO increment
+BMODE            = 0xF1BC     ; [P0-B0] b7 port1F.3, b6 MODE 1, b1 BREAK OFF, b0 error routine running
+SRCHSLOT         = 0xF1BD     ; [P0-B0] slot where line search happens
+PCMDBANK         = 0xF1BE     ; [P0-B0] bank of found peripheral command
+ROMBIT           = 0xF1BF     ; [P0-B0] ROM-bit for peripheral token table
+LBCUR            = 0xF1C1     ; [P0-B0] logical bank: CURRENT
+LBSRCH           = 0xF1C2     ; [P0-B0] logical bank: SEARCH START
+LBFOUND          = 0xF1C3     ; [P0-B0] logical bank: SEARCH FOUND
+LBMERGE          = 0xF1C4     ; [P0-B0] logical bank: MERGED
+LBINTP           = 0xF1CE     ; [P0-B0] logical bank: INTERPRET (being executed)
+BINTST           = 0xF1CF     ; [P0-B0] BASIC interrupts STOP/ON state (F1CF-F1D4)
+BINTP1           = 0xF1D3     ; [P0-B0]
+BINTP2           = 0xF1D4     ; [P0-B0]
+TITLE            = 0xF1D5     ; [P0-B0] current program area 0=S0 1=S1 2=S2
+ADTBL            = 0xF1D6     ; [P0-B0] ADTBL+1..+5 bank descriptors
+INBUF            = 0xF21D     ; [P0-B0] BASIC input buffer F21D-F31C
+CMDTOK           = 0xF35F     ; [P0-B0] command token
+LROMBIT          = 0xF3BF     ; [P0-B0] last ROM-bit (for reset)
+COMVEC           = 0xF3C1     ; [P0-B0] COM-command entry point
+STAT2            = 0xF3C6     ; [P0-B0] status-symbol byte 2 image: b7 KBII, b3 S, b2, b1 CTRL, b0 BATT
+LINEINFO         = 0xF3C8     ; [P0-B0] editor: line segment records
+ROWTAB           = 0xF449     ; [P0-B0] editor: 3 bytes per display row (line start / flags), 4 rows
+SYMB0            = 0xF64E     ; [P0-B0] status-symbol byte 0 image: b7 DEF, b6-b4 RESERVE set I/II/III, b2 SML, b1 SHIFT
+SYMB1            = 0xF64F     ; [P0-B0] status-symbol byte 1 image: b6 RUN, b5 PRO, b4 RESERVE mode
+VARPTRL          = 0xF864     ; [P0-B0]
+PRGSTART         = 0xF865     ; [P0-B0] BASIC program start (H,L)
+PRGEND           = 0xF867     ; [P0-B0] BASIC program end (H,L)
+EDITHEAD         = 0xF869     ; [P0-B0] edit/merge head (H,L)
+EDFLG            = 0xF880     ; [P0-B0] editor mode flags (b0, b2, b4 insert-line, b6 no-echo / program input)
+ELEMKIND         = 0xF881     ; [P0-B0] evaluator: kind of the last element / type of the last value
+INTFLG           = 0xF88A     ; [P0-B0]
+TRONMODE         = 0xF88E     ; [P0-B0] TRON single-step state (1-4)
+OUTBUFP          = 0xF88F     ; [P0-B0] output buffer pointer
+FORPTR           = 0xF890     ; [P0-B0] FOR stack pointer
+GOSUBPTR         = 0xF891     ; [P0-B0] GOSUB stack pointer
+EVOPNDSP         = 0xF892     ; [P0-B0] evaluator operand stack pointer (page FAH)
+EVOPRSP          = 0xF893     ; [P0-B0] evaluator operator stack pointer (page FAH)
+STRBUFP          = 0xF894     ; [P0-B0] string buffer pointer
+USINGFF          = 0xF895     ; [P0-B0] USING format flags
+VARPTR           = 0xF899     ; [P0-B0] variable pointer (H,L)
+ERL              = 0xF89B     ; [P0-B0] error number
+CURLINE          = 0xF89C     ; [P0-B0] current line number (H,L)
+CURTOP           = 0xF89E     ; [P0-B0] current line's block start (H,L)
+SRCHADR          = 0xF8A6     ; [P0-B0] line search result address (H,L)
+SRCHLINE         = 0xF8A8     ; [P0-B0] line number after the one found (H,L)
+SRCHTOP          = 0xF8AA     ; [P0-B0] searched block start
+BRKADR           = 0xF8AC     ; [P0-B0] BREAK address
+BRKLINE          = 0xF8AE     ; [P0-B0] BREAK line
+BRKTOP           = 0xF8B0     ; [P0-B0] BREAK block
+ERRADR           = 0xF8B2     ; [P0-B0] error address
+ERRLINE          = 0xF8B4     ; [P0-B0] error line
+ERRTOP           = 0xF8B6     ; [P0-B0] error block
+ONERADR          = 0xF8B8     ; [P0-B0] ON ERROR target address
+ONERLINE         = 0xF8BA     ; [P0-B0] ON ERROR line
+ONERTOP          = 0xF8BC     ; [P0-B0] ON ERROR block
+OPNDV            = 0xF9D1     ; [P0-B0] attached PC-1500 peripheral designation (OPN)
+LOCKF            = 0xF9FF     ; [P0-B0] LOCK/UNLOCK state
+XX               = 0xFA00     ; [P0-B0] arithmetic register XX
+ZZ               = 0xFA08     ; [P0-B0] arithmetic register ZZ; FA08-FA0B power-off signature (A5H x4 = resume)
+YY               = 0xFA10     ; [P0-B0] arithmetic register YY
+UU               = 0xFA18     ; [P0-B0] arithmetic register UU
+RSTCAUSE         = 0xFA1B     ; [P0-B0] reset / power-on cause (b0 ALL RESET, b1 RESET sw, b2 ext reset, b4 ON key, b5 ext power-on, b6 WAKE$(0), b7 WAKE$(1))
+VV               = 0xFA20     ; [P0-B0] arithmetic register VV
+WW               = 0xFA28     ; [P0-B0] arithmetic register WW
+SS               = 0xFA30     ; [P0-B0] arithmetic register SS
+BASSTK           = 0xFA38     ; [P0-B0] BASIC stack (FA38-FAFF); also the initial SP
+RNDSEED          = 0xFB00     ; [P0-B0] random-number state
+CASHDR           = 0xFB60     ; [P0-B0] cassette header buffer
+LISTBUF          = 0xFBB0     ; [P0-B0] tokenized line / listing work buffer
+RDSKS1           = 0xFC00     ; [P0-B0] RAM-disk S1 work
+RDSKS2           = 0xFC08     ; [P0-B0] RAM-disk S2 work
+DEVNAME          = 0xFC16     ; [P0-B0] device code for file ops
+EDMARK2          = 0xFDF7     ; [P0-B0] editor: second mark (FFH = none)
+PROCPTR          = 0xFE00     ; [P0-B0] interpreter processing pointer (next byte of the program/line)
+EDLEN            = 0xFE05     ; [P0-B0] length of the tokenized line at LISTBUF (for storing it)
+EDLINENO         = 0xFE06     ; [P0-B0] line number of the line being stored / edited
+EDMARK           = 0xFE0E     ; [P0-B0] editor: secondary cursor / mark index into INBUF (FFH = none)
+EDPFXLEN         = 0xFE10     ; [P0-B0] editor: width of the "nnn:" line-number prefix in INBUF (0 = none)
+EDCSR            = 0xFE11     ; [P0-B0] editor: cursor index into INBUF
+EDEND            = 0xFE12     ; [P0-B0] editor: index of the end (CR) of the text in INBUF
+EDLIM            = 0xFE13     ; [P0-B0] editor: right limit index
+EDROW0           = 0xFE14     ; [P0-B0] editor: display row of the start of the logical line
+EDROW1           = 0xFE15     ; [P0-B0]
+EDROW2           = 0xFE16     ; [P0-B0] editor: display row of the end of the logical line
+LWIDTHW          = 0xFE18     ; [P0-B0] line width (characters per display row, x2 in the byte, see HALFWIDTH)
+EVOPER           = 0xFE36     ; [P0-B0] evaluator: current operator (code, priority)
+EVDEPTH          = 0xFE38     ; [P0-B0] evaluator: bracket depth
+EVFLAGS          = 0xFE39     ; [P0-B0] evaluator flags
+PRGSTA           = 0xFE3C     ; [P0-B0] current program start (addr hi^80H, lo), FE3EH bank
+PRGENDA          = 0xFE3F     ; [P0-B0] current program end, FE41H bank
+DSPMODE          = 0xFE42     ; [P0-B0] display mode flags (b2: one-line window)
+BANKSAV          = 0xFE61     ; [P0-B0] port 31H saved by SAVEBANK
+BANKSAV2         = 0xFE62     ; [P0-B0] port 31H saved by the CALL trampolines
+EDKFLG           = 0xFE63     ; [P0-B0] editor key flags (b0/b1 pending, b2 key in ZZ, b4 BREAK seen, b7)
+WAKE0            = 0xFF00     ; [P0-B0] WAKE$(0) command string
+WAKE1            = 0xFF20     ; [P0-B0] WAKE$(1) command string
 
 ; ---- I/O ports ----
 
-P_LH10         = 0x10       ; [P0-B0] LH-5811 compatible block 10H-1FH (base)
-P_DIVRST       = 0x14       ; [P0-B0] LH-5811 divider reset
-P_SERU         = 0x15       ; [P0-B0] LH-5811 U register (serial rx)
-P_SERL         = 0x16       ; [P0-B0] LH-5811 L register (serial tx)
-P_SERF         = 0x17       ; [P0-B0] LH-5811 F register (tone / modulation)
-P_OPC          = 0x18       ; [P0-B0] LH-5811 PC port: b7 cassette out + speaker line, b6 BEEP on
-P_LHG          = 0x19       ; [P0-B0] LH-5811 G register
-P_LHMSK        = 0x1A       ; [P0-B0] LH-5811 MSK: b0 IRQ, b1 PB7 (ON/BREAK key), b2 TD, b3 RD; read b5 = ON key level
-P_LHIF         = 0x1B       ; [P0-B0] LH-5811 IF latches: b0 IRQ edge, b1 PB7 edge (ON/BREAK pressed), b2 TD, b3 RD
-P_DDA          = 0x1C       ; [P0-B0] LH-5811 PA direction
-P_DDB          = 0x1D       ; [P0-B0] LH-5811 PB direction
-P_OPA          = 0x1E       ; [P0-B0] LH-5811 PA: keyboard strobe
-P_OPB          = 0x1F       ; [P0-B0] LH-5811 PB: b7 ON/BREAK key live (1 = pressed), b6 key strobe 8, b5 1/64 s pulse, b3 BMODE.7 source, b2 cassette in
-P_CPC0         = 0x20       ; [P0-B0] TC8576 CPC, registers 20H-27H
-P_CPCPAR       = 0x21       ; [P0-B0] TC8576 parallel port -> sub-CPU command
-P_CPCDAT       = 0x22       ; [P0-B0] TC8576 register data
-P_CPCSEL       = 0x23       ; [P0-B0] TC8576 register select / command
-P_S2BANK       = 0x28       ; [P0-B0] slot 2 vertical bank select
-P_MOD          = 0x30       ; [P0-B0] module control
-P_BANK         = 0x31       ; [P0-B0] bank select: b0 page0, b1-3 page1, b4-6 page2, b7 page3
-P_INT          = 0x32       ; [P0-B0] read: interrupt cause / write: priority
-P_SUBDAT       = 0x33       ; [P0-B0] read: data from sub-CPU
-P_LHMSK2       = 0x34       ; [P0-B0] LH-5803-side interrupt mask
-P_ZMSK         = 0x35       ; [P0-B0] Z-80 interrupt mask (b0 RX, b1 PC-1600 periph, b2 PC-1500 periph, b3 LH, b4 1/64s, b5 key, b6 sub-CPU)
-P_CL1          = 0x36       ; [P0-B0] read ADRS / write CL1
-P_CGC          = 0x37       ; [P0-B0] read: keyboard / write: CGC (b4 LCD clock CK0; 11H = PCTRL power-off step)
-P_CPUSW        = 0x38       ; [P0-B0] CPU switch trigger (-> LH-5803)
-P_IVEC         = 0x39       ; [P0-B0] IM2 vector low byte
-P_SLOT         = 0x3C       ; [P0-B0] slot map (b6 LHS remap), mirror F08DH
-P_ROMSEL       = 0x3D       ; [P0-B0] b2=1 bank 3 normal, 0 = hidden bank 3b; b0-2 latched to A14A-A16A (mirror F07DH)
-P_LCD1C        = 0x50       ; [P0-B0] HD61202 command port (both drivers via A2-A5)
-P_LCD1S        = 0x55       ; [P0-B0] HD61202 (IC2) status, b7 busy
-P_LCD2S        = 0x59       ; [P0-B0] HD61202 (IC3) status, b7 busy
+P_LH10           = 0x10       ; [P0-B0] LH-5811 compatible block 10H-1FH (base)
+P_DIVRST         = 0x14       ; [P0-B0] LH-5811 divider reset
+P_SERU           = 0x15       ; [P0-B0] LH-5811 U register (serial rx)
+P_SERL           = 0x16       ; [P0-B0] LH-5811 L register (serial tx)
+P_SERF           = 0x17       ; [P0-B0] LH-5811 F register (tone / modulation)
+P_OPC            = 0x18       ; [P0-B0] LH-5811 PC port: b7 cassette out + speaker line, b6 BEEP on
+P_LHG            = 0x19       ; [P0-B0] LH-5811 G register
+P_LHMSK          = 0x1A       ; [P0-B0] LH-5811 MSK: b0 IRQ, b1 PB7 (ON/BREAK key), b2 TD, b3 RD; read b5 = ON key level
+P_LHIF           = 0x1B       ; [P0-B0] LH-5811 IF latches: b0 IRQ edge, b1 PB7 edge (ON/BREAK pressed), b2 TD, b3 RD
+P_DDA            = 0x1C       ; [P0-B0] LH-5811 PA direction
+P_DDB            = 0x1D       ; [P0-B0] LH-5811 PB direction
+P_OPA            = 0x1E       ; [P0-B0] LH-5811 PA: keyboard strobe
+P_OPB            = 0x1F       ; [P0-B0] LH-5811 PB: b7 ON/BREAK key live (1 = pressed), b6 key strobe 8, b5 1/64 s pulse, b3 BMODE.7 source, b2 cassette in
+P_CPC0           = 0x20       ; [P0-B0] TC8576 CPC, registers 20H-27H
+P_CPCPAR         = 0x21       ; [P0-B0] TC8576 parallel port -> sub-CPU command
+P_CPCDAT         = 0x22       ; [P0-B0] TC8576 register data
+P_CPCSEL         = 0x23       ; [P0-B0] TC8576 register select / command
+P_S2BANK         = 0x28       ; [P0-B0] slot 2 vertical bank select
+P_MOD            = 0x30       ; [P0-B0] module control
+P_BANK           = 0x31       ; [P0-B0] bank select: b0 page0, b1-3 page1, b4-6 page2, b7 page3
+P_INT            = 0x32       ; [P0-B0] read: interrupt cause / write: priority
+P_SUBDAT         = 0x33       ; [P0-B0] read: data from sub-CPU
+P_LHMSK2         = 0x34       ; [P0-B0] LH-5803-side interrupt mask
+P_ZMSK           = 0x35       ; [P0-B0] Z-80 interrupt mask (b0 RX, b1 PC-1600 periph, b2 PC-1500 periph, b3 LH, b4 1/64s, b5 key, b6 sub-CPU)
+P_CL1            = 0x36       ; [P0-B0] read ADRS / write CL1
+P_CGC            = 0x37       ; [P0-B0] read: keyboard / write: CGC (b4 LCD clock CK0; 11H = PCTRL power-off step)
+P_CPUSW          = 0x38       ; [P0-B0] CPU switch trigger (-> LH-5803)
+P_IVEC           = 0x39       ; [P0-B0] IM2 vector low byte
+P_SLOT           = 0x3C       ; [P0-B0] slot map (b6 LHS remap), mirror F08DH
+P_ROMSEL         = 0x3D       ; [P0-B0] b2=1 bank 3 normal, 0 = hidden bank 3b; b0-2 latched to A14A-A16A (mirror F07DH)
+P_LCD1C          = 0x50       ; [P0-B0] HD61202 command port (both drivers via A2-A5)
+P_LCD1S          = 0x55       ; [P0-B0] HD61202 (IC2) status, b7 busy
+P_LCD2S          = 0x59       ; [P0-B0] HD61202 (IC3) status, b7 busy

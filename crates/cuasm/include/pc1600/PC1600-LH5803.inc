@@ -49,7 +49,7 @@ TXFR_RSV_TXT         = 0xCF0B   ; Store the reserve text of the level shown in t
 PRGLINE_TDI          = 0xCF27   ; Transfer, delete or insert a program line from the input buffer
 INIT_SYS_ADDR        = 0xCFCC   ; Initializes system addresses and turns TRACE off
 INIT_SYS_ADDR_1      = 0xCFD0   ; Initialization of system addresses
-INIT_SYS_ADDR_4      = 0xCFF7   ; Initializes FOR / GOSUB pointers. Turns ON ERROR off.
+INIT_SYS_ADDR_4      = 0xCFF7   ; Initializes FOR / GOSUB pointers. Turns ON ERROR off
 INIT_SYS_ADDR_5      = 0xCFFB   ; (3A) basic-stack keyboard and input status
 INIT_SYS_ADDR_6      = 0xD00D   ; Initialise the program pointers from the start of the current program
 INPUT_EDITED         = 0xD011   ; Is an INPUT statement waiting for its entry?
@@ -115,22 +115,22 @@ BCMD_CHR             = 0xD9B1   ; Basic CHR$ Command
 BCMD_STR             = 0xD9CF   ; Basic STRS command
 BCMD_LEN             = 0xD9D7   ; Basic VAL command
 BCMD_LEN_1           = 0xD9DD   ; Basic LEN / ASC Command
-ARUINT2ARX           = 0xD9E7   ; Transfers U-Reg as an integer to AR-X in the format 'B2 UH UL'.
+ARUINT2ARX           = 0xD9E7   ; Transfers U-Reg as an integer to AR-X in the format 'B2 UH UL'
 BCMD_RLM_STR         = 0xD9F3   ; Basic RIGHT$ / LEFT$ / MID$ Commands
 MULT_16x16           = 0xDA71   ; (50) 16 * 16 Bit Multiplication (U-Reg * Y-Reg)
 SEARCH_OP_TBL        = 0xDA98   ; Searches operator table by value in accumulator 17 entries of 5 bytes at FVAL_TBLE (C3ABH). An unknown character is taken as ENTER (the end of the expression).
 TWOSCOMP             = 0xDAA8   ; Forms a two's complement of U-Reg
 EVAL_USING           = 0xDAB2   ; Y-Reg points to a string with USING parameters. Evaluation and transfer to the using pointers.
-EVAL_USING_1         = 0xDAB4   ; Read USING parameters and update in memory. Jump in case of error.
+EVAL_USING_1         = 0xDAB4   ; Read USING parameters and update in memory. Jump in case of error
 IS_ARX_BCD           = 0xDB87   ; (26) Branches with error 17 if AR-X holds a string
-ARX_IN_STRBUF        = 0xDB95   ; Checks whether the address in the AR-X is within the string buffer.
+ARX_IN_STRBUF        = 0xDB95   ; Checks whether the address in the AR-X is within the string buffer
 IS_VAR_1DIM          = 0xDBB1   ; (28) Branches with error 18 unless exactly one value is pending
-S_VAR_1DIM_1         = 0xDBB3   ; As (28) with A = the number of values wanted (RIGHT$ 2, MID$ 3, ...).
+S_VAR_1DIM_1         = 0xDBB3   ; As (28) with A = the number of values wanted (RIGHT$ 2, MID$ 3, ...)
 ADDR_2_UREG          = 0xDBBC   ; (F4) Loads U-Reg with address from main memory
 UREG_FRM_BSTK        = 0xDBD3   ; Gets U-Reg from basic stack
 UREG_2_BSTK          = 0xDBE0   ; Save U-Reg on the basic stack. Loads error code 0E to UH in case of stack overflow. If o.k. C = 0.
 ARX_2_BSTK           = 0xDBF5   ; Transfer AR-X to Basic Stack
-ARX_FRM_MEM          = 0xDC0C   ; Transfers AR-X to the memory cell pointed to by X-Reg (8 bytes).
+ARX_FRM_MEM          = 0xDC0C   ; Transfers AR-X to the memory cell pointed to by X-Reg (8 bytes)
 ARX_FRM_BSTK         = 0xDC16   ; (30) Get AR-X from Basic Stack
 PREP_LCD_OUT_OLD     = 0xDC32   ; Copy of A04's PREP_LCD_OUT ($EF67), reached through the stub at EF67H (JMP $DC32) that the CE-158 LOW ROM calls at its $96FD; no call inside this ROM
 LCD_CHARS_OPEN_OLD   = 0xDC4C   ; Unreferenced copy of A04's LCD_CHARS_OPEN ($EEB0)
@@ -139,26 +139,26 @@ CHAR_MEM_N_RANGE_    = 0xDCB6   ; (02) Is next character in main memory in speci
 CHAR_IN_RANGE        = 0xDCB7   ; (00) Checks whether character in U-Reg in specific ASCII code range
 CHECK_AT_END         = 0xDCC5   ; (C8) Branch if not end of command sequence or end of line
 CHECK_AT_END_U       = 0xDCC6   ; (04) As (C8), with the character already in U-Reg
-CHECK_CHAR_TOKEN     = 0xDCD4   ; (C2) Checks for the presence of a specific character or token.
-CHECK_CHAR_TOKEN_1   = 0xDCD5   ; (C4) Checks tokens/characters in U-Reg with data bytes If !=, branch.
+CHECK_CHAR_TOKEN     = 0xDCD4   ; (C2) Checks for the presence of a specific character or token
+CHECK_CHAR_TOKEN_1   = 0xDCD5   ; (C4) Checks tokens/characters in U-Reg with data bytes If !=, branch
 RTN_2_MAIN           = 0xDCE9   ; (4C) Return to a main program (after the last data byte)
 RTN_2_MAINY          = 0xDCED   ; (4E) Return to main program (after data byte), restore the BASIC pointer
 RTN_2_MAIN_4         = 0xDCF9   ; (48) Return to a main program (relative jump)
 RTN_2_DA             = 0xDCFD   ; (4A) Return to distance address. Restore Y-Reg
 LOAD_NEXT            = 0xDD08   ; (C0) Load next character/token into U-REG
 DEC_YREG             = 0xDD13   ; (C6) Decrements Y-Reg for tokens in U-Reg by 2-bytes, or by 1-byte for characters. Correct program pointer
-CONV_ARX_IF_INT      = 0xDD1A   ; (D2) Convert AR-X with subroutine DD2D (10) if it is integer value.
+CONV_ARX_IF_INT      = 0xDD1A   ; (D2) Convert AR-X with subroutine DD2D (10) if it is integer value
 CONV_UREG            = 0xDD2D   ; (10) Convert U-Reg according to data bytes
-CONV_UREG_1          = 0xDD2F   ; Like subroutine (10) $DD2D, with the value in X-Reg.
+CONV_UREG_1          = 0xDD2F   ; Like subroutine (10) $DD2D, with the value in X-Reg
 UREG_2_MEM           = 0xDDB5   ; (F6) U-Reg transferred to main memory
 LOAD_XREG            = 0xDDC8   ; (CC) Load X-Reg with 16-bit value from memory page 78XX
 ARX_2_VAR            = 0xDDD9   ; (08) Transfers result from AR-X to a fixed variable or clock module
 VAR_2_ARX            = 0xDE5E   ; (0A) Variable, whose address is in AR-X, is transferred numerically to AR-X, if string: determine length
 BCMD_TIME            = 0xDE82   ; Basic command TIME
-CREATE_CSI           = 0xDE97   ; (0C) Gets length of the string from U-Reg and creates CSI in AR-X.
+CREATE_CSI           = 0xDE97   ; (0C) Gets length of the string from U-Reg and creates CSI in AR-X
 CREATE_CSI_4         = 0xDEAF   ; (24) Creates CSI in AR-X
 CSI_ARX_2_XREG       = 0xDEBC   ; (DC) Loads CSI from AR-X address to X-Reg length to UL and accumulator
-CSI_ARX_2_XREG_1     = 0xDEBE   ; Transfers from address 7A UL, 16-bit address to X-Reg and length to UL.
+CSI_ARX_2_XREG_1     = 0xDEBE   ; Transfers from address 7A UL, 16-bit address to X-Reg and length to UL
 PRG_PNT_FRM_BSTK     = 0xDEC7   ; Get program pointer from basic stack
 PRG_PNT_FRM_BSTK_1   = 0xDED1   ; (D6) Loads address pointer from memory to AR-Y:
 PROC_STAT_2_MEM      = 0xDEE3   ; (D4) Save the pointer of the current processing status to memory
@@ -168,22 +168,22 @@ XFER_3_ADDR          = 0xDF06   ; Transfers 3 addresses (program pointer) within
 STRING_2_CSI         = 0xDF0F   ; (36) Create CSI in AR-X for string. C=0 if no string found
 SWITCH_CASE          = 0xDF23   ; (34) Syntax check and multiple branching Multiple branching after character test
 CHECK_CALC_MODE      = 0xDF3B   ; (D8) Checks calculator mode
-CHECK_QUOTES         = 0xDF42   ; Syntax check: Checks if the string enclosed in "..." max 80 characters.
+CHECK_QUOTES         = 0xDF42   ; Syntax check: Checks if the string enclosed in "..." max 80 characters
 CHECK_QUOTES_1       = 0xDF44   ; As CHECK_QUOTES, with UL = the number of commas allowed (returns with UL = FFH after that many).
 IS_STRING            = 0xDF63   ; (22) If string constant follows in main memory, save CSI to AR-X
 FIND_NEXT_LINE       = 0xDF72   ; (20) Find next beginning of line from (Y-Reg)
 UPDATE_PRG_PARAM     = 0xDF80   ; (18) Updates program parameters for next instruction
 PRG_SA_2_XREG        = 0xDF93   ; (12) Loads program start address to X-Reg
 STR_2_STRBUF         = 0xDFA0   ; Inserts a string, the address of which is stored in AR-X, into the string buffer. Jump if overflow to D1. Update buffer pointers.
-STR_2_STRBUF_1       = 0xDFA1   ; Inserts String pointed to by X-Res into String buffer. Jump if overflow.
+STR_2_STRBUF_1       = 0xDFA1   ; Inserts String pointed to by X-Res into String buffer. Jump if overflow
 STRBUF_2FULL         = 0xDFB4   ; Checks whether the string buffer can still hold the number of characters contained in the accumulator. If not, C=1.
 STRBUF_2_ARX         = 0xDFC4   ; Save String buff pointers to X-Reg and AR-X. Updating pointer with YL
-STRBUF_2_ARX_1       = 0xDFC5   ; Loads AR-X with a pointer to the string buffer.
+STRBUF_2_ARX_1       = 0xDFC5   ; Loads AR-X with a pointer to the string buffer
 U_MINUS_X            = 0xDFE2   ; U-Reg=U-Reg-X-Reg. If overflow occurs C=0 and UH=16
 MEM_IN_UREG          = 0xDFEE   ; Calculates the free memory space "MEM" in U-Reg
-STATUS_2_UREG        = 0xDFF3   ; U-Reg = STATUS 1-2. Program start after X-Reg; length according to U.
+STATUS_2_UREG        = 0xDFF3   ; U-Reg = STATUS 1-2. Program start after X-Reg; length according to U
 STATUS_2_UREG_1      = 0xDFF5   ; (16) U-Reg = U-Reg - X-Reg. Determines the difference between the X-Reg and the end of the program memory (STATUS 1-2).
-STATUS_1M2_UREG      = 0xDFFA   ; (14) U-Reg = STATUS 1-2 . Loads X with program start, U with length.
+STATUS_1M2_UREG      = 0xDFFA   ; (14) U-Reg = STATUS 1-2 . Loads X with program start, U with length
 RESET                = 0xE000   ; PC-1600: THE LH5803 SIDE OF THE CALLH BRIDGE
 X_EXCOMM             = 0xE023   ; Entry points for the Z-80 (CALLH mode 30H, LHPC = the address)
 X_FUNC               = 0xE02D   ; (Z-80 FUNC 0202H) Evaluate a PC-1500 function
@@ -197,10 +197,10 @@ LHSETPV              = 0xE21A   ; Set PV from LHPV (interrupts off meanwhile, fl
 WAITNOKEYS           = 0xE23D   ; Waits until no more keys are pressed
 WAIT_4_KB            = 0xE243   ; Entering a Character Using the Keyboard (Page 324:Keyboard Status)
 KANA_KEYPAGE         = 0xE357   ; Page of the kana keyboard table: KATACHAR, C6H when it is C7H (see $C50C)
-ISKEY                = 0xE418   ; Checks whether key is pressed. If not, Z=1.
+ISKEY                = 0xE418   ; Checks whether key is pressed. If not, Z=1
 ISKEY_1              = 0xE41A   ; Keyboard query of the strobe lines in A. No key pressed: Z=1
-KEY_2_ASCII          = 0xE42C   ; Keyboard query: ASCII code in accumulator. If no key pressed: C=1.
-CHK_BRK              = 0xE451   ; (A6) Checks if Break was pressed. If so, Z=0; if no Z=1.
+KEY_2_ASCII          = 0xE42C   ; Keyboard query: ASCII code in accumulator. If no key pressed: C=1
+CHK_BRK              = 0xE451   ; (A6) Checks if Break was pressed. If so, Z=0; if no Z=1
 BCMD_OPN             = 0xE457   ; Basic command OPN ["device"]
 STR_COMP             = 0xE4A1   ; (9E) Comparison of two strings
 TOK_TABL_SRCH        = 0xE4A8   ; (BE) Find the first peripheral ROM (55H at XX00H) below C000H
@@ -223,7 +223,7 @@ ISR_HANDLER          = 0xE6A5   ; (F8) Maskable interrupt
 TIMER_ISR            = 0xE7D9   ; (FA) Timer interrupt: clear the timer (AM0)
 LCD1500_CLR          = 0xE8BF   ; Clear the display RAM page UH (UH00H-UH4DH) with the Z-80 trap off
 PRGM_DISP            = 0xE8CA   ; Display Program
-STATUS_CHK           = 0xE9EB   ; Checks display and input status.
+STATUS_CHK           = 0xE9EB   ; Checks display and input status
 USING_FORMAT         = 0xEA78   ; (96) Using formatting
 LH_TRAPON            = 0xEAC8
 ARX_2_ASCII          = 0xEB40   ; (86) Converts AR-X to ASCII according to USING parameters
@@ -239,10 +239,10 @@ CURSOR_OFF           = 0xECE8   ; (84) Turns off the blinking cursor; A04 $EF00 
 GPRINT_INI           = 0xECED   ; Set up GPRINT output (X-Reg = 7B10H, YH = 76H, Carry=1) and LH_TRAPOFF
 LH_TRAPOFF           = 0xECF4   ; P_MOD b0 := 0: writes of the LH5803 into the PC-1500 display RAM no longer interrupt the Z-80 (NMI150, which mirrors them to the LCD)? Set while the LH5803 itself drives the LCD or the sub-CPU port.
 OUTBUF_2_LCD         = 0xECFA   ; Output of 26 characters of the output buffer
-OUTBUF_2_LCD_1       = 0xED00   ; (92) Output text on LCD. U-Reg contains start address; A the length.
+OUTBUF_2_LCD_1       = 0xED00   ; (92) Output text on LCD. U-Reg contains start address; A the length
 XREG_2_LCD           = 0xED3B   ; Outputs text from U-Reg on LCD, # characters in XL. The output is independent of the value of the matrix pointer: from column 0, and the old
 CHAR_OUT             = 0xED4D   ; Output a character at the next matrix column
-CHAR_OUT_1           = 0xED57   ; Output of the character in accumulator at next matrix column.
+CHAR_OUT_1           = 0xED57   ; Output of the character in accumulator at next matrix column
 CHAR_OUT_2           = 0xED5B   ; (8A) Output of ASCII character in accumulator starting at matrix column address pointed to by X-Reg. Second character set is recognized.
 CHAR_2_HEX           = 0xED7D   ; Converts characters in the accumulator to HEX nibble
 ASCII_2_HEX          = 0xED95   ; Convert 2 ASCII characters to a hex byte
@@ -250,13 +250,13 @@ MTRX_IN_RANGE        = 0xEDAB   ; (90) Checks whether the matrix pointer is stil
 MTRX_INC             = 0xEDB1   ; (8E) Increases matrix pointer if still in the permissible range 0-155: CURSOR_PTR + 1, at most 9CH. C = 1 when the result is 9CH (clamped or just reached); A = the new value.
 LCD_CACHE            = 0xEDC1   ; Save the display RAM in 7B10H-7BABH 7600H-764DH -> 7B10H-7B5DH, 7700H-774DH -> 7B5EH-7BABH (the string buffer and the output buffer). The old title "cache of 7810-7BFF" was wrong.
 LCD_RESTORE          = 0xEDD8   ; Retrieve the display RAM from 7B10H-7BABH and redraw the LCD
-GPRINT_OUT           = 0xEDEF   ; Output characters from accumulator to next matrix column address.
+GPRINT_OUT           = 0xEDEF   ; Output characters from accumulator to next matrix column address
 XREG_2_MATRIX_COL    = 0xEE1F   ; (8C) Calculate in X-Reg matrix column address from pointer in $7875
-XREG_2_MATRIX_COL_1  = 0xEE22   ; Calculated from the accumulator matrix column address in the X-Reg.
+XREG_2_MATRIX_COL_1  = 0xEE22   ; Calculated from the accumulator matrix column address in the X-Reg
 CHAR_2_ADDR          = 0xEE48   ; Retrieves the address in character set table for characters in the accumulator. 2nd Character set is taken into account.
 LCD_CLR              = 0xEE71   ; (F2) Clears the LCD display
 SAVE_LCD_CURS        = 0xEE80   ; Save the cursor state and the display
-RESTORE_LCD_CURS     = 0xEE99   ; Transfer back cursor parameters and display.
+RESTORE_LCD_CURS     = 0xEE99   ; Transfer back cursor parameters and display
 BCMD_POINT           = 0xEECB   ; Basic command POINT
 DELAY64              = 0xEEEC   ; Wait U-Reg periods of the 1/64 s pulse; C = 1 if BREAK was pressed
 USING_2_STK          = 0xEF03   ; Saves USING parameters on processor stack ($7895-$7897) and deletes USING parameters: USINGF, USINGM, USING_CHR are pushed under the return address (it is popped into Y-Reg, which is therefore lost) and set 0;

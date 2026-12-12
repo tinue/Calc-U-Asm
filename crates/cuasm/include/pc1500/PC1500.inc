@@ -15,7 +15,7 @@
 
 SA_XREG_2RAM         = 0xC001   ; (CA) Transfers X-Reg to memory page 78XX (low byte of the address in D1)
 SAVEVARPTR           = 0xC00E   ; (DA) Variable address from U-Reg and length from AR-X to the current-variable pointer (7883-7885)
-SAVEVARPTR_1         = 0xC011   ; Store address from U-Reg and Accumulator.
+SAVEVARPTR_1         = 0xC011   ; Store address from U-Reg and Accumulator
 BASIC_INT            = 0xC400   ; (E2) BASIC interpreter: Y-Reg points to command or line end
 BASIC_INT_1          = 0xC401   ; (40) Process command in U-Reg
 BCMD_LET             = 0xC458   ; BASIC command LET
@@ -64,7 +64,7 @@ BTN_LEFT             = 0xCC22   ; Cursor Left Button
 BTN_UP               = 0xCC38   ; Cursor Up Button
 BTN_DOWN             = 0xCC48   ; Cursor Down Button
 FIND_LINE            = 0xCC86   ; Finds address of the 1st program byte of a line number
-FIND_LINE_1          = 0xCC8B   ; Searches for line number.
+FIND_LINE_1          = 0xCC8B   ; Searches for line number
 BTN_ENTER            = 0xCCC1   ; Enter Button
 INIT_IBUF_R          = 0xCCDE   ; Initializes "right boundary" of the input buffer with CR (0D)
 UNLOCK               = 0xCD6A   ; Unlock, cancles LOCK
@@ -74,7 +74,7 @@ ERRN                 = 0xCD8B   ; (E0) Output error from UH
 INS2INBUF            = 0xCDE6   ; INSERT - Pass characters/tokens from U-Reg to input buffer
 CHAR2INBUF           = 0xCE10   ; Character input in Input Buffer
 DELFRMINBUF          = 0xCE38   ; DELETE (a character in the input buffer)
-DEFEVAL              = 0xCE4A   ; Evaluate programmed button; Clears input buffer.
+DEFEVAL              = 0xCE4A   ; Evaluate programmed button; Clears input buffer
 RES_KEY_CODE         = 0xCE87   ; Determines the associated reserve key code for the function key
 RSRV_MEM_START       = 0xCE9F   ; (38) Determines reserve memory start address +8
 RSRV_TXT             = 0xCEAF   ; Determines the start address of the text that explains the reserve assignment for the set reserve key level I, II, or III.
@@ -83,32 +83,32 @@ TXFR_RSV_KEY         = 0xCED0   ; Change reserve key assignment
 TXFR_RSV_TXT         = 0xCF0B   ; Transfers text declaring reserve button level to reserve memory area
 PRGLINE_TDI          = 0xCF27   ; Transfer, delete, insert line from Input buffer
 INIT_SYS_ADDR        = 0xCFCC   ; Initializes system addresses and turn off TRACE_PARAM
-INIT_SYS_ADDR_1      = 0xCFD0   ; Initialization of system addresses.
-INIT_SYS_ADDR_4      = 0xCFF7   ; Initializes FOR / GOSUB pointers. Sets the error flag.
+INIT_SYS_ADDR_1      = 0xCFD0   ; Initialization of system addresses
+INIT_SYS_ADDR_4      = 0xCFF7   ; Initializes FOR / GOSUB pointers. Sets the error flag
 INIT_SYS_ADDR_5      = 0xCFFB   ; (3A) Initializes the BASIC stack, the keyboard and the input status
-INIT_SYS_ADDR_6      = 0xD00D   ; Initialization of the program pointers.
+INIT_SYS_ADDR_6      = 0xD00D   ; Initialization of the program pointers
 INPUT_EDITED         = 0xD011   ; Checks whether the inputs for an INPUT command are edited
 INBUF_CLR            = 0xD021   ; Clears the rest of the input buffer with "0D"
 INBUF_CLR_1          = 0xD02B   ; Clear input buffers with "0D" and initializes Input buffer pointers
-INBUF_CLR_2          = 0xD030   ; Clears the input buffer and sets V-Reg to the beginning of the input buffer.
-INBUF_CLR_3          = 0xD034   ; Clears input buffer.
+INBUF_CLR_2          = 0xD030   ; Clears the input buffer and sets V-Reg to the beginning of the input buffer
+INBUF_CLR_3          = 0xD034   ; Clears input buffer
 SYSMSG               = 0xD03E   ; (2A) Transfer system messages from memory page C3xx
-SYSMSG_1             = 0xD046   ; Transfers system messages.
+SYSMSG_1             = 0xD046   ; Transfers system messages
 SYSMSG_3             = 0xD049   ; Transfers UL bytes from X-Reg to Y-Reg
-VAR_ON_BSTK          = 0xD04C   ; Searches for variable on Basic stack, if not found C=0.
+VAR_ON_BSTK          = 0xD04C   ; Searches for variable on Basic stack, if not found C=0
 POP_BSTK             = 0xD065   ; (06) Gets address from Basic-Stack to U-Reg
 PSH_BSTK             = 0xD071   ; (32) Save U-Reg on Basic Stack
 DEL_STD_VARS         = 0xD080   ; Delete variable (standard and dimensioned variable)
 DEL_DIM_VAR          = 0xD091   ; Delete dimensioned variables
 DEL_DIM_VAR_1        = 0xD09C   ; Delete dimensioned variable if program and variable memory overlap
-DEL_DIM_VAR_2        = 0xD0AA   ; Delete standard variables (176 bytes) from XH 50.
+DEL_DIM_VAR_2        = 0xD0AA   ; Delete standard variables (176 bytes) from XH 50
 DEL_DIM_VAR_3        = 0xD0AE   ; Delete UL+1 bytes from X-Reg
 PRG_SEARCH           = 0xD0B4   ; Initializes pointer for search program
 PRG_SEARCH_1         = 0xD0BC   ; Loads address pointed to by X-Reg 2-bytes (line number) after search pointer
 COMPARE_BCD          = 0xD0D2   ; Compare BCD numbers in AR-X & AR-Y according to operand in Accumulator Set
 COMPARE_STR          = 0xD0F9   ; Comparison of two strings according to operator in the accumulator
-COMPARE_STR_7        = 0xD14C   ; Passes number pointed to by Y-Reg to AR-X.
-BCD_Y2ARX            = 0xD14F   ; BCD value pointed to by Y-Reg passed to AR-X. Jump if error.
+COMPARE_STR_7        = 0xD14C   ; Passes number pointed to by Y-Reg to AR-X
+BCD_Y2ARX            = 0xD14F   ; BCD value pointed to by Y-Reg passed to AR-X. Jump if error
 SEARCH_LINE_ADDR     = 0xD225   ; Finds address of line number which contains address to which X-Reg points and transfers this value to search pointers (78A6 f.).
 SEARCH_LINE_ADDR_1   = 0xD229   ; Finds the address of the program line pointed to by Y-Reg from the address pointed to by X-Reg. (like D225)
 ERR_LINE_2_INBUF     = 0xD246   ; Transfer line where error occurred to input buffer
@@ -127,13 +127,13 @@ RES_VAR_SPACE_2      = 0xD386   ; Reserves space for variables
 DELU_FROMX           = 0xD3C4   ; Deletes U-bytes from X-Reg
 DEC_2_HEX            = 0xD3D5   ; Conversion decimal to hexadecimal
 GET_VAR_NAME         = 0xD407   ; Retrieves the encoded name of variable pointed to by Y-Reg
-GET_VAR_NAME_1       = 0xD40D   ; Find encoded variable name whose 1st letter is in UL and 2nd letter in Y-Reg.
+GET_VAR_NAME_1       = 0xD40D   ; Find encoded variable name whose 1st letter is in UL and 2nd letter in Y-Reg
 GET_VAR_ADDR         = 0xD45D   ; (CE) Gets the address of the variable whose name is pointed to by Y-Reg
 GET_VAR_ADDR_1       = 0xD461   ; (0E) Find address of the variable whose name is stored in U-Reg
 DEFAULT_VAR          = 0xD52A   ; Determines indexed default variable
-ARX_2_INT            = 0xD5F9   ; (D0) Convert AR-X to integer and load to U-Reg. D1 specifies the area.
-CALC_EXPR            = 0xD6C0   ; (2E) Calculates formula expression and transfers result to AR-X.
-CALC_EXPR_3          = 0xD6DF   ; (DE) Calculates formula pointed to by Y-Reg and transfers the result to AR-X.
+ARX_2_INT            = 0xD5F9   ; (D0) Convert AR-X to integer and load to U-Reg. D1 specifies the area
+CALC_EXPR            = 0xD6C0   ; (2E) Calculates formula expression and transfers result to AR-X
+CALC_EXPR_3          = 0xD6DF   ; (DE) Calculates formula pointed to by Y-Reg and transfers the result to AR-X
 GET_VAR_INDEX        = 0xD7CA   ; Find index of variable
 STR_CONCAT           = 0xD925   ; Concatenate two strings
 BCMD_PEEK            = 0xD993   ; Basic commands PEEK#/PEEK
@@ -143,7 +143,7 @@ BCMD_CHR             = 0xD9B1   ; Basic CHR$ Command
 BCMD_STR             = 0xD9CF   ; Basic STRS command
 BCMD_LEN             = 0xD9D7   ; Basic VAL command
 BCMD_LEN_1           = 0xD9DD   ; Basic LEN / ASC Command
-ARUINT2ARX           = 0xD9E7   ; Transfers U-Reg as an integer to AR-X in the format '82 UH UL '.
+ARUINT2ARX           = 0xD9E7   ; Transfers U-Reg as an integer to AR-X in the format '82 UH UL '
 BCMD_RLM_STR         = 0xD9F3   ; Basic RIGHT$ / LEFT$ / MID$ Commands
 BCMD_STATUS          = 0xDA44   ; Basic STATUS Command
 BCMD_MEM             = 0xDA5D   ; Basic MEM Command
@@ -151,10 +151,10 @@ MULT_16x16           = 0xDA71   ; (50) 16 * 16 Bit Multiplication (U-Reg * Y-Reg
 SEARCH_OP_TBL        = 0xDA98   ; Searches operator table by value in accumulator
 TWOSCOMP             = 0xDAA8   ; Forms a two's complement of U-Reg
 EVAL_USING           = 0xDAB2   ; Y-Reg points to a string with USING parameters. Evaluation and transfer to the using pointers.
-EVAL_USING_1         = 0xDAB4   ; Read USING parameters and update in memory. Jump in case of error.
+EVAL_USING_1         = 0xDAB4   ; Read USING parameters and update in memory. Jump in case of error
 IS_ARX_BCD           = 0xDB87   ; (26) Checks AR-X for BCD format and branches
-ARX_IN_STRBUF        = 0xDB95   ; Checks whether the address in the AR-X is within the string buffer.
-IS_VAR_1DIM          = 0xDBB1   ; (28) Checks in $788C to see if the variable was one-dimensional.
+ARX_IN_STRBUF        = 0xDB95   ; Checks whether the address in the AR-X is within the string buffer
+IS_VAR_1DIM          = 0xDBB1   ; (28) Checks in $788C to see if the variable was one-dimensional
 S_VAR_1DIM_1         = 0xDBB3   ; Checks whether the variable's number of dimensions equals A; if not, error 12 and branch to D1
 ADDR_2_UREG          = 0xDBBC   ; (F4) Loads U-Reg with address from main memory
 UREG_FRM_BSTK        = 0xDBD3   ; Gets U-Reg from basic stack
@@ -162,21 +162,21 @@ UREG_2_BSTK          = 0xDBE0   ; Save U-Reg on the basic stack. Loads error cod
 ARX_2_BSTK           = 0xDBF5   ; Transfer AR-X to Basic Stack
 ARX_FRM_MEM          = 0xDC0C   ; Transfers AR-X to the memory X-Reg points to (8 bytes)
 ARX_FRM_BSTK         = 0xDC16   ; (30) Get AR-X from Basic Stack
-ARX_FRM_BSTK_1       = 0xDC20   ; Stores 8 bytes from address X-Reg to AR-X.
+ARX_FRM_BSTK_1       = 0xDC20   ; Stores 8 bytes from address X-Reg to AR-X
 FUNC_2_ARX           = 0xDCA6   ; (2C) Passes function result to AR-X. $DCA6
 CHAR_MEM_N_RANGE_    = 0xDCB6   ; (02) Is next character in main memory in specific ASCII code range
 CHAR_IN_RANGE        = 0xDCB7   ; (00) Checks whether character in U-Reg in specific ASCII code range
 CHECK_AT_END         = 0xDCC5   ; (C8) Branch if not end of command sequence or end of line
 CHECK_AT_END_U       = 0xDCC6   ; (04) Like (C8), but the character is already in U-Reg
-CHECK_CHAR_TOKEN     = 0xDCD4   ; (C2) Checks for the presence of a specific character or token.
-CHECK_CHAR_TOKEN_1   = 0xDCD5   ; (C4) Checks tokens/characters in U-Reg with data bytes If !=, branch.
+CHECK_CHAR_TOKEN     = 0xDCD4   ; (C2) Checks for the presence of a specific character or token If found, a branch is made to the offset address.
+CHECK_CHAR_TOKEN_1   = 0xDCD5   ; (C4) Checks tokens/characters in U-Reg with data bytes If !=, branch
 RTN_2_MAIN           = 0xDCE9   ; (4C) Return to a main program (after the last data byte)
-RTN_2_MAIN_Y         = 0xDCED   ; (4E) Return to main program (after data byte).
+RTN_2_MAIN_Y         = 0xDCED   ; (4E) Return to main program (after data byte) Restore Basic program pointer
 RTN_2_MAIN_4         = 0xDCF9   ; (48) Return to a main program (relative jump)
 RTN_2_DA             = 0xDCFD   ; (4A) Return to distance address. Restore Y-Reg $DCFD
 LOAD_NEXT            = 0xDD08   ; (C0) Load next character/token into U-REG
 DEC_YREG             = 0xDD13   ; (C6) Decrements Y-Reg for tokens in U-Reg by 2-bytes, or by 1-byte for characters. Correct program pointer
-CONV_ARX_IF_INT      = 0xDD1A   ; (D2) Convert AR-X with subroutine DD2D (10) if it is integer value.
+CONV_ARX_IF_INT      = 0xDD1A   ; (D2) Convert AR-X with subroutine DD2D (10) if it is integer value
 CONV_UREG            = 0xDD2D   ; (10) Convert U-Reg according to data bytes 00: Save U-Reg to AR-X in BCD format. (0-65535) 40: Save to (Y-Reg) in ASCII
 CONV_UREG_1          = 0xDD2F   ; Like subroutine (10) $DD2D
 UREG_2_MEM           = 0xDDB5   ; (F6) U-Reg transferred to main memory
@@ -184,10 +184,10 @@ LOAD_XREG            = 0xDDC8   ; (CC) Load X-Reg with 16-bit value from memory 
 ARX_2_VAR            = 0xDDD9   ; (08) Transfers result from AR-X to a fixed variable or clock module
 VAR_2_ARX            = 0xDE5E   ; (0A) Variable, whose address is in AR-X, is transferred numerically to AR-X, if string: determine length
 BCMD_TIME            = 0xDE82   ; Basic command TIME
-CREATE_CSI           = 0xDE97   ; (0C) Gets length of the string from U-Reg and creates CSI in AR-X.
+CREATE_CSI           = 0xDE97   ; (0C) Gets length of the string from U-Reg and creates CSI in AR-X
 CREATE_CSI_4         = 0xDEAF   ; (24) Creates CSI in AR-X
 CSI_ARX_2_XREG       = 0xDEBC   ; (DC) Loads CSI from AR-X address to X-Reg length to UL and accumulator
-CSI_ARX_2_XREG_1     = 0xDEBE   ; Transfers from address 7A UL, 16-bit address to X-Reg and length to UL.
+CSI_ARX_2_XREG_1     = 0xDEBE   ; Transfers from address 7A UL, 16-bit address to X-Reg and length to UL
 PRG_PNT_FRM_BSTK     = 0xDEC7   ; Get program pointer from basic stack
 PRG_PNT_FRM_BSTK_1   = 0xDED1   ; (D6) Loads address pointer from memory to AR-Y:
 PROC_STAT_2_MEM      = 0xDEE3   ; (D4) Save the pointer of the current processing status to memory
@@ -197,35 +197,35 @@ XFER_3_ADDR          = 0xDF06   ; Transfers 3 addresses (program pointer) within
 STRING_2_CSI         = 0xDF0F   ; (36) Create CSI in AR-X for string. C=0 if no string found
 SWITCH_CASE          = 0xDF23   ; (34) Syntax check and multiple branching Multiple branching after character test
 CHECK_CALC_MODE      = 0xDF3B   ; (D8) Checks calculator mode $DF3B
-CHECK_QUOTES         = 0xDF42   ; Syntax check: Checks if the string enclosed in "..." max 80 characters.
-CHECK_QUOTES_1       = 0xDF44   ; As above, check whether the string is enclosed by "...". If not UL=FF.
+CHECK_QUOTES         = 0xDF42   ; Syntax check: Checks if the string enclosed in "..." max 80 characters Whether the program is running. If so, Z=0.
+CHECK_QUOTES_1       = 0xDF44   ; As above, check whether the string is enclosed by "...". If not UL=FF
 IS_STRING            = 0xDF63   ; (22) If string constant follows in main memory, save CSI to AR-X $DF63
 FIND_NEXT_LINE       = 0xDF72   ; (20) Find next beginning of line from (Y-Reg)
 UPDATE_PRG_PARAM     = 0xDF80   ; (18) Updates program parameters for next instruction
 PRG_SA_2_XREG        = 0xDF93   ; (12) Loads program start address to X-Reg
 STR_2_STRBUF         = 0xDFA0   ; Inserts a string, the address of which is stored in AR-X, into the string buffer. Jump if overflow to D1. Update buffer pointers.
-STR_2_STRBUF_1       = 0xDFA1   ; Inserts String pointed to by X-Res into String buffer. Jump if overflow.
+STR_2_STRBUF_1       = 0xDFA1   ; Inserts String pointed to by X-Res into String buffer. Jump if overflow
 STRBUF_2FULL         = 0xDFB4   ; Checks whether the string buffer can still hold the number of characters contained in the accumulator. If not, C=1.
 STRBUF_2_ARX         = 0xDFC4   ; Save String buff pointers to X-Reg and AR-X. Updating pointer with YL
-STRBUF_2_ARX_1       = 0xDFC5   ; Loads AR-X with a pointer to the string buffer.
+STRBUF_2_ARX_1       = 0xDFC5   ; Loads AR-X with a pointer to the string buffer
 U_MINUS_X            = 0xDFE2   ; U-Reg=U-Reg-X-Reg. If overflow occurs C=0 and UH=16
 MEM_IN_UREG          = 0xDFEE   ; Calculates the free memory space "MEM" in U-Reg
-STATUS_2_UREG        = 0xDFF3   ; U-Reg = STATUS 1-2. Program start after X-Reg; length according to U.
+STATUS_2_UREG        = 0xDFF3   ; U-Reg = STATUS 1-2. Program start after X-Reg; length according to U
 STATUS_2_UREG_1      = 0xDFF5   ; (16) U-Reg = U-Reg - X-Reg. Determines the difference between the X-Reg and the end of the program memory (STATUS 1-2).
-STATUS_1M2_UREG      = 0xDFFA   ; (14) U-Reg = STATUS 1-2 . Loads X with program start, U with length.
+STATUS_1M2_UREG      = 0xDFFA   ; (14) U-Reg = STATUS 1-2 . Loads X with program start, U with length
 RESET                = 0xE000   ; Reset routine
-IO_INT               = 0xE153   ; Initializes I/O module with table from E168.
+IO_INT               = 0xE153   ; Initializes I/O module with table from E168
 ISR_HANDLER          = 0xE171   ; (F8) Maskable interrupt routine
 NMI_HANDLER          = 0xE22B   ; (FC) Non-Maskable Interrupt
 TIMER_ISR            = 0xE22C   ; (FA) Timer Interrupt
-PVBANK               = 0xE234   ; (A0) PV-banking according to status of Bit 0 in $7900. If 0, PV=1.
+PVBANK               = 0xE234   ; (A0) PV-banking according to status of Bit 0 in $7900. If 0, PV=1
 WAITNOKEYS           = 0xE23D   ; Waits until no more keys are pressed
 WAIT_4_KB            = 0xE243   ; Entering a Character Using the Keyboard (Page 324:Keyboard Status)
 AUTO_OFF             = 0xE33F   ; Auto-Power-Off Routine
-ISKEY                = 0xE418   ; Checks whether key is pressed. If not, Z=1.
-ISKEY_1              = 0xE41A   ; Keyboard query. If no key is pressed Z=0.
-KEY_2_ASCII          = 0xE42C   ; Keyboard query: ASCII code in accumulator. If no key pressed: C=1.
-CHK_BRK              = 0xE451   ; (A6) Checks if Break was pressed. If so, Z=0; if no Z=1.
+ISKEY                = 0xE418   ; Checks whether key is pressed. If not, Z=1
+ISKEY_1              = 0xE41A   ; Keyboard query. If no key is pressed Z=0
+KEY_2_ASCII          = 0xE42C   ; Keyboard query: ASCII code in accumulator. If no key pressed: C=1
+CHK_BRK              = 0xE451   ; (A6) Checks if Break was pressed. If so, Z=0; if no Z=1
 BCMD_OPN             = 0xE457   ; Basic command OPN
 STR_COMP             = 0xE4A0   ; (9E) Comparison of two strings
 TOK_TABL_SRCH        = 0xE4A8   ; (BE) Searches 1st token table below C000 If CE-158 or CE-150 connected C = 1. With CE-150 UH =2, CE-158 UH = 1.
@@ -249,8 +249,8 @@ BCMD_CLS             = 0xE865   ; Basic Command CLS
 BCMD_WAIT            = 0xE86A   ; Basic Command WAIT
 TIME_DELAY           = 0xE88C   ; Time delay by 15.625 ms * U-Reg
 PRGM_DISP            = 0xE8CA   ; Display Program
-STATUS_CHK           = 0xE9EB   ; Checks display and input status. Checks computer status.
-USING_FORMAT         = 0xEA78   ; (96) Using formatting. If error C=1.
+STATUS_CHK           = 0xE9EB   ; Checks display and input status. Checks computer status
+USING_FORMAT         = 0xEA78   ; (96) Using formatting. If error C=1
 ARX_2_ASCII          = 0xEB40   ; (86) Converts AR-X to ASCII according to USING parameters
 TRUNC_DEC            = 0xEC2F   ; Truncates trailing zeros of the decimal places (Y points behind the last digit kept) from the ASCII number string below 7A28 in the Y-Reg. (Truncation of the decimal places).
 ARX_9DEC_CHK         = 0xEC3C   ; Checks whether the value in AR-X can be completely represented with 9 decimal places. If not, C=1.
@@ -263,13 +263,13 @@ INIT_CURS            = 0xECAE   ; Deletes cursor flag and matrix pointer
 INIT_MTRX            = 0xECB2
 ARX_2_OUTBUF         = 0xECB7   ; (97) Transfers value to output buffer
 ARX_2_OUTBUF_5       = 0xECD6   ; Transfer AR-X formatted to Output Buffer
-XFER_2_OUTBUF        = 0xECE3   ; Xfer value (string/numeric) to OUTBUF and resets OUTBUF pointer.
-USING_PARAM          = 0xECEB   ; (9A) Executes using command pointed to by Y-Reg. If an error occurs C=1.
+XFER_2_OUTBUF        = 0xECE3   ; Xfer value (string/numeric) to OUTBUF and resets OUTBUF pointer
+USING_PARAM          = 0xECEB   ; (9A) Executes using command pointed to by Y-Reg. If an error occurs C=1
 OUTBUF_2_LCD         = 0xECFA   ; Output of 26 characters of the output buffer
-OUTBUF_2_LCD_1       = 0xED00   ; (92) Output text on LCD. U-Reg contains start address; A the length.
+OUTBUF_2_LCD_1       = 0xED00   ; (92) Output text on LCD. U-Reg contains start address; A the length
 XREG_2_LCD           = 0xED3B   ; Outputs text from U-Reg on LCD, # characters in XL. The output is independent of the value of the matrix pointer. Its old value is then restored.
 CHAR_OUT             = 0xED4D   ; Output a character at the next matrix column
-CHAR_OUT_1           = 0xED57   ; Output of the character in accumulator at next matrix column.
+CHAR_OUT_1           = 0xED57   ; Output of the character in accumulator at next matrix column
 CHAR_OUT_2           = 0xED5B   ; (8A) Output of ASCII character in accumulator starting at matrix column address pointed to by X-Reg. Second character set is recognized.
 CHAR_2_HEX           = 0xED7D   ; Converts characters in the accumulator to HEX nibble
 ASCII_2_HEX          = 0xED95   ; Convert 2 ASCII characters to a hex byte
@@ -280,15 +280,15 @@ LCD_RESTORE          = 0xEDD8   ; Retrieve LCD display from $7B10-$7BFF
 GPRINT_OUT           = 0xEDEF   ; Outputs the accumulator as a hex value at the next matrix column
 GPRINT_OUT_1         = 0xEDF6   ; (88) Output of accumulator as "GPRINT" value on LCD
 XREG_2_MATRIX_COL    = 0xEE1F   ; (8C) Calculate in X-Reg matrix column address from pointer in $7875
-XREG_2_MATRIX_COL_1  = 0xEE22   ; Calculated from the accumulator matrix column address in the X-Reg.
+XREG_2_MATRIX_COL_1  = 0xEE22   ; Calculated from the accumulator matrix column address in the X-Reg
 CHAR_2_ADDR          = 0xEE48   ; Retrieves the address in character set table for characters in the accumulator. 2nd Character set is taken into account.
 LCD_CLR              = 0xEE71   ; (F2) Clears the LCD display
 LCD_CLR_1            = 0xEE78   ; Clears area from (UH00)-(UH4D)
 SAVE_LCD_CURS        = 0xEE80   ; Saves the cursor parameters (787C-787F to 786C-786F) and marks the display as saved
-RESTORE_LCD_CURS     = 0xEE99   ; Transfer back cursor parameters and display.
-LCD_CHARS_OPEN       = 0xEEB0   ; Determines from A number of characters that can be displayed.
+RESTORE_LCD_CURS     = 0xEE99   ; Transfer back cursor parameters and display
+LCD_CHARS_OPEN       = 0xEEB0   ; Determines from A number of characters that can be displayed If output not possible C=1.
 BCMD_POINT           = 0xEECB   ; Basic command POINT
-CURSOR_OFF           = 0xEF00   ; (84) Turns off the blinking cursor.
+CURSOR_OFF           = 0xEF00   ; (84) Turns off the blinking cursor
 USING_2_STK          = 0xEF05   ; Saves USING parameters on processor stack ($7895-$7897)
 ARX_2_STRNG          = 0xEF1B   ; Convert AR-X to string
 STK_2_USING          = 0xEF35   ; Gets USING parameters from stack
@@ -301,7 +301,7 @@ ADDIT                = 0xEFBA   ; (F0) Addition: AR-X = AR-X + AR-Y
 SQUARE               = 0xF019   ; AR-X = AR-X * AR-X
 MULTIPLY             = 0xF01A   ; (7E) Multiplication: AR-X = AR-X* AR-Y
 ADD_N_AR             = 0xF067   ; Adds the mantissas of those AR to the AR-X that are preselected by the value in the accumulator. If bit# is set 7:AR-W, 6:AR-V, 5:AR-U, 4:AR-Y, 3:AR-Z are added.
-RECIPRICAL           = 0xF080   ; (6E) Reciprocal of AR-X AR-X=1/AR-X (if error C=1).
+RECIPRICAL           = 0xF080   ; (6E) Reciprocal of AR-X AR-X=1/AR-X (if error C=1)
 DIVISION             = 0xF084   ; (58) Division: AR-X = AR-X / AR- Y
 SQR_ROOT             = 0xF0E9   ; AR-X = SQR (AR-X)
 BCMD_LN              = 0xF161   ; Basic command LN
@@ -318,20 +318,20 @@ BCMD_DEG             = 0xF531   ; Basic command DEG
 BCMD_DMS             = 0xF564   ; Basic command DMS
 BCMD_ABS             = 0xF597   ; Basic command ABS
 BCMD_SGN             = 0xF59D   ; Basic command SGN
-BCMD_PI              = 0xF5B5   ; Basic command PI, Loads PI to AR-Y.
+BCMD_PI              = 0xF5B5   ; Basic command PI, Loads PI to AR-Y
 BCMD_INT             = 0xF5BE   ; Basic command INT
 BCMD_RND             = 0xF5DD   ; Basic command RND
 RAND_GEN             = 0xF5EB   ; Create random number in AR-X
 RAND_GEN_5           = 0xF61B   ; (5C) Generates RANDOM number and updates RND pointer
 RAND_GEN_7           = 0xF63C   ; Sets the 11th and 12th digit (byte 7) of the result to 00
 BCMD_RANDOM          = 0xF641   ; Basic command RANDOM
-ARX_2_BCD_ABS        = 0xF65D   ; Converts AR-X into BCD form. AR-X to A. (absolute value).
+ARX_2_BCD_ABS        = 0xF65D   ; Converts AR-X into BCD form. AR-X to A. (absolute value)
 ARX_2_BCD_ABS_1      = 0xF661   ; (E8) $F661 Converts AR-X to BCD form. Value already in A. (absolute value)
 ARX_2_BCD_ABS_2      = 0xF663   ; (52) $F663 Converts AR-X to BCD form
 RND_2DEC_PLACES      = 0xF6A9   ; Limit result to 2 decimal places
 XFER_DEC_ARX2ARY     = 0xF6B4   ; Transfers decimal places from AR-X to AR-Y, whereby their position from AR-X is retained.
 SIGN_TEST            = 0xF6E6   ; (7C) Determines the sign of the result and puts it on the stack
-LDA_SGN_ARX          = 0xF6FB   ; (6C) Loads signs from AR-X into Accumulator, clears signs from AR-X.
+LDA_SGN_ARX          = 0xF6FB   ; (6C) Loads signs from AR-X into Accumulator, clears signs from AR-X
 XFER_ARY_2_ARS       = 0xF701   ; Transfers AR-Y to AR-S
 XFER_ARX_2_ARS       = 0xF707   ; (80) Transfers AR-X to AR-S
 XFER_ARX_2_ARY       = 0xF70D   ; (E6) Transfers AR-X to AR-Y
@@ -339,19 +339,19 @@ XFER_ARS_2_ARY       = 0xF715   ; (68) Transfers AR-S to AR-Y
 XFER_SM_ARY2ARX      = 0xF71B   ; Transfers sign and mantissa from AR-Y to AR-X
 XFER_SM_ARZ2ARX      = 0xF71F   ; Transfers sign and mantissa from AR-Z to AR-X
 XFER_SM_ARY2ARZ      = 0xF725   ; Transfers sign and mantissa from AR-Y to AR-Z
-XFER_SM_ARX2ARY      = 0xF729   ; (82) The sign and mantissa of BCD value in AR-X transferred to AR-Y.
+XFER_SM_ARX2ARY      = 0xF729   ; (82) The sign and mantissa of BCD value in AR-X transferred to AR-Y
 XFER_SM_ARX2ARZ      = 0xF72F   ; (78) Transfers sign and mantissa from AR-X to AR-Z
 XREG_2_YREG          = 0xF733   ; Block shift: 7 bytes from (X-Reg) to (Y-Reg)
-XFER_ARS_2_ARX       = 0xF737   ; Transfer AR-S to AR-X.
+XFER_ARS_2_ARX       = 0xF737   ; Transfer AR-S to AR-X
 XFER_ARY_2_ARX       = 0xF73D   ; Transfers AR-Y to AR-X
 CLR_SM_ARY           = 0xF747   ; (70) Clears the sign and mantissa of AR-Y
 CLR_SM_ARZ           = 0xF74B   ; Clears the sign and mantissa of AR-Z
 CLR_SM_ARW           = 0xF74F   ; Clears sign and mantissa of AR-W
 CLR_ARY              = 0xF753   ; Clears arithmetic register AR-Y (8 bytes from 7A10)
 CLR_ARITHMETIC_REGS  = 0xF757   ; Clears arithmetic registers
-CLR_ARITHMETIC_REGS_1 = 0xF75B   ; Clears 8 bytes from (X-Reg).
+CLR_ARITHMETIC_REGS_1 = 0xF75B   ; Clears 8 bytes from (X-Reg)
 CLR_ARITHMETIC_REGS_2 = 0xF75F   ; (76) Clears sign and mantissa in AR-X
-CLR_ARITHMETIC_REGS_3 = 0xF761   ; Clear 7 bytes from (X-Reg).
+CLR_ARITHMETIC_REGS_3 = 0xF761   ; Clear 7 bytes from (X-Reg)
 CLR_N_XREG           = 0xF763   ; (BA) Delete UL+1 bytes from (X-Reg)
 ARW_SHR_4BITS        = 0xF769   ; AR-W shift one nibble to the right (/10)
 ARZ_SHR_4BITS        = 0xF76D   ; Push AR-Z right one nibble (/10)
@@ -368,34 +368,34 @@ SWAP_ARX_ARS         = 0xF7B5   ; (64) Swaps AR-X with AR-S
 SWAP_ARX_ARY         = 0xF7B9   ; (66) Swaps AR-X with AR-Y
 SWAP_BYTES           = 0xF7BF   ; Swaps UL+1 bytes between (X-Reg) and (Y-Reg)
 ADD_ARU_ARX          = 0xF7C8   ; Add AR-U to AR-X
-ADD_SM_ARX_ARX       = 0xF7CC   ; (EE) Add the sign and mantissa of AR-X and AR-Y store them in AR-X.
-ADD_SM_ARY_ARX       = 0xF7CE   ; (72) Adds the mantissa of the AR-Y to the AR-X.
-ARX_MINUS_ARV        = 0xF7D9   ; AR-X = AR-X-AR-V.
-ARX_MINUS_ARV_1      = 0xF7DD   ; (7A) AR-X = AR-X-AR-V.
-ARX_MINUS_ARV_2      = 0xF7DF   ; Subtract from AR-X the AR pointed to by Y-Reg on entry.
-ARX_MINUS_ARV_3      = 0xF7E1   ; From the arithmetic register pointed to by X-Reg, subtract AR pointed to by Y-Reg.
-ARX_MINUS_ARV_5      = 0xF7EB   ; Calculates the decimal to AR-X in AR-X.
+ADD_SM_ARX_ARX       = 0xF7CC   ; (EE) Add the sign and mantissa of AR-X and AR-Y store them in AR-X
+ADD_SM_ARY_ARX       = 0xF7CE   ; (72) Adds the mantissa of the AR-Y to the AR-X
+ARX_MINUS_ARV        = 0xF7D9   ; AR-X = AR-X-AR-V
+ARX_MINUS_ARV_1      = 0xF7DD   ; (7A) AR-X = AR-X-AR-V
+ARX_MINUS_ARV_2      = 0xF7DF   ; Subtract from AR-X the AR pointed to by Y-Reg on entry
+ARX_MINUS_ARV_3      = 0xF7E1   ; From the arithmetic register pointed to by X-Reg, subtract AR pointed to by Y-Reg
+ARX_MINUS_ARV_5      = 0xF7EB   ; Calculates the decimal to AR-X in AR-X
 ARX_MINUS_ARV_8      = 0xF805   ; Accumulator contains the number of places by which the AR pointed to by the X-Reg is shifted to the right
 ARX_MINUS_ARV_20     = 0xF85A   ; Loads auxiliary constants to AR-Y according to the evaluation of the display according to 'RAD' or 'DEG'.
-ARX_MINUS_ARV_26     = 0xF87B   ; Transfers auxiliary constants to AR-Y.
-ARX_MINUS_ARV_28     = 0xF883   ; Loads AR-Y with auxiliary constant.
-ARX_MINUS_ARV_29     = 0xF887   ; Loads AR-Y with auxiliary constant.
-XFER_06_2_ARY        = 0xF88B   ; (62) Transfers 0.6 to AR-Y (FF 00 60 ...).
-XFER_1_2_ARY         = 0xF88F   ; (6A) Transfers numerical value 1 to AR-Y.
-ARX_POW_ARY          = 0xF89C   ; AR-X=AR-X to the power of AR-Y.
-ARX_INT_2_BCD        = 0xF92B   ; Convert AR-X from integer to BCD format.
+ARX_MINUS_ARV_26     = 0xF87B   ; Transfers auxiliary constants to AR-Y
+ARX_MINUS_ARV_28     = 0xF883   ; Loads AR-Y with auxiliary constant
+ARX_MINUS_ARV_29     = 0xF887   ; Loads AR-Y with auxiliary constant
+XFER_06_2_ARY        = 0xF88B   ; (62) Transfers 0.6 to AR-Y (FF 00 60 ...)
+XFER_1_2_ARY         = 0xF88F   ; (6A) Transfers numerical value 1 to AR-Y
+ARX_POW_ARY          = 0xF89C   ; AR-X=AR-X to the power of AR-Y
+ARX_INT_2_BCD        = 0xF92B   ; Convert AR-X from integer to BCD format
 TOK_INBUF            = 0xF957   ; Tokenizer program Converts subsets of ASCII character strings into tokens, provided these could be fount in the token tables. The input buffer is
-TOK_INBUF_1          = 0xF959   ; Tokenizer (string flag already in UH).
+TOK_INBUF_1          = 0xF959   ; Tokenizer (string flag already in UH)
 TOK_INBUF_5          = 0xF97B   ; Convert input line into tokens and use formula interpreter
 TOK_INBUF_14         = 0xF9C7   ; Searches the token tables for the word in the input buffer (tokenizer)
 DEC_OPN              = 0xFA58   ; Steps the OPN_TBL value in A to the next lower token table (2K steps)
-SET_PV               = 0xFA65   ; Sets PV bit and PV byte according to Carry bit 0 or 1.
+SET_PV               = 0xFA65   ; Sets PV bit and PV byte according to Carry bit 0 or 1
 TOKEN_CHECK          = 0xFA74   ; (3C) Checks whether a certain token table (whose right-shifted high-byte address is in the accumulator, exists. If not, C=0.
-TOKEN_CHECK_1        = 0xFA75   ; Checks whether there is a corresponding token table for a token.
+TOKEN_CHECK_1        = 0xFA75   ; Checks whether there is a corresponding token table for a token
 TOK_PROCESS          = 0xFA89   ; (1C) Processes tokens corresponding to data bytes
-PV_BANK              = 0xFB2A   ; (1E) Performs PV banking according to PV byte $79D0.
-PV_BANK_2            = 0xFB38   ; Execution of functions and trace.
-TRACE                = 0xFB9D   ; (3E) Determine and run through the trace routine.
+PV_BANK              = 0xFB2A   ; (1E) Performs PV banking according to PV byte $79D0
+PV_BANK_2            = 0xFB38   ; Execution of functions and trace
+TRACE                = 0xFB9D   ; (3E) Determine and run through the trace routine
 STRXFR               = 0xFBCB   ; Transfer string to output buffer or output to string buffer
 
 ; ---- RAM (LDA (NAME), STA (NAME), ...) ----
