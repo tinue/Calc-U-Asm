@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.9.5] - work in progress
+- **`PC1403.inc`:** `LDX_LCD_AA` (129D) is now `LDX_NUMTEXT`: it points into the number text, not at displayed LCD RAM.
+  **Breaking:** a program that uses the old name must change it.
 
 ## [0.9.4] - 2026-12-12
 - **PC-1600 includes:** the descriptions of `LWIDTH` and `CGSET80` are corrected; no name or address changes.

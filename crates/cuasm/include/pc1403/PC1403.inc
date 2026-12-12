@@ -466,7 +466,7 @@ MK_CALL_JP       = 0x1277   ; Builds the JP opcode at FF60 for BASIC CALL
 LDY_FORTOP       = 0x1281   ; Y := FE(FF35) - 1
 STACKS_RESET     = 0x128A   ; FF35 := 06, FF36 := AC
 CLR_USING        = 0x1294   ; FF40-FF43 := 00
-LDX_LCD_AA       = 0x129D   ; X := 30(AA - (0D)) - 1
+LDX_NUMTEXT      = 0x129D   ; X := 30(AA - (0D)) - 1
 SUB_A_M          = 0x12AA   ; B := A - M, A := M
 TAKE_DIGIT       = 0x12B0   ; K := (19), (19) := 00
 DIGITS_TO_DOT    = 0x12B7   ; Digits from floatY until X reads '.'
