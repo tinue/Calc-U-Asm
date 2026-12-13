@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.5] - 2026-12-13
+- **`PC1403.inc`:** `LDX_LCD_AA` (129D) is now `LDX_NUMTEXT`: it points into the number text, not at displayed LCD RAM.
+  **Breaking:** a program that uses the old name must change it.
+- **`PC1403.inc`:** every banked routine has its interface described; 36 new names, none removed or moved.
+- **PC-1600 includes:** the CE-1600P (banks 4 and 5) is in, and the names that banks 3 and 6 shared have one name each
+  (`LCDRDY_B3` …), so they are in too; more routine, port and RAM names; shorter descriptions. The LCD ports follow Sharp's numbering.
+  **Breaking:** `P_LCD1C` is now `P_LCD12_CMD`, `P_LCD1S` `P_LCD2_STAT`, `P_LCD2S` `P_LCD1_STAT`.
+- **PC-1500, CE-150, CE-158 and LH5803 includes:** reviewed against the ROM code; most of the new names are in
+  `CE158.inc`.
+  **Breaking:** names that said something else than the code does are replaced (`ARX_FRM_MEM` is now `ARX_2_MEM`,
+  `CLOAD_ENTRY` `CLOAD_COM`; look the address up in the new file), and a few keep the name with a corrected address:
+  `BCMD_NEXT` C705, `BCMD_STR` D9CE, `BCMD_LEN` D9DD, `BCMD_BEEP` E5C1, and in the LH5803 includes `CLR_SM_ARX` F75F.
+
 ## [0.9.4] - 2026-12-12
 - **PC-1600 includes:** the descriptions of `LWIDTH` and `CGSET80` are corrected; no name or address changes.
 

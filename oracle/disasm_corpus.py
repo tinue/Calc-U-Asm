@@ -13,8 +13,8 @@ the same `(…)` or `#(…)`):
 - **The name rule:** an operand that is a name in the source and a number in cuasm's text is equal when the name's
   value equals the number. The decoder names words (targets, 16-bit immediates, absolute addresses) and Z80 ports
   (`out (P_CGC), a`; of several constants of one value the one written `0x15` names a port, the one written
-  `0x0015` a word), never a byte or an LH5801 ME1 address (disasm.rs `Names`), while the corpus writes LH5801 ME1
-  registers by name (`sta #(CE150_MSK_REG)`), and now and then a byte constant.
+  `0x0015` a word), never a local label, a byte or an LH5801 ME1 address (disasm.rs `Names`), while the corpus writes
+  LH5801 ME1 registers by name (`sta #(CE150_MSK_REG)`), and now and then a byte constant.
 - **The allow-list** (`ALLOW`, a class each with its reason): other differences of spelling whose values are
   equal. A class no line needs any more fails the gate.
 
@@ -37,9 +37,11 @@ from pathlib import Path
 from common import CUASM, SDK, disasm_at, run
 
 LINE = re.compile(r"^\s*(?:([A-Za-z_]\w*):\s*)?([a-z][a-z0-9]*)\b([^;=]*);\s*([0-9A-Fa-f]{4})\s+([0-9A-Fa-f]+)\b")
-NAME = re.compile(r"[A-Za-z_]\w*")
+NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?")    # OWNER.local too
+LABEL = re.compile(r"^([A-Za-z_]\w*):")
+LOCAL = re.compile(r"(?<![\w.])\.(?=[A-Za-z_])")    # `.local`: the owner is the last label above
 NUM = re.compile(r"(?:0[xX][0-9A-Fa-f]+|\d+)")
-TOKEN = re.compile(r"\s*(0[xX][0-9A-Fa-f]+|\d+|[A-Za-z_]\w*|\$|[-+()])")
+TOKEN = re.compile(r"\s*(0[xX][0-9A-Fa-f]+|\d+|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?|\$|[-+()])")
 
 # Spellings of one value that differ otherwise than by the name rule: class -> reason.
 ALLOW = {
@@ -156,11 +158,14 @@ def check_file(cuasm, d: Path, path: Path, stats: Counter, listed: list, verbose
         listed.append(f"{rel}: assembly failed: {r.stderr.strip()[:300]}")
         return
     syms = {s["name"]: s["value"] for s in json.loads((d / "f.dbg.json").read_text())["symbols"]}
-    lines = []
+    lines, owner = [], ""
     for n, l in enumerate(text.splitlines(), 1):
+        m = LABEL.match(l)
+        owner = m.group(1) if m else owner
         m = LINE.match(l)
         if m:
-            lines.append((n, (m.group(2) + m.group(3)).strip(), int(m.group(4), 16), bytes.fromhex(m.group(5))))
+            insn = LOCAL.sub(f"{owner}.", m.group(2) + m.group(3)).strip()
+            lines.append((n, insn, int(m.group(4), 16), bytes.fromhex(m.group(5))))
     image = {a + k: x for _, _, a, b in lines for k, x in enumerate(b)}
     dec, err = disasm_at(cuasm, d, cpu, image, [a for _, _, a, _ in lines], ["--names", path])
     if err is not None:

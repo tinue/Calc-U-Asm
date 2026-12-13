@@ -8,7 +8,7 @@
 
 ; ---- ROM entry points (SJP / JMP NAME) ----
 
-MGP1_150             = 0xA28B   ; Start of MGP 1 program block
+XMOVE_L              = 0xA28B   ; Start of MGP 1 program block
 XMOVE_R              = 0xA28E   ; Moves the pen XL steps in X, ABS_POSX increasing (C = 0)
 XMOVE                = 0xA28F   ; Moves the pen XL steps in X: C = 1 decreasing ABS_POSX, C = 0 increasing. Nothing if the printer is disabled
 PAPER_FEED           = 0xA2C4   ; Feeds the paper XL steps, counting the Y scissoring counter (79E4) down, not below 1
@@ -16,6 +16,11 @@ LH5810_MSK1          = 0xA306   ; LH5810 mask register = 01H
 LH5810_MSK3          = 0xA30A   ; Clears the LH5810 interrupt flags; mask register = 03H
 XPHASE               = 0xA316   ; Next X-motor phase in MTR_PHASE bits 0-3 (UH = 0: one direction, else the other)
 YPHASE               = 0xA33C   ; Next Y-motor phase in MTR_PHASE bits 4-7 (UH = 0: one direction, else the other)
+CLIP_Y               = 0xA362   ; Counts a y step in SCIS_CTRY and cancels it outside the paper range
+CLIP_X               = 0xA39F   ; Counts an x step in ABS_POSX or, beyond the ends, in the x overrun counter
+CLIP_X_OUT           = 0xA3EB   ; Cancels an x step and adds it to the overrun counter (not in TEXT mode)
+CLIP_X_BACK          = 0xA3FB   ; Cancels an x step and takes it off the overrun counter
+COUNT_STEP           = 0xA413   ; Adds one step to a 16-bit position counter
 STEP_GRAPH           = 0xA429   ; One pen step in GRAPH mode: user counters (79E0-79E3) and scissoring counters, then the motors
 STEP_TEXT            = 0xA496   ; One pen step in TEXT mode: scissoring counters (ERROR 71 if the paper backs up too far), then the motors
 CHK_RANGE            = 0xA4B8   ; ERROR 70 if the counter at Y leaves -2048..2047
@@ -35,8 +40,15 @@ RESTORE_Y            = 0xA750   ; Pen up; Y from 7BAE (from 7A26 during LLIST); 
 MOTOFF               = 0xA769   ; CE-150 Printer motor OFF
 MOTORS_OFF           = 0xA773   ; Three delays, then 00H to port C: motor coils off
 PRINT_150            = 0xA781   ; CE-150 Print ASCII character (no LF)
+STROKE_TURN          = 0xA845   ; Turns the stroke direction by 45 degrees
+STROKE_STEP          = 0xA855   ; Makes one motor step in the stroke direction
+GLYPH_STEP           = 0xA869   ; Counts the step in the character cell and makes it
 ROT_STEP             = 0xA877   ; Rotates the step vector at X by PRNT_ROTATE and makes the step
+GLYPH_COUNT          = 0xA8BD   ; Adds a step of one axis to the position in the character cell
+STROKE_LEN           = 0xA8CD   ; Gets the length of the stroke (b2-b0 of the stroke byte)
+SWAP_AXES            = 0xA8D2   ; Prepares a 90-degree turn of the step vector: x flag := y flag
 MOTDRV               = 0xA8DD   ; CE-150 Motor Drive, move pen
+DIR_BYTE             = 0xA9B9   ; Stores a direction byte: 00 = plus, FF = minus
 NEG_X                = 0xA9C3   ; Negates the 16-bit value at X-1, X; shifts a 1 into UL
 CR_150               = 0xA9D5   ; Carriage return: pen up, pen to the left margin, X scissoring counter 0
 XHOME                = 0xA9E4   ; Moves the pen left by ABS_POSX steps, to the left margin
@@ -58,22 +70,28 @@ LF4_CS2              = 0xABE1   ; CSIZE 2, then LF4
 LF4                  = 0xABE6   ; Four line feeds (NLFEED with 0004H at X)
 GRPHPREP             = 0xABEF   ; CE-150 Switch from tect to graphics mode
 MOVE_TO              = 0xAC07   ; Moves the pen to the coordinates at X (absolute, relative to the user origin)
-TEST_STROKE          = 0xAC2F   ; TEST: draws a stroke of A steps out and back
+TEST_SQUARE          = 0xAC2F   ; TEST: draws a stroke of A steps out and back
 XCOLUMN              = 0xAC52   ; Moves the pen to column XL (6 x CSIZE steps each); ERROR 19 if that is beyond the line
 SORGN_CLR            = 0xAC97   ; Clears the user counters (79E0-79E3): the pen position becomes the origin
 TEXT                 = 0xACA6   ; CE-150 TEXT
 TEXTPREP             = 0xACBB   ; CE-150 TEXT mode preparation (TRM 5-4-6; CE-150.lib: ACD3)
 GRAPH                = 0xACD3   ; CE-150 GRAPH (keyword E681)
 LINE_DRAW            = 0xACE7   ; Draws the LINE / RLINE polyline from the parameter block at 7B84-7BA9
+COPY_POINT           = 0xAD1D   ; Copies a point (4 bytes) downwards from Y to X
+POINT_DIST           = 0xAD26   ; Distance between two consecutive points of the LINE list
+DIST_2_MOTDRV        = 0xAD44   ; Reorders a distance for MOTDRV
+NEG_WORD             = 0xAD57   ; Negates the 16-bit value at X-1, X
 MOVE_XY              = 0xAD78   ; Moves the pen by the relative X and Y at X (one MOTDRV per axis)
 LLIST_LINE           = 0xADA9   ; LLIST / TRACE: prints one program line
-LINENO_LEN           = 0xAE15   ; Counts the digits of the line number at Y
+LINENO_LAYOUT        = 0xAE15   ; Counts the digits of the line number at Y
 LLIST_LINE0          = 0xAE3A   ; LLIST_LINE with 7B1F = 0
 PRT_LINENO           = 0xAE42   ; Prints the line number and a colon
 PRT_CHR_Y            = 0xAE87   ; Prints the character at (Y)
 PRT_SPACES           = 0xAE8C   ; Prints UL spaces
+UNUSED_CHR_WIDTH     = 0xAE9F   ; not referenced: UH = 12 or 6 by CSIZE, then MUL8
 PRT_LINE_TEXT        = 0xAEAE   ; Prints the text of a program line, keywords expanded (VMJ (1C))
 USERCTR_2X           = 0xAF73   ; Stores the user counters (79E0-79E3) at X, downwards
+CHK_LINE_POINT       = 0xAF84   ; Takes over a point of LINE or RLINE: makes it absolute and checks its range
 ARX_DIGIT            = 0xAFB8   ; (Y) = BCD digit UL of the mantissa of AR-X
 SIGN_CHR             = 0xAFDA   ; (Y) = sign character: '-' if AR-X is negative, else '+' or space (USING flag 7BAA bit 5)
 STRIP_ZEROS          = 0xAFEE   ; Moves Y back over trailing '0's and a '.'
@@ -89,7 +107,7 @@ SAVE_Y               = 0xB11A   ; Saves Y in 7BAE / 7BAF (RESTORE_Y reads it bac
 GET_COORD            = 0xB123   ; Evaluates a 16-bit coordinate and stores it at X, downwards
 GET_XY_PAREN         = 0xB131   ; Expects '(' and X, Y: stored at 7B7F
 GET_XY               = 0xB138   ; X, Y coordinates (two GET_COORD separated by ',')
-GET_XY_OPT           = 0xB147   ; Coordinates with an optional '('
+GET_XY_PAREN_U       = 0xB147   ; Coordinates with an optional '('
 SORGN                = 0xB153   ; CE-150 SORGN
 ROTATE               = 0xB15A   ; CE-150 ROTATE
 COLOR                = 0xB16A   ; CE-150 COLOR
@@ -105,13 +123,24 @@ LINE_GO              = 0xB2DC   ; 7B83 = A, then LINE_DRAW and motor off
 LPRINT_150           = 0xB2EC   ; CE-150 LPRINT
 LPRINT_ITEM          = 0xB433   ; LPRINT: prints one item
 EXPR_TYPE            = 0xB47E   ; C = 1 and PRNT_DTYPE = FFH if the expression is a string (VEJ (D2))
+FIT_FIELD            = 0xB48D   ; Does a number in its USING field fit on the line (FIT_REST)?
 LPRINT_VAL           = 0xB49A   ; LPRINT: prints one value, right-aligned for numbers in TEXT mode
 PRT_UL_CHARS         = 0xB4F4   ; Prints UL characters from (X), wrapping at the line end
+FIT_CHR              = 0xB523   ; Is there room for one more character? If not, starts a new line where allowed
 LINE_END_X           = 0xB55E   ; A = right margin in steps for the CSIZE: D2H (CSIZE 5, 7), C0H (8), else D8H
+FIT_REST             = 0xB575   ; As FIT_WIDTH, but behind a ";" everything fits
+FIT_WIDTH            = 0xB57C   ; Do YH characters fit between the pen and the right end of the line?
+HALF_LINE            = 0xB5B6   ; Two items on one line (LPRINT a, b at CSIZE 1)?
+NUM_2_TEXT           = 0xB5C2   ; Number in AR-X as text for the plotter, in the USING format or the standard form
+NUM_DIGITS           = 0xB5E8   ; Writes sign and digits of AR-X into the prepared text buffer
+NUM_FILL             = 0xB62F   ; Fills the free places in front of a number with "*" or blanks
 FMT_INIT             = 0xB663   ; Prepares the number format pattern at 7B80
+NUM_TEMPLATE         = 0xB67D   ; Fills UL places behind Y-Reg with free places or zeros (FMT_INIT)
+PUT_SIGN             = 0xB6E3   ; Writes the sign of AR-X to (Y), unless the free places are filled with "*"
 LLIST_FROM           = 0xB70F   ; First line of LLIST into the user counter X (79E0)
 LLIST_TO             = 0xB71B   ; Last line of LLIST (program end) into the user counter Y (79E2)
 GET_LINE_ARG         = 0xB726   ; Evaluates a line number and finds it (LINE_SEARCH)
+FOUND_LINE_ADDR      = 0xB738   ; Address of the line found by a search, + 1
 LLIST_WIDTH          = 0xB73F   ; LLIST line length into PRNT_LLPARAM: 24H for CSIZE 1, else CSIZE 2 and 12H
 LLIST_150            = 0xB754   ; CE-150 LLIST
 SAVE_Y_7A26          = 0xB7F7   ; Saves Y in 7A26 / 7A27 (LLIST)
@@ -143,7 +172,10 @@ CHKSUM_CMP           = 0xBCAD   ; Reads the two checksum bytes and compares them
 VERIFY_BLOCK         = 0xBCD3   ; Compares UL bytes from tape with the memory at X
 HEADERIO             = 0xBCE8   ; CE-150 Read tape synchronisation feader / Searh for filename
 FILETRSF             = 0xBD3C   ; CE-150 Read / Write file to tape
+FILE_PART            = 0xBD4B   ; Writes or loads the first part of a block, without the checksum at the end
+LOAD_BLOCK_NEW       = 0xBD51   ; Loads or verifies bytes, with the checksum after every 80 of them
 LOAD_BLOCK           = 0xBD55   ; Reads U+1 bytes from tape to X (verifies if CASS_FLAG bit 6), checksum every 50H bytes
+FILE_PART_NEXT       = 0xBD84   ; Writes or loads the next part of a block begun with FILE_PART
 LOADCHR_SUM          = 0xBD8D   ; LOADONECHR, adding the byte to the checksum in Y
 LOADCHR_Y            = 0xBD9E   ; LOADONECHR, keeping Y
 HDR_PREP             = 0xBDA4   ; Prepares the header of a file to save (SBR B6)
@@ -159,6 +191,7 @@ REMOTEON             = 0xBF11   ; CE-150 Remote ON
 REMOTE_PULSE         = 0xBF28   ; Pulses the relay: UH to port A, delay, 01H, with interrupts off
 REMOTEOFF            = 0xBF43   ; CE-150 Remote OFF
 CMT_IRQ_OFF          = 0xBF56   ; Clears the LH5810 interrupt flags, then the system ROM's beep off (E65B)
+SAVE_END_PAUSE       = 0xBF5E   ; Pause of 0.27 s behind the end mark of a tape file
 
 ; ---- RAM (LDA (NAME), STA (NAME), ...) ----
 
@@ -169,8 +202,8 @@ USER_CTRY_L          = 0x79E3   ; CE-150, USER COUNTER Y (Counter for Y coord. o
 SCIS_CTRY_H          = 0x79E4   ; CE-150, SCISSORING COUNTER Y (Y dir scissoring counter) (H)
 SCIS_CTRY_L          = 0x79E5   ; CE-150, SCISSORING COUNTER Y (Y dir scissoring counter) (L)
 ABS_POSX             = 0x79E6   ; CE-150, ABSOLUTE POSITION X (X dir absolute point counter)
-SCIS_EXTY_H          = 0x79E7   ; CE-150, SCISSORING COUNTER X (X dir scissoring counter) (H)
-SCIS_EXTY_L          = 0x79E8   ; CE-150, SCISSORING COUNTER X (X dir scissoring counter) (L)
+SCIS_EXTX_L          = 0x79E7   ; CE-150, SCISSORING COUNTER X (X dir scissoring counter) (L)
+SCIS_EXTX_H          = 0x79E8   ; CE-150, SCISSORING COUNTER X (X dir scissoring counter) (H)
 PEN_UPDOWN           = 0x79E9   ; CE-150, Pen UP/DOWN
 LINE_TYPE            = 0x79EA   ; CE-150, LINE TYPE (0 to 9), GRAPH mode
 DOT_LINE_CTR         = 0x79EB   ; CE-150, Dotted line counter
