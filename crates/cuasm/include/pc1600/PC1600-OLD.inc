@@ -12,13 +12,18 @@
 ;   B3     PC-1600-ROM/dumps/old/PC1600-P1-B3.BIN  MD5 ded92d8280f8f83ce3498fb9cbfb9b3d
 ;   B6     PC-1600-ROM/dumps/old/PC1600-P2-B6.BIN  MD5 2c977fdd8c924c1492a2c23f67a20f23
 ;   B3b    PC-1600-ROM/dumps/old/PC1600-P1-B3B.BIN  MD5 2e8e075cac8f9696c5e833ceef130a4f
+;   B4     PC-1600-ROM/dumps/ce1600p/new/PC1600-P1-B4-CE1600P.BIN  MD5 05548a8dda3e572d50d4bd281a650ea8
+;   B5     PC-1600-ROM/dumps/ce1600p/new/PC1600-P1-B5-CE1600P-OR-F.BIN  MD5 a675c6dbdf7dc4c10e8d96891e196f8f
+;   B4     PC-1600-ROM/dumps/ce1600p/old/PC1600-P1-B4-CE1600P.BIN  MD5 df41b050acbc29c83214cbaaf29bee91
+;   B5     PC-1600-ROM/dumps/ce1600p/old/PC1600-P1-B5-CE1600P-OR-F.BIN  MD5 33f3ef7207eac06587cc4c6d70c6cbd0
 ;
 ; Every name's comment starts with [TAG]: the ROM whose source defines it (for RAM and ports, one
 ; of them).
 ;
 ; P0-B0 (0000H-3FFFH) is always mapped: its names are addresses, CALL them with any bank selected.
-; A routine of P1-B0 (bank 0, 4000H-7FFFH), B3 (bank 3, 4000H-7FFFH) or B6 (bank 6, 8000H-BFFFH)
-; is a (bank, address) pair: its name is a constant with that bank (NAME = 0x4008 @ 3), and
+; A routine of P1-B0 (bank 0, 4000H-7FFFH), B3 (bank 3, 4000H-7FFFH), B6 (bank 6, 8000H-BFFFH) or
+; of the CE-1600P (banks 4 and 5, 4000H-7FFFH) is a (bank, address) pair: its name is a constant
+; with that bank (NAME = 0x4008 @ 3), and
 ;       farcall NAME  =  rst 0x20 / .db bank(NAME) / .dw NAME      (BANKCAL, RST 20H)
 ; is the far call; `farcall` of a name without a bank is an error (use call).
 ; Far-call contract, as the listing documents it:
@@ -45,7 +50,10 @@
 ; 8000H-BFFFH) is switched while it runs: the calling code and its stack must not be in that page.
 ; Bank 3b (the hidden BASIC ROM) cannot be reached this way (port 3DH := 04H selects the normal
 ; bank 3): its routines are reached only through the P0-B0 trampolines <TARGET>_T.
-; Left out, because two banks give the name to different routines: COMPUTC, LCDBUSY, LCDFREE, LCDPAGE, LCDRDY, T_BON, T_BONOFF, T_BOUT, T_BUZON, T_SOUT, T_SWAIT.
+; CE-1600P: B4 is the printer / plotter ROM, B5 the floppy (4000H) and cassette (6000H) ROM; they are
+; there only with a CE-1600P connected.  Its ROM has two revisions of its own, in any combination with
+; the calculator's: PRINT PEEK #(5,&7FFE) = 4 (OLD) or 5 (NEW).  The names here have the same address
+; in both; a routine that moved is left out (its address is in the listings).
 
 ; ---- The far call ----
 
@@ -1289,6 +1297,12 @@ T_RSLT150        = 0x40A5 @ 3 ; [B3]
 T_FOTOK1500      = 0x40A8 @ 3 ; [B3]
 T_TOK1500        = 0x40AB @ 3 ; [B3]
 T_EXCOMM1500     = 0x40AE @ 3 ; [B3]
+T_BOUT           = 0x40B1 @ 3 ; [B3]
+T_SOUT           = 0x40B4 @ 3 ; [B3]
+T_SWAIT          = 0x40B7 @ 3 ; [B3]
+T_BONOFF         = 0x40BA @ 3 ; [B3]
+T_BON            = 0x40BD @ 3 ; [B3]
+T_BUZON          = 0x40C0 @ 3 ; [B3]
 T_RSTEXT1        = 0x40C3 @ 3 ; [B3]
 T_RSTEXT2        = 0x40C6 @ 3 ; [B3]
 T_RSTEXT3        = 0x40C9 @ 3 ; [B3]
@@ -1301,7 +1315,9 @@ SYMGET6          = 0x40DB @ 3 ; [B3] Get the status-line symbols (bank 6 80B1H, 
 B3INTHND         = 0x40DE @ 3 ; [B3] IM2 interrupt dispatcher
 INTEXIT          = 0x42A2 @ 3 ; [B3] Common exit of the interrupt dispatcher
 CALLUHOOK        = 0x42B4 @ 3 ; [B3] User interrupt hook: bank byte A (only when b7 and b6 set), address HL
+LCDRDY_B3        = 0x42BC @ 3 ; [B3] Wait until both LCD controllers are ready (ports 59H/55H status)
 LCDIN            = 0x42CA @ 3 ; [B3] Read the LCD controller at port C when it is ready (A preserved)
+LCDPAGE_B3       = 0x42D2 @ 3 ; [B3] LCD command "set page" (B8H + A) to the controller at port C
 LCDSETCOL        = 0x42DE @ 3 ; [B3] LCD command "set column" (40H + A)
 CRSRHOME         = 0x42EA @ 3 ; [B3] Cursor home: CRSRX := CRSRY := 0
 LCDWK1B0         = 0x42F2 @ 3 ; [B3] Test LCDWK1 b0 (HL preserved)
@@ -1316,6 +1332,8 @@ SAVELCD_B3       = 0x435A @ 3 ; [B3] (015DH) Copy one text row of the display in
 LOADLCD_B3       = 0x43BB @ 3 ; [B3] (0160H) Copy a RAM buffer back into one text row of the display (LOADLCD)
 PRTBSTRO_B3      = 0x4410 @ 3 ; [B3] (0163H) Print a string with 2-byte characters, terminator 00H (PRTBSTRO)
 PRTBSTR_B3       = 0x4411 @ 3 ; [B3] Print a string with 2-byte characters up to terminator A (PRTBSTR)
+LCDBUSY_B3       = 0x4465 @ 3 ; [B3] Flag the LCD as busy for the interrupt (LCDWK2 b1 := 1)
+LCDFREE_B3       = 0x446D @ 3 ; [B3] Release the LCD (LCDWK2 b1 := 0)
 DBLMATR_B3       = 0x4475 @ 3 ; [B3] (010CH) Switch to the 16x16 (double) character matrix (DBLMATR)
 HASKANJI         = 0x448A @ 3 ; [B3] Test for a JAPAN ROM (MODCFG b0): NZ = present
 ERSSTR_B3        = 0x4492 @ 3 ; [B3] (013FH) Erase B characters (ERSSTR)
@@ -1510,6 +1528,7 @@ COMEMODE         = 0x5FE2 @ 3 ; [B3] Error 158 exit of COMOPEN (APPEND, unsuppor
 COMERX           = 0x5FE6 @ 3 ; [B3] Receive error exit: error 142, or break without an error
 COMETX           = 0x5FF1 @ 3 ; [B3] Transmit error exit: error 143, or break without an error
 COMWRITE         = 0x600E @ 3 ; [B3] FILE function 15H: write one record to COM: (COMWRITE)
+COMPUTC_B3       = 0x60A6 @ 3 ; [B3] Write one byte to COM (IOCS 03H); IX, DE, BC preserved
 DEC24IX          = 0x60B5 @ 3 ; [B3] Decrement the 24-bit count at IX+0EH..10H
 CALLCMD_B3       = 0x60D0 @ 3 ; [B3] Basic command CALL [#bank,] addr [,var]
 CALLGO           = 0x60EA @ 3 ; [B3] Calls the machine code of CALL and stores its result
@@ -1757,6 +1776,12 @@ T_TOKSRH         = 0x8072 @ 6 ; [B6]
 T_EXTKEY         = 0x8075 @ 6 ; [B6]
 T_COM            = 0x8081 @ 6 ; [B6]
 T_TIMER          = 0x8084 @ 6 ; [B6]
+T_BOUT_B6        = 0x8087 @ 6 ; [B6]
+T_SOUT_B6        = 0x808A @ 6 ; [B6]
+T_SWAIT_B6       = 0x808D @ 6 ; [B6]
+T_BONOFF_B6      = 0x8090 @ 6 ; [B6]
+T_BON_B6         = 0x8093 @ 6 ; [B6]
+T_BUZON_B6       = 0x8096 @ 6 ; [B6]
 T_JAPAN01DB      = 0x8099 @ 6 ; [B6]
 T_CRSRVS         = 0x80AB @ 6 ; [B6]
 T_CGNORM80       = 0x80AE @ 6 ; [B6]
@@ -1798,9 +1823,11 @@ B3KEYMATRIX      = 0x811D @ 6 ; [B6]
 B3KEYCONV        = 0x8120 @ 6 ; [B6]
 BSPCTR_B6        = 0x8123 @ 6 ; [B6] DISPLAY IOCS
 CLS_B6           = 0x8130 @ 6 ; [B6] (0112H) Clear the screen (CLS)
+LCDRDY           = 0x817F @ 6 ; [B6] Wait until both controllers are not busy (ports 59H/55H b7, b4 reset)
 ERS1LN_B6        = 0x818D @ 6 ; [B6] (0145H) Erase text row A (ERS1LN)
 ERSROW           = 0x819B @ 6 ; [B6] Erase text row A (two display rows in kanji mode) on both controllers
 LCDREAD          = 0x81E8 @ 6 ; [B6] Read the LCD data port C (dummy read first)
+LCDPAGE          = 0x81F0 @ 6 ; [B6] LCD command "set page" (B8H + A) to the controller at port C
 LCDCOL           = 0x81FC @ 6 ; [B6] LCD command "set column" (40H + A) to the controller at port C
 STATSYMGET_B6    = 0x8208 @ 6 ; [B6] Get status symbol byte A (STATSYMGET)
 STATSYMSET_B6    = 0x8220 @ 6 ; [B6] Set status symbol byte A to B (STATSYMSET)
@@ -1862,6 +1889,8 @@ GPTNMERGE        = 0x8FC9 @ 6 ; [B6] Merge a pattern byte with the display per G
 CPY150LCD_B6     = 0x8FD8 @ 6 ; [B6] (0157H) Copy the bottom LCD text row to the PC-1500 image (CPY150LCD)
 CPY150COL        = 0x9030 @ 6 ; [B6] Copy one column of the PC-1500 LCD image (F600H..) to the display
 PRTDBL_B6        = 0x9097 @ 6 ; [B6] (0103H) Print the 2-byte character DE (PRTDBL)
+LCDBUSY          = 0x90BC @ 6 ; [B6] Flag the LCD as busy for the interrupt (LCDWK2 b1 := 1)
+LCDFREE          = 0x90C4 @ 6 ; [B6] Release the LCD (LCDWK2 b1 := 0)
 CGNORM80_B6      = 0x90CC @ 6 ; [B6] (020BH) User CG for codes >= 80H back to the ROM font (CGNORM80)
 KEYSCAN_B6       = 0x90D8 @ 6 ; [B6] KEYSCAN (1/64 s interrupt, bank 3 calls 80B7H)
 EXTKEY           = 0x91D0 @ 6 ; [B6] External keyboard on the sub-CPU (bank 3 calls 8075H)
@@ -2007,6 +2036,7 @@ SORESET          = 0xA63C @ 6 ; [B6] Shift-out handling (F151H b5)
 SORESET2         = 0xA642 @ 6 ; [B6] Shift-out handling (BMODE b7)
 SENDSEQ          = 0xA650 @ 6 ; [B6] Sends up to 3 bytes from DE, a 0 byte ends early
 CSNDA            = 0xA65D @ 6 ; [B6] COM IOCS 03H CSNDA: send one byte A on the channel
+COMPUTC          = 0xA668 @ 6 ; [B6] Send one byte C, applying the line and code conversions
 COMPUTC2         = 0xA6DB @ 6 ; [B6] Send one byte (after the DTR check)
 CHKJIS           = 0xA723 @ 6 ; [B6] HL a valid JIS code (21H..7EH, 21H..7EH)? C if not
 COMF20           = 0xA750 @ 6 ; [B6] COM function 20H
@@ -2094,6 +2124,516 @@ TOKSRH_B6        = 0xAD2F @ 6 ; [B6] (02B6H) Search the keyword at HL in the tok
 TOKLETTER        = 0xAD6B @ 6 ; [B6] Get the token table section of letter (DE)
 TOKFLAG          = 0xADA5 @ 6 ; [B6] Merge the token flag (E b7) into A
 TOKCMPNAME       = 0xADAB @ 6 ; [B6] Compare the keyword at DE with a table entry
+B4RESET          = 0x4002 @ 4 ; [B4] Module +02H: reset / power functions
+B4INTHOOK        = 0x4005 @ 4 ; [B4] Module +05H: interrupt hook (EXROMCAL L = 05H from the bank-3 dispatcher)
+B4PIOCS          = 0x4008 @ 4 ; [B4] Module +08H: printer IOCS (C = 00H..36H)
+B4AUTORUN        = 0x400E @ 4 ; [B4] Module +0EH
+B4FILE           = 0x4015 @ 4 ; [B4] Module +15H: file handler
+PCHEK            = 0x4020 @ 4 ; [B4] Is the printer ready?
+POUT             = 0x4023 @ 4 ; [B4] Print character E
+PKOUT            = 0x4026 @ 4 ; [B4] Print character E (kana)
+PCLEANUP         = 0x4029 @ 4 ; [B4] Mandatory post-processing after any printer IOCS
+XSTEP            = 0x50B1 @ 4 ; [B4] One X step in the direction C b1 (with backlash compensation, limits)
+YSTEP            = 0x5226 @ 4 ; [B4] One Y step (paper feed) in the direction C b1; pen state F9EEH b6
+XPHASEBACK       = 0x5292 @ 4 ; [B4] X motor: step the phase back (F9F1H low nibble)
+XPHASEFWD        = 0x5335 @ 4 ; [B4] X motor: step the phase forward (F9F1H high nibble)
+PERR46           = 0x53A6 @ 4 ; [B4] Report printer error 46H (unreferenced)
+MOTORDLY0        = 0x53B2 @ 4 ; [B4] Motor delay 0, unless the status at port 83H is 0
+MOTORDLY         = 0x53B7 @ 4 ; [B4] Delay C x 3 NOPs (stepper timing)
+MOTORDLYC        = 0x53C3 @ 4 ; [B4] Motor delay C (stepper timing): C = BREAK
+PENFLAGUP        = 0x53C7 @ 4 ; [B4] Clear the pen-down flag (F9EEH b6)
+PENFLAGDN        = 0x53CE @ 4 ; [B4] Set the pen-down flag (F9EEH b6)
+COLORFWD         = 0x53D7 @ 4 ; [B4] Step the colour drum motor one phase (F9F3H low nibble)
+COLORBACK        = 0x53E9 @ 4 ; [B4] Colour drum: step one phase back (F9F3H)
+PENDOWN          = 0x542C @ 4 ; [B4] Lower the pen (solenoid), unless already down
+COLORSTEP_CY     = 0x5470 @ 4 ; [B4] CY exit of COLORSTEP: pen motor off
+PENUP            = 0x5472 @ 4 ; [B4] Raise the pen (solenoid off), unless already up
+MOTORSOFF        = 0x548A @ 4 ; [B4] Switch the motors off after a settling delay
+MOTORSOFF2       = 0x5494 @ 4 ; [B4] Switch all motor outputs off (port 82H low nibble, F9F3H)
+COLORSTEP        = 0x54A4 @ 4 ; [B4] Turn the colour drum one full revolution back and forth (find the rest position)
+COLORSEL         = 0x54C2 @ 4 ; [B4] Turn the drum to the pen colour in F184H (0..3)
+COLORSET         = 0x54E0 @ 4 ; [B4] Select pen colour A (0..3)
+COLORHOME        = 0x550D @ 4 ; [B4] Colour drum: 7 phases forward
+COLORBACK7       = 0x5520 @ 4 ; [B4] Colour drum: 7 phases back
+PINIT            = 0x5531 @ 4 ; [B4] Printer IOCS 00H PINIT: initialise the printer
+PHWINIT          = 0x5546 @ 4 ; [B4] HARESET: all motor outputs off, phases reset, carriage to the left stop
+PRESET           = 0x555F @ 4 ; [B4] Printer IOCS 28H PRESET: reset the printer IOCS work area
+HARESET          = 0x55BC @ 4 ; [B4] Printer IOCS 31H HARESET: initialise the printer hardware
+XHOME            = 0x55F9 @ 4 ; [B4] Move the carriage to the left stop (up to 3CCH steps, limit switch 20H)
+PRET2            = 0x5612 @ 4 ; [B4] Common exit: POP BC, RET (unreferenced)
+PRET3            = 0x56C4 @ 4 ; [B4] Common exit to ALLOFF (unreferenced)
+FEEDSTEP         = 0x56C7 @ 4 ; [B4] One paper-feed step with the motor delay
+ALLOFF           = 0x56E0 @ 4 ; [B4] Printer IOCS 18H ALLOFF: turn off the printer motor power
+PWKINIT          = 0x56E9 @ 4 ; [B4] Initialise the printer work area (F188H, F9E2H ...)
+LIMITSW          = 0x5729 @ 4 ; [B4] Read the limit / paper switch D at port 81H three times (debounced)
+PBATTCHK         = 0x573D @ 4 ; [B4] Battery check (timer IOCS 1AH, analog input) before moving; C when too low
+PBREAKCHK        = 0x5788 @ 4 ; [B4] Test for BREAK / paper end while printing (F9EFH): C = stop
+PNEWLINECHK      = 0x579D @ 4 ; [B4] Test whether a new line is needed (F9EFH b0)
+CHARGEOM         = 0x5808 @ 4 ; [B4] Character cell size for the current CSIZE / ROTATE (F9F5H)
+PCRLF            = 0x5842 @ 4 ; [B4] Printer IOCS 2BH PCRLF: pen to the left end of the next line (CR + LF)
+PCR              = 0x5857 @ 4 ; [B4] Printer IOCS 29H PCR: pen to the left end (CR)
+YLIMIT           = 0x5862 @ 4 ; [B4] Get the remaining Y travel (F9E0H - F191H) -> DE
+FEED1            = 0x58E4 @ 4 ; [B4] One Y step in direction C = 01H
+PENUPCHK         = 0x58EC @ 4 ; [B4] Check the pen move range (HL = 0..7FFH): C / Z = nothing to do
+PFEEDLINES       = 0x58FC @ 4 ; [B4] Feed the paper by the line height (F183H steps)
+PGUP             = 0x590F @ 4 ; [B4] Printer IOCS 1EH PGUP: move the pen up one dot
+PMOVEUP          = 0x5914 @ 4 ; [B4] Move the pen by HL steps up / down / left / right (PGUP.. / PCUP..)
+PGDOWN           = 0x593E @ 4 ; [B4] Printer IOCS 1FH PGDOWN: move the pen down one dot
+PMOVEDOWN        = 0x5943 @ 4 ; [B4] Move the pen down HL steps
+MOVE_RET_NC      = 0x596B @ 4 ; [B4] Shared exit of the moves and of RANGECHK: NC (Z / NZ kept)
+PGLEFT           = 0x596E @ 4 ; [B4] Printer IOCS 20H PGLEFT: move the pen left one dot
+PMOVELEFT        = 0x5973 @ 4 ; [B4] Move the pen left HL steps
+PGRIGHT          = 0x599D @ 4 ; [B4] Printer IOCS 21H PGRIGHT: move the pen right one dot
+PMOVERIGHT       = 0x59A2 @ 4 ; [B4] Move the pen right HL steps
+RANGECHK         = 0x59CC @ 4 ; [B4] Check that HL is in the move range 0..7FFH
+XSTEP2           = 0x59DC @ 4 ; [B4] One X step in direction C (with the checks of XSTEP)
+GETXY            = 0x59F4 @ 4 ; [B4] Load the target point: DE = x, BC = y from (HL)
+GETXY2           = 0x5A21 @ 4 ; [B4] Load the target point: BC = x, DE = y from (HL)
+DRAWLINE         = 0x5A47 @ 4 ; [B4] Draw a straight line to (BC, DE): Bresenham over the X / Y steppers
+DRAWDIR          = 0x5B16 @ 4 ; [B4] Choose the step directions of a line (F18AH b0 = axes swapped)
+SPECCHAR         = 0x5BF3 @ 4 ; [B4] Get B4's own strokes for a character whose JAPAN-ROM glyph is replaced
+KANJIGLYPH       = 0x5CB5 @ 4 ; [B4] Fetch a kanji pattern from the JAPAN ROM (port 3DH := 02H) for plotting
+PLOT_CR          = 0x5CD5 @ 4 ; [B4] CR (0DH) for PLOTCHR / PLOTCHRG
+PLOT_LF          = 0x5CED @ 4 ; [B4] LF (0AH) for PLOTCHR / PLOTCHRG
+PLOTCHR          = 0x5CF8 @ 4 ; [B4] Plot character A in text mode (CR / LF handled), ROTATE and CSIZE applied
+PLOTCHR_SPEC     = 0x5D1A @ 4 ; [B4] Second part of PLOTCHR, after SPECCHAR
+PIOCS35          = 0x5D25 @ 4 ; [B4] Printer IOCS 35H
+PLOTCHRG         = 0x5D3C @ 4 ; [B4] Plot character A in graphics mode (CR / LF handled)
+PIOCS34          = 0x5D51 @ 4 ; [B4] Printer IOCS 34H
+PLOTKANJI        = 0x5D8B @ 4 ; [B4] Plot a kanji character (pattern from the JAPAN ROM)
+PIOCS36          = 0x5E0A @ 4 ; [B4] Printer IOCS 36H
+GLYPHTYPE        = 0x5E1C @ 4 ; [B4] Glyph type dispatch (entry of PIOCS35)
+GLYPHTYPE34      = 0x5E25 @ 4 ; [B4] Glyph type dispatch without the F9H test (entry of PIOCS34)
+GLYPHSTROKES     = 0x5E5D @ 4 ; [B4] Stroke interpreter, from the first move byte
+GLYPHMISSING     = 0x5EA8 @ 4 ; [B4] Character not available: NC, nothing plotted
+STROKEXY         = 0x5EAA @ 4 ; [B4] Adjust the stroke end point for direction C (single step)
+STROKEXY2        = 0x5EBA @ 4 ; [B4] Adjust the stroke end point for direction C (double step)
+STROKEDIR        = 0x5ECC @ 4 ; [B4] Execute one stroke code of PLOTFONT: direction 0..7 and length
+STROKEDIR_CY     = 0x6041 @ 4 ; [B4] CY exit of STROKEDIR: restore BC and HL
+STROKEMOVE       = 0x6044 @ 4 ; [B4] Move the pen for one stroke (pen up / down per F9F5H b4)
+ABSDIFF8         = 0x6061 @ 4 ; [B4] Get /C - E/ -> A (CY: C < E, C := 0 then)
+STROKEREP        = 0x6070 @ 4 ; [B4] Repeat a stroke step by the character scale (F9F5H low nibble)
+STROKESTEP       = 0x608C @ 4 ; [B4] One stroke step in the direction held at F9F4H
+STEPBITS         = 0x60F4 @ 4 ; [B4] Turn direction bits B into stepper direction bits C
+GLYPHEND         = 0x6109 @ 4 ; [B4] End of a glyph: move the pen up to the start of the next character cell
+PLOTGLYPH1       = 0x6203 @ 4 ; [B4] Plot a glyph with the axes swapped (F18AH := 1)
+PLOTGLYPH        = 0x6207 @ 4 ; [B4] Plot a glyph (axes not swapped)
+SCALEXY          = 0x6259 @ 4 ; [B4] Scale the stroke offsets D / E by the character size
+CHARHEIGHT       = 0x6272 @ 4 ; [B4] Get the character height -> A
+NEGDE4           = 0x6279 @ 4 ; [B4] Negate DE
+NEGBC            = 0x6281 @ 4 ; [B4] Negate BC
+MOVETO           = 0x6289 @ 4 ; [B4] Move the pen to (BC, DE), pen up
+MOVETO2          = 0x62A1 @ 4 ; [B4] Move the pen by the signed offsets DE / BC, pen up
+PENPATTERN       = 0x6335 @ 4 ; [B4] Dashed line types (PLTYPE): pen up / down every n steps
+CHARW            = 0x635A @ 4 ; [B4] Get the character cell width -> E (6, or larger in kanji mode)
+CHARWH           = 0x6375 @ 4 ; [B4] Get the character width and height -> D, E
+CHARW2           = 0x637D @ 4 ; [B4] Get the character width -> E (adjusted for 9)
+SUBBCDE          = 0x6387 @ 4 ; [B4] Get the offsets BC - DE -> HL
+SIGNSTEP         = 0x6395 @ 4 ; [B4] Turn the offset in L into a direction and a step count
+MULBC8           = 0x63BA @ 4 ; [B4] Multiply B by A (8 x 8 bits, shift and add)
+GLYPH_F1         = 0x63D6 @ 4 ; [B4] Glyph format F1H / F5H (from PIOCS34 / PIOCS36)
+GLYPH_F9         = 0x641B @ 4 ; [B4] Glyph format F9H / FDH (from PIOCS34 / PIOCS36)
+COLORNOW         = 0x6468 @ 4 ; [B4] Get the current pen colour (F9F4H high nibble) -> A
+HINIBBLE         = 0x646B @ 4 ; [B4] Get the high nibble of A -> A
+KANACHR          = 0x6474 @ 4 ; [B4] Map kana / special character codes to their PLOTFONT entries
+LCDWK1B2T        = 0x6698 @ 4 ; [B4] Test LCDWK1 b2: NZ = set
+F187B0T          = 0x669E @ 4 ; [B4] Test F187H b0: NZ = set
+ISGRAPH          = 0x66A6 @ 4 ; [B4] Test for graphics mode (F9EFH b2): NZ = yes
+PTEXT            = 0x66AD @ 4 ; [B4] Printer IOCS 01H PTEXT: select text mode
+PGRAPHSET        = 0x66CB @ 4 ; [B4] Select graphics mode: reset the work area and check the margins
+PGRAPH           = 0x66E1 @ 4 ; [B4] Printer IOCS 02H PGRAPH: select graphics mode
+PCSIZE           = 0x66EF @ 4 ; [B4] Printer IOCS 03H PCSIZE: set the character size
+PCSIZESET        = 0x66FB @ 4 ; [B4] Set the character size A and update the mode
+PMODEUPD         = 0x6716 @ 4 ; [B4] Recompute line height, character pitch and margins after a mode change
+PCOLOR           = 0x6727 @ 4 ; [B4] Printer IOCS 04H PCOLOR: set the pen colour
+COLORSET_J       = 0x6730 @ 4 ; [B4] Turn the drum to colour A (jump to COLORSET)
+ERR19_POP2       = 0x6733 @ 4 ; [B4] Error exits: drop 2 / 1 / 0 stack words, A = 13H (error 19), CY
+ERR19_POP1       = 0x6734 @ 4 ; [B4] Error 19, one stack word dropped
+ERR19            = 0x6735 @ 4 ; [B4] Error 19: A = 13H, CY
+PREADY           = 0x6739 @ 4 ; [B4] Test whether the printer is ready
+PREADY2          = 0x6742 @ 4 ; [B4] Test the printer power and battery (without the pen-change check)
+PPOWERON         = 0x6777 @ 4 ; [B4] Switch the printer power on (port 80H b0-2)
+PPOWERCHK        = 0x677E @ 4 ; [B4] Switch the printer power off (port 80H b0-2), unless busy
+PIOCS05          = 0x67B0 @ 4 ; [B4] Printer IOCS 05H
+PWIDTH           = 0x67F0 @ 4 ; [B4] Printer IOCS 06H PWIDTH: set the characters per line
+PPITCH           = 0x684C @ 4 ; [B4] Printer IOCS 08H PPITCH: set the character pitch and line height
+SAMECOLOR        = 0x6896 @ 4 ; [B4] Test whether the pen colour changed (F9F4H b0): Z = same
+LINEHEIGHT       = 0x68A3 @ 4 ; [B4] Set the line height for the current colour / size
+CHARPITCH        = 0x68CB @ 4 ; [B4] Set the character pitch for the current size
+PPAPER           = 0x68E2 @ 4 ; [B4] Printer IOCS 09H PPAPER: set the paper type
+ORGCLR           = 0x6913 @ 4 ; [B4] Clear the origin (F188H, F9E4H := 0)
+PSCRL            = 0x691F @ 4 ; [B4] Printer IOCS 0AH PSCRL: set the Y-direction print area
+DEISZERO         = 0x698C @ 4 ; [B4] Test DE = 0: Z = yes
+CHK1D            = 0x6991 @ 4 ; [B4] Test DE <= 1DH: NC = yes
+PEOL             = 0x699B @ 4 ; [B4] Printer IOCS 0BH PEOL: set the action on a CR code
+PZONE            = 0x69C7 @ 4 ; [B4] Printer IOCS 0CH PZONE: set the LPRINT print-zone length
+PIOCS_OK         = 0x69E6 @ 4 ; [B4] Common exit of the printer IOCS setters: NC
+PIOCS_ERR19      = 0x69E8 @ 4 ; [B4] Common exit of the printer IOCS setters: error 19 (A = 13H, CY)
+PPENUP           = 0x69EC @ 4 ; [B4] Printer IOCS 0DH PPENUP: raise / lower the pen
+PENDOWNCMD       = 0x69F6 @ 4 ; [B4] Lower the pen (F9EEH b0 := 1)
+PENUPCMD         = 0x69FD @ 4 ; [B4] Raise the pen (F9EEH b0 := 0)
+PENCMD_MOVE      = 0x6A02 @ 4 ; [B4] Stores the wanted pen state (F9EEH := A) and moves the pen
+PROTATE          = 0x6A0C @ 4 ; [B4] Printer IOCS 0EH PROTATE: set the print direction
+PLTYPE           = 0x6A22 @ 4 ; [B4] Printer IOCS 0FH PLTYPE: set the line type
+NEEDGRAPH        = 0x6A39 @ 4 ; [B4] Check for graphics mode (F9EFH b0)
+PSORGN           = 0x6A46 @ 4 ; [B4] Printer IOCS 11H PSORGN: define the current pen position as the origin
+PAMVDN           = 0x6A56 @ 4 ; [B4] Printer IOCS 14H PAMVDN: move with the pen down, absolute
+PAMVUP           = 0x6A64 @ 4 ; [B4] Printer IOCS 12H PAMVUP: move with the pen up, absolute
+PAMV_LINES       = 0x6A68 @ 4 ; [B4] Draws or moves one line per remaining point of the list
+RELMOVE          = 0x6A74 @ 4 ; [B4] Move with the pen up to the point at (HL)
+GRAPHREADY       = 0x6A88 @ 4 ; [B4] Check graphics mode and printer readiness
+PRMVUP           = 0x6A8F @ 4 ; [B4] Printer IOCS 13H PRMVUP: move with the pen up, relative
+PRMVDN           = 0x6A9A @ 4 ; [B4] Printer IOCS 15H PRMVDN: move with the pen down, relative
+PRMV_LINES       = 0x6AA3 @ 4 ; [B4] Stores the pen state (F9EEH := A), then one line per offset pair
+PDIRC            = 0x6ABC @ 4 ; [B4] Printer IOCS 2AH PDIRC: set the character direction (graphics mode)
+PIOCS2E          = 0x6AD8 @ 4 ; [B4] Printer IOCS 2EH
+PLEFTM           = 0x6AE4 @ 4 ; [B4] Printer IOCS 07H PLEFTM: set the left margin
+MARGINCHK        = 0x6B35 @ 4 ; [B4] Check the left margin against the paper width
+CHARGEOMS        = 0x6B77 @ 4 ; [B4] Compute the character geometry once (F9F5H b5 as guard)
+PIOCS19          = 0x6B8C @ 4 ; [B4] Printer IOCS 19H
+PCMDA            = 0x6BBC @ 4 ; [B4] Move the pen one character step in direction A (text mode only)
+PCMDA2           = 0x6BBF @ 4 ; [B4] Move the pen in direction A (text mode only)
+PCUP             = 0x6BCE @ 4 ; [B4] Printer IOCS 1AH PCUP: move the pen up one character step
+PCMOVE_CLIPPED   = 0x6C1D @ 4 ; [B4] Common exit of PCUP..PCRIGHT out of the dot loop: NC
+PCMOVE_DONE      = 0x6C1E @ 4 ; [B4] Common exit of PCUP..PCRIGHT when all steps are done: NC
+PCMOVE_ERR       = 0x6C22 @ 4 ; [B4] Common error exit of PCUP..PCRIGHT: CY, A = error code
+PCMOVE_NONE      = 0x6C27 @ 4 ; [B4] Common exit of PCUP and PCDOWN when no line is possible: B = n, NC
+PCDOWN           = 0x6C2A @ 4 ; [B4] Printer IOCS 1BH PCDOWN: move the pen down one character step
+PCLEFT           = 0x6C75 @ 4 ; [B4] Printer IOCS 1CH PCLEFT: move the pen left one character step
+PCRIGHT          = 0x6CBD @ 4 ; [B4] Printer IOCS 1DH PCRIGHT: move the pen right one character step
+NEEDTEXT         = 0x6D0A @ 4 ; [B4] Check for text mode (F9EFH b0 = 0)
+PBOXA            = 0x6D15 @ 4 ; [B4] Printer IOCS 2FH PBOXA: draw a box, absolute
+PBOXR            = 0x6D45 @ 4 ; [B4] Printer IOCS 30H PBOXR: draw a box, relative
+BC8BACK          = 0x6D6B @ 4 ; [B4] Subtract 8 from BC
+COPY2            = 0x6D74 @ 4 ; [B4] Copy 2 bytes from (BC) to (HL)
+COPY6            = 0x6D7D @ 4 ; [B4] Copy 6 bytes from (BC) to (HL)
+CLR2             = 0x6D87 @ 4 ; [B4] Clear 2 bytes at HL
+CLR4             = 0x6D8D @ 4 ; [B4] Clear 4 bytes at HL
+NEGCOPY          = 0x6D94 @ 4 ; [B4] Copy the negated word at (BC) to (HL)
+PTEST            = 0x6DA4 @ 4 ; [B4] Printer IOCS 16H PTEST: run the print test
+TESTBOX          = 0x6DE9 @ 4 ; [B4] Part of PTEST: draw the test squares in all colours
+PMYFD            = 0x6E0D @ 4 ; [B4] Printer IOCS 2CH PMYFD: how many lines can the pen move in -Y?
+TABPOS           = 0x6E31 @ 4 ; [B4] Get the X position of tab stop A
+PPYFD            = 0x6E4D @ 4 ; [B4] Printer IOCS 2DH PPYFD: how many lines can the pen move in +Y?
+PIOCS33          = 0x6E92 @ 4 ; [B4] Printer IOCS 33H
+PTAB             = 0x6E96 @ 4 ; [B4] Printer IOCS 17H PTAB: move the pen to a tab position
+PCHGPEN          = 0x6F0E @ 4 ; [B4] Printer IOCS 22H PCHGPEN: change the pen
+PKANAMODE        = 0x6F3B @ 4 ; [B4] Set / clear kana mode (F9EFH b3) for code A
+POUTCHR          = 0x6F4C @ 4 ; [B4] POUT / PKOUT core
+POUT_I           = 0x6F63 @ 4 ; [B4] (4023H) Print character E (POUT)
+POUT2SPC         = 0x6F6D @ 4 ; [B4] Prints two spaces in place of a kanji
+POUTSPC          = 0x6F73 @ 4 ; [B4] Prints a space from PLOTFONT
+POUTFONT         = 0x6F75 @ 4 ; [B4] Prints the PLOTFONT character A, then tests BREAK
+POUTKANA         = 0x6F88 @ 4 ; [B4] Print character E in kana mode
+PKOUT_I          = 0x6FA5 @ 4 ; [B4] (4026H) PKOUT entry: keeps BC and HL, the result A also in E
+PCHEK_I          = 0x6FAE @ 4 ; [B4] (4020H) Is the printer ready? (PCHEK)
+HASKANJI4        = 0x6FD0 @ 4 ; [B4] Test for a JAPAN ROM (MODCFG b0): NZ = present
+PLOTCHR_JAPAN    = 0x6FD8 @ 4 ; [B4] PLOTCHR with a JAPAN ROM: B4's own strokes or those of the ROM
+K_TEXT4          = 0x7133 @ 4 ; [B4] Basic command TEXT
+POP_END4_BAT     = 0x7137 @ 4 ; [B4] Common tail: pops the text pointer, then error or statement end
+K_GRAPH4         = 0x713E @ 4 ; [B4] Basic command GRAPH
+K_TEST4          = 0x7144 @ 4 ; [B4] Basic command TEST
+K_SORGN4         = 0x714A @ 4 ; [B4] Basic command SORGN
+K_PZONE4         = 0x7150 @ 4 ; [B4] Basic command PZONE "LPT1:"[,n]
+POP_END4         = 0x7178 @ 4 ; [B4] Common tail: pops the text pointer, then error or end, no battery check
+GETDEVSTR        = 0x717F @ 4 ; [B4] Evaluate a device string expression ("LPRT", ...)
+ISLPT            = 0x719B @ 4 ; [B4] Test for an "LPT..." device name
+STMT_ERR4_102    = 0x71B3 @ 4 ; [B4] Bad device string (PZONE / PCONSOLE): error 102
+K_PCONSOLE4      = 0x71B8 @ 4 ; [B4] Basic command PCONSOLE "LPT1:"[,[w][,[e][,m]]]
+K_CSIZE4         = 0x7295 @ 4 ; [B4] Basic command CSIZE n[,A/K]
+K_LF4            = 0x72CD @ 4 ; [B4] Basic command LF [n]
+K_LCURSOR4       = 0x7344 @ 4 ; [B4] Also TAB (F0BBH)
+TABSTMT          = 0x7351 @ 4 ; [B4] TAB n in LPRINT
+K_GLCURSOR4      = 0x735B @ 4 ; [B4] Basic command GLCURSOR (x,y)
+GETXYPAIR        = 0x7370 @ 4 ; [B4] Parse a coordinate pair "(x,y)" into (BC)
+RET_ERR4_1       = 0x73A1 @ 4 ; [B4] Returns error 1 (syntax): A = 1, CY
+COORDCHK         = 0x73A5 @ 4 ; [B4] Check a coordinate (range -800H..7FFH)
+K_PAPER4         = 0x73BF @ 4 ; [B4] Basic command PAPER C/R[,[a][,b]]
+TOKCHK4          = 0x73FA @ 4 ; [B4] Test for the ELSE token (F283H): Z = yes
+K_PITCH4         = 0x7412 @ 4 ; [B4] Basic command PITCH [a][,b]
+LLINECLR         = 0x7443 @ 4 ; [B4] Clear the LLINE argument buffer (CASHDR)
+LLINEARGS        = 0x744F @ 4 ; [B4] Parse the LLINE / RLINE arguments
+K_LLINE4         = 0x7486 @ 4 ; [B4] Basic command LLINE [(x0,y0)]-(x1,y1)[-...][,[t][,[c][,B]]]
+K_RLINE4         = 0x748A @ 4 ; [B4] Basic command RLINE [(x0,y0)]-(x1,y1)[-...][,[t][,[c][,B]]]
+LINE_STMT4       = 0x748C @ 4 ; [B4] Common body of LLINE (A = 0) and RLINE (A = 1)
+ISCOMMA          = 0x75DD @ 4 ; [B4] Test for ',': CY = yes
+K_LPRINT4        = 0x75EA @ 4 ; [B4] Basic command LPRINT (CE-1600P)
+LPZONE           = 0x76DB @ 4 ; [B4] LPRINT: move to the next print zone
+STRADDR          = 0x7704 @ 4 ; [B4] Get the address of the string in XX -> HL, length -> A
+NUM2STR          = 0x770E @ 4 ; [B4] Convert the number in XX to text for LPRINT
+LPITEM           = 0x7765 @ 4 ; [B4] LPRINT one item
+ISKANJILEAD4     = 0x7819 @ 4 ; [B4] Test for a kanji lead byte at (HL) in kanji mode: CY = no
+XREMAIN          = 0x782B @ 4 ; [B4] Get the remaining X travel -> HL
+LPOUTB           = 0x783A @ 4 ; [B4] Print B copies of A through the line / zone logic
+LPWRAPCHK        = 0x785C @ 4 ; [B4] LPRINT: wrap to a new line if the item does not fit
+LPWRAPCHK2       = 0x7878 @ 4 ; [B4] LPRINT: wrap to a new line if a 2-byte item does not fit
+LLISTBANK        = 0x78C1 @ 4 ; [B4] LLIST: select the bank of the line (undocumented entry 02EEH)
+MAPBLOCK         = 0x78CD @ 4 ; [B4] Map the RAM block of logical address DE, bank A into page 2
+K_LLIST4         = 0x78DE @ 4 ; [B4] Basic command LLIST [*] [start] [,[end]] (CE-1600P)
+PORT31SET        = 0x7AAF @ 4 ; [B4] Set port 31H to B (A preserved)
+LINESEARCH       = 0x7AB5 @ 4 ; [B4] Search the label named by the string in XX (LBSCH2)
+SWAPB15          = 0x7AC1 @ 4 ; [B4] Swap the bytes of HL and undo the b15 inversion
+DETOKEN          = 0x7AD0 @ 4 ; [B4] Detokenize a keyword for LLIST (TOK2ASC) into FB74H
+LPSPACES4        = 0x7ADF @ 4 ; [B4] Print B spaces
+LPSTR            = 0x7AEF @ 4 ; [B4] Print the characters at HL
+LLISTLINE        = 0x7AFE @ 4 ; [B4] LLIST one program line (line number, text, continuation indent)
+LLSTQUOTE        = 0x7B53 @ 4 ; [B4] LLIST: handle an apostrophe comment (unreferenced)
+LLIST_TEXT       = 0x7B61 @ 4 ; [B4] prints the text of a line, one element per pass
+LPSTR2           = 0x7C17 @ 4 ; [B4] Print the characters at HL (second form)
+LPNEWLINE4       = 0x7C24 @ 4 ; [B4] Printer: new line (PCRLF)
+LPINDENT         = 0x7C2C @ 4 ; [B4] LLIST: indent a continuation line
+LPSKIP           = 0x7C45 @ 4 ; [B4] LLIST: skip an insert mark / statement end
+LPCODE           = 0x7C53 @ 4 ; [B4] Output one code through PIOCS19
+B4INTFN          = 0x7C8C @ 4 ; [B4] Module interrupt hook (+05H)
+PMOVEX           = 0x7E87 @ 4 ; [B4] Move the pen to the right end (X = F191H)
+PMOVEX2          = 0x7E8A @ 4 ; [B4] Move the pen to X = HL
+PMOVEMID         = 0x7E8C @ 4 ; [B4] Move the pen to the middle (X = 067EH)
+PMOVEX_HL        = 0x7E8F @ 4 ; [B4] Move the carriage to X = HL, without a key test
+PMOVEORG         = 0x7E97 @ 4 ; [B4] Move the pen to the X origin (F9E4H)
+PMOVEORG2        = 0x7E9A @ 4 ; [B4] Move the pen to X = HL (DE preserved)
+PMOVE3C0         = 0x7EA2 @ 4 ; [B4] Move the pen to X = 03C0H
+PMOVEHL          = 0x7EAB @ 4 ; [B4] Move the pen by HL steps in direction C
+PMOVEHL_UNTIL    = 0x7ECB @ 4 ; [B4] Make HL double steps with the step bits C until panel key D is pressed
+XHALF            = 0x7EE0 @ 4 ; [B4] Halve the X distance for the move
+NEXTCOLOR        = 0x7F03 @ 4 ; [B4] Select the next pen colour (0..3)
+KEYIS1           = 0x7F11 @ 4 ; [B4] Read a key directly (KEYDIRECT); Z if it is 01H (SHIFT)
+COLORSTEPS1C     = 0x7F17 @ 4 ; [B4] Turn the colour drum 1CH steps
+COLORSTEPS4      = 0x7F1B @ 4 ; [B4] Turn the colour drum 4 steps
+B4RESETFN        = 0x7F27 @ 4 ; [B4] Module reset functions (module +02H, A)
+PIOCS32          = 0x7F61 @ 4 ; [B4] Printer IOCS 32H
+B4ENTRY2C        = 0x7FE1 @ 4 ; [B4] Fixed entry 402CH: leave graphics mode and print the tokenized text at HL,
+PEOLRESET        = 0x7FF2 @ 4 ; [B4] Clear the EOL state (F187H b7)
+B5RESET          = 0x4002 @ 5 ; [B5] Module +02H: reset / power functions (A = 0..7)
+B5DISK           = 0x4008 @ 5 ; [B5] Module +08H: disk IOCS (C = 80H..89H, drive 1 = X, 2 = Y)
+B5AUTORUN        = 0x400E @ 5 ; [B5] Module +0EH: AUTORUN.BAS search
+B5FILE           = 0x4015 @ 5 ; [B5] Module +15H: file handler
+FDRESETFN        = 0x406D @ 5 ; [B5] Floppy module reset functions (module +02H, A = 0..7, called by P0-B0)
+FDWKALLOC        = 0x4085 @ 5 ; [B5] Reset functions 0/1: allocate the work area, set up the driver variables
+FDRETC           = 0x40CD @ 5 ; [B5] Not code: bytes D8H 03H EEH 42H, the last 4 bytes of the 6 copied to IY+0EH..13H
+FDRECHK          = 0x40D1 @ 5 ; [B5] Reset function 2 (power-on after auto power-off): re-check the drives
+FDMOTOROFF       = 0x40F6 @ 5 ; [B5] Reset functions 3/4 (power off / auto power-off): port 81H := 0
+FDBOOTSRCH       = 0x40FA @ 5 ; [B5] Reset function 5: look for a boot sector on X:
+FDBOOTGO         = 0x4149 @ 5 ; [B5] Reset function 6: start the boot code loaded by FDBOOTSRCH
+FDDRVON          = 0x4177 @ 5 ; [B5] Reset function 7 (P0-B0, right after the module scan): drive interface on
+FDPOWERCHK       = 0x419D @ 5 ; [B5] Power the drive interface, reset it and test for a drive
+FDPRESENT        = 0x41A6 @ 5 ; [B5] Test whether a usable drive is connected
+FDAUTORUN        = 0x41B2 @ 5 ; [B5] AUTORUN search (module +0EH): AUTORUN.BAS on X:, then on Y:
+FDFILEHND        = 0x4267 @ 5 ; [B5] FILE handler of the floppy module (module +15H)
+FDFILEEXIT       = 0x42C3 @ 5 ; [B5] Turn ERL into the IOCS status of a FILE function
+FDBADFN          = 0x42EE @ 5 ; [B5] Unsupported function (default handler IY+12H)
+FDIOCS           = 0x431B @ 5 ; [B5] Disk IOCS dispatcher (module +08H)
+FDDSKINIT        = 0x4355 @ 5 ; [B5] Disk IOCS 80H DSKINIT: initialise the drive
+FDSELDRV         = 0x435E @ 5 ; [B5] Select drive A: controller base IY+16H := 78H (X:) / 70H (Y:)
+FDRESETHW        = 0x4375 @ 5 ; [B5] Reset the drive interface (port 81H pulse) and switch both motors off
+FDCNCTDRV        = 0x438C @ 5 ; [B5] Disk IOCS 81H CNCTDRV: number of connected drives
+FDRESTORE        = 0x43BA @ 5 ; [B5] Disk IOCS 82H RESTORE: move the head to track 0
+FDRESTDRV        = 0x43C2 @ 5 ; [B5] Restore on the drive already selected, without the disk check
+FDCHKMEDIA       = 0x43EB @ 5 ; [B5] Single drive: make sure the disk of drive A is in it
+FDMOTORON        = 0x440E @ 5 ; [B5] Switch the drive motor on and wait until it is ready
+FDMOTORCMD       = 0x443E @ 5 ; [B5] Switch the drive motor off (motor register base+2 := 01H, b7 = 0)
+FDMOTOROFFC      = 0x4444 @ 5 ; [B5] Switch the drive motor off, C = base+2 already set
+FDBATTCHK        = 0x4449 @ 5 ; [B5] Battery check before disk access (timer IOCS 1AH, analog input 2)
+FDWAITRDY        = 0x4480 @ 5 ; [B5] Wait until the motor is up to speed (status b7 = 0), 200 delay units at most
+FDSTATUS         = 0x4490 @ 5 ; [B5] Command 01H (restore: head to track 0) and wait for the result
+DELAYB           = 0x44CC @ 5 ; [B5] Delay B times two units (B = 0: 512 units)
+DELAY1           = 0x44D5 @ 5 ; [B5] Delay one unit: about 16,600 T-states (4.6 ms at 3.58 MHz?)
+FDWAITIDX        = 0x44E4 @ 5 ; [B5] Wait for the end of the controller command (base+2 b0 = 0)
+FDFORMAT         = 0x4504 @ 5 ; [B5] Disk IOCS 83H FORMAT: format the diskette
+FDFMTTRACK       = 0x4679 @ 5 ; [B5] Write sector A filled with byte H (command 60H)
+FDWRTEND         = 0x46A3 @ 5 ; [B5] Wait for the end of a sector write, status -> error bits
+FDWRTABORT       = 0x46B9 @ 5 ; [B5] Sector write ended early: status -> error bits
+FDFMTSECT        = 0x46C9 @ 5 ; [B5] Write an empty FAT to sector A: F2H (media ID) and 511 bytes of H (0)
+FDDREAD          = 0x4709 @ 5 ; [B5] Disk IOCS 84H DREAD: read sectors
+FDTRANSFER       = 0x4711 @ 5 ; [B5] Shared body of DREAD / DWRITE / DVERIFY (IY+0FH b3, b4)
+FDDWRITE         = 0x4818 @ 5 ; [B5] Disk IOCS 85H DWRITE: write sectors
+FDDVERIFY        = 0x4823 @ 5 ; [B5] Disk IOCS 86H DVERIFY: verify sectors
+FDRDSECT         = 0x482E @ 5 ; [B5] Read sector E of the current track into (HL) (command 40H, 512 bytes)
+FDSECTEND        = 0x4866 @ 5 ; [B5] Shared tail of the sector routines: wait for the command end
+FDSECTABORT      = 0x4881 @ 5 ; [B5] Shared error tail: the command ended during the transfer
+FDWRSECT         = 0x4892 @ 5 ; [B5] Write sector E of the current track from (HL) (command 60H, 512 bytes)
+FDVFSECT         = 0x48CD @ 5 ; [B5] Compare sector E of the current track with (HL) (command 40H)
+FDVFMISMATCH     = 0x4909 @ 5 ; [B5] Verify mismatch: let the command run out, then A = 0 and CY
+FDSECTCNT        = 0x4918 @ 5 ; [B5] Count the track changes of a multi-sector run for DREAD
+FDSEEKOUT        = 0x492D @ 5 ; [B5] Seek track B and check it by reading an ID field (command 80H)
+FDSEEK           = 0x4931 @ 5 ; [B5] Seek track B (command 20H), no ID check
+FDSEEKCHK        = 0x4933 @ 5 ; [B5] Seek track B; C = FFH: with ID check, C = 0: without
+FDGETDRVST       = 0x49C2 @ 5 ; [B5] Disk IOCS 87H GETDRVST: get the drive status
+FDHFREAD         = 0x49E5 @ 5 ; [B5] Disk IOCS 88H HFREAD: read the first half (100H bytes) of a sector
+FDHFTRANSFER     = 0x49E9 @ 5 ; [B5] Shared body of HFREAD / HFVERIFY (IY+0FH b3 = 1: read)
+FDHFVERIFY       = 0x4A5D @ 5 ; [B5] Disk IOCS 89H HFVERIFY: compare the first half of a sector with (HL)
+FDHFRD           = 0x4A64 @ 5 ; [B5] Read the first 256 bytes of sector E into (HL), skip the rest (command 40H)
+FDHFVF           = 0x4A9B @ 5 ; [B5] Verify the first 256 bytes of sector E against (HL)
+FDREADID         = 0x4AD5 @ 5 ; [B5] Read sector E and sum its first 256 bytes -> D
+FDOPEN           = 0x4B14 @ 5 ; [B5] FILE 0FH OPEN on the floppy
+FDFILLFCB        = 0x4B1C @ 5 ; [B5] Fill the FCB at HL from the directory entry at DE
+FDCLOSE          = 0x4B66 @ 5 ; [B5] FILE 10H CLOSE on the floppy
+FDDIRFLUSH       = 0x4C41 @ 5 ; [B5] Write the directory sector back (FC24H -> its cache header)
+FDFATADR         = 0x4C4B @ 5 ; [B5] Get the FAT address of the current drive -> HL: Z = none (unreferenced)
+FDCREATE         = 0x4C5A @ 5 ; [B5] FILE 16H CREATE on the floppy
+FDFATTIME        = 0x4CF7 @ 5 ; [B5] Read the RTC (timer IOCS 03H) -> BC = time, DE = date in directory-entry format
+FDBCDBIN         = 0x4D3E @ 5 ; [B5] Convert the packed BCD byte at (HL) to binary in place
+FDFATFREE        = 0x4D4E @ 5 ; [B5] Free the FAT chain starting at cluster L
+FDFATFREEL       = 0x4D62 @ 5 ; [B5] Free the FAT chain from cluster L, its first link := C
+FDFATGET         = 0x4D65 @ 5 ; [B5] Read FAT entry A
+FDFATSET         = 0x4D6C @ 5 ; [B5] Write FAT entry A
+FDADDADE         = 0x4D75 @ 5 ; [B5] DE := DE + A
+FDSFIRST         = 0x4D7B @ 5 ; [B5] FILE 11H SEARCH FIRST on the floppy
+FDSRESULT        = 0x4D7F @ 5 ; [B5] Common tail of SEARCH FIRST / NEXT: CY = nothing found
+FDSNEXT          = 0x4DAD @ 5 ; [B5] FILE 12H SEARCH NEXT on the floppy
+FDDELETE         = 0x4DD1 @ 5 ; [B5] FILE 13H DELETE on the floppy
+FDRENAME         = 0x4E2C @ 5 ; [B5] FILE 17H RENAME on the floppy
+FDSETDMA         = 0x4EC3 @ 5 ; [B5] FILE 1AH SET DMA on the floppy: FC46H := DE (transfer address)
+FDGETALLOC       = 0x4EC8 @ 5 ; [B5] FILE 1BH GET ALLOC on the floppy
+FDGETLEN         = 0x4EFE @ 5 ; [B5] FILE 23H GET LENGTH on the floppy: file size in records -> DE:HL
+FDSETATTR        = 0x4F41 @ 5 ; [B5] FILE 1EH SET ATTRB on the floppy
+FDFINDFILE       = 0x4F87 @ 5 ; [B5] Find the file named in the FCB at DE: HL = its directory entry
+FDFINDSEL        = 0x4F8B @ 5 ; [B5] Select the drive, then search the directory (FDSEARCH)
+FDSEARCH         = 0x4F8F @ 5 ; [B5] Search the directory for the name at FC17H
+FDGETFNAME       = 0x4FD3 @ 5 ; [B5] Copy the FCB name (DE+9, 11 bytes) to FC17H (E5H stored as 05H)
+FDCOPYFNAME      = 0x4FDA @ 5 ; [B5] Copy an 11-character file name from HL to DE (E5H stored as 05H)
+FDDRVWORK        = 0x4FFB @ 5 ; [B5] IX/HL -> work block of drive A (6 bytes per drive)
+FDDIRFIRST       = 0x5014 @ 5 ; [B5] Start the directory search at the entry after FC22H: CY = end
+FDDIRENTRY       = 0x501F @ 5 ; [B5] Get the address of directory entry A, loading its sector into the cache -> HL
+FDDIRNEXT        = 0x5065 @ 5 ; [B5] Advance to the next directory entry: CY = end
+FDDIRSECT        = 0x508A @ 5 ; [B5] Load directory sector C into the sector cache ((F038H)) -> HL = cache header
+FDCMPFNAME       = 0x50A8 @ 5 ; [B5] Compare B bytes at HL with the name at FC17H: Z = equal
+FDCMPB           = 0x50AB @ 5 ; [B5] Compare B bytes at (DE) with (HL): Z = equal
+FDCMPCACHE       = 0x50B3 @ 5 ; [B5] Test whether the cache block matches the key at DE: Z and A = 0 = yes
+FDFLUSH          = 0x50E1 @ 5 ; [B5] Write the cache block at HL back if it holds a sector and is marked changed
+FDFLUSH2         = 0x50E4 @ 5 ; [B5] Write the cache block at HL back if changed (header +0CH)
+FDFLUSH3         = 0x50EC @ 5 ; [B5] Write the cache block at IX (= HL) back to its sector
+FDCACHEWR        = 0x5121 @ 5 ; [B5] Write the FAT at HL when its flag byte is 1 (changed)
+FDCACHEWR2       = 0x5125 @ 5 ; [B5] Write the FAT at HL to all its copies now
+FDGEOM           = 0x5182 @ 5 ; [B5] Get the FAT geometry from the media block at IX
+FDCACHEHIT       = 0x518F @ 5 ; [B5] Load sector DE of drive A into the cache block at HL unless it is there
+FDMUL16          = 0x51EE @ 5 ; [B5] Multiply BC by DE -> HL:BC (32 bits, HL = high word)
+FDMUL16A         = 0x51F1 @ 5 ; [B5] Multiply BC by DE and add HL -> HL:BC
+FDDIV16          = 0x5204 @ 5 ; [B5] Divide BC by DE: BC = quotient, HL = remainder
+FDDIV16A         = 0x5207 @ 5 ; [B5] Divide HL:BC by DE: BC = quotient, HL = remainder
+FDSEQRD          = 0x5225 @ 5 ; [B5] FILE 14H SEQUENTIAL READ on the floppy
+FDADVREC         = 0x5237 @ 5 ; [B5] Advance the record pointer past the last record done
+FDSEQWR          = 0x5251 @ 5 ; [B5] FILE 15H SEQUENTIAL WRITE on the floppy
+FDRECPOS         = 0x5267 @ 5 ; [B5] Convert the FCB record pointer (FCB+30H..32H) to a record number DE:BC, HL := 1
+FDINC32          = 0x5281 @ 5 ; [B5] Increment the 32-bit record number DE:HL unless Z
+FDREAD           = 0x5288 @ 5 ; [B5] Sequential read of HL records (cluster engine)
+FDWRREADONLY     = 0x53E0 @ 5 ; [B5] Error exit of FDWRITE: the file is read-only (159)
+FDWRNOBYTES      = 0x53E7 @ 5 ; [B5] Error exit of FDWRITE: zero bytes to write (162)
+FDWRITE          = 0x53EB @ 5 ; [B5] Sequential write of HL records (cluster engine, date / time stamped)
+FDSETUP          = 0x5554 @ 5 ; [B5] Set up a sequential transfer from a record number
+FDXFERSPLIT      = 0x55DA @ 5 ; [B5] Split a transfer into head part, whole sectors and tail
+FDCLUSTFIND      = 0x5614 @ 5 ; [B5] Walk the FAT chain to cluster index BC (0 = first cluster of the file)
+FDCLUSTNEXT      = 0x5632 @ 5 ; [B5] Walk BC steps along the chain from cluster HL (index DE)
+FDCLUSTSTART     = 0x5650 @ 5 ; [B5] Target before the cached position: walk from the first cluster
+FDCLUSTEMPTY     = 0x565C @ 5 ; [B5] Empty file: one more step missing, index - 1
+FDHEADCOPY       = 0x565F @ 5 ; [B5] Read side of a piece: copy FC10H bytes of the current sector to the DMA area
+FDTAILCOPY       = 0x566D @ 5 ; [B5] Write side of a piece: copy FC10H bytes from the DMA area into the current sector
+FDSECTMAP        = 0x568D @ 5 ; [B5] Map the sector of the current position into the sector cache
+FDCLUST2SECT     = 0x56F0 @ 5 ; [B5] Convert a cluster and a sector in it to a logical sector
+FDXFERINIT       = 0x5709 @ 5 ; [B5] Prepare the tail piece of a transfer
+FDCLUSTALLOC     = 0x571F @ 5 ; [B5] Step to the next sector of the file for the next piece of a transfer
+FDXFERNONE       = 0x575C @ 5 ; [B5] FDXFERINIT exit: no tail
+FDFATFINDFREE    = 0x575E @ 5 ; [B5] Gather a run of contiguous sectors for a whole-sector transfer
+FDFATLINK        = 0x5812 @ 5 ; [B5] Find and link BC free clusters after cluster HL (HL = 0: new chain)
+FDFATLINKNEXT    = 0x582E @ 5 ; [B5] Test the next cluster (search loop of FDFATLINK)
+FDFATEND         = 0x585C @ 5 ; [B5] Test cluster L and link it when free (inner step of FDFATLINK)
+FDFATFULL        = 0x58A3 @ 5 ; [B5] Disk full: cut the chain again at its old end, CY
+FDLOGREAD        = 0x58B1 @ 5 ; [B5] Read B sectors from logical sector DE of drive A into HL
+FDLOGREAD2       = 0x58B5 @ 5 ; [B5] Read B sectors from logical sector DE without the unwind request
+FDLOGWRITE       = 0x58D0 @ 5 ; [B5] Write B sectors to logical sector DE of drive A from HL
+FDLOGWRITE2      = 0x58D4 @ 5 ; [B5] Write B sectors to logical sector DE without the unwind request
+LOG2TS5          = 0x5918 @ 5 ; [B5] Convert logical sector DE to track D / sector E (8 sectors per track)
+FDERRMAP         = 0x5929 @ 5 ; [B5] Map a controller status to an error code in ERL
+FDSELECT         = 0x5967 @ 5 ; [B5] Select the drive of DEVNAME and restart the directory search
+FDSELECT2        = 0x596F @ 5 ; [B5] Select the drive of DEVNAME and make sure its diskette and FAT are known
+FDINITFS         = 0x5ACB @ 5 ; [B5] Read the FAT of drive DEVNAME into its buffer and check the media ID
+FDCACHECHK       = 0x5B0F @ 5 ; [B5] Forget the cached sector if it belongs to drive A (unreferenced)
+FDFORMATFS       = 0x5B19 @ 5 ; [B5] Check that the diskette is the one whose FAT is in memory
+FDFMTALL         = 0x5B62 @ 5 ; [B5] Read sector E of track 0 of drive A (a FAT copy): A = sum of its first 256 bytes
+FDASKDISK        = 0x5B97 @ 5 ; [B5] Ask for the diskette of drive A: "Set diskette for  X: " on line 0, wait for a key
+K_INIT5          = 0x5C04 @ 5 ; [B5] Basic command INIT "X:" / "Y:"
+DSKCOPY          = 0x5CE0 @ 5 ; [B5] Copy the diskette in X: to Y: through RAM (DSKCOPY)
+FDMAPBANK        = 0x5D72 @ 5 ; [B5] Transfer the whole diskette of drive A between RAM and disk (for DSKCOPY)
+COPYLINE         = 0x5D9F @ 5 ; [B5] Print a CR-terminated message and wait for a key (DSKCOPY)
+CASRESET         = 0x6002 @ 5 ; [B5] Module +02H
+CASIOCS          = 0x6008 @ 5 ; [B5] Module +08H
+CASAUTORUN       = 0x600E @ 5 ; [B5] Module +0EH
+CASFILE          = 0x6015 @ 5 ; [B5] Module +15H
+CASRESETFN       = 0x6090 @ 5 ; [B5] CASSETTE MODULE (CE-152 THROUGH THE CE-1600P)
+CASIOCSFN        = 0x60AB @ 5 ; [B5] Cassette IOCS dispatcher (module +08H)
+CASNOAUTO        = 0x60CA @ 5 ; [B5] AUTORUN (module +0EH): not supported on tape
+CMTONE1          = 0x60E8 @ 5 ; [B5] Output one cycle of the "1" frequency
+CMTONE0          = 0x60EF @ 5 ; [B5] Output one cycle of the "0" frequency
+CMBITIN1         = 0x610E @ 5 ; [B5] Wait for the next edge of the tape input
+CMBITIN          = 0x6112 @ 5 ; [B5] Read one bit: measure one half-cycle of the tape input
+CMRDBYTE1        = 0x6175 @ 5 ; [B5] Read one byte without adding it to the checksum
+CMRDBYTE         = 0x617B @ 5 ; [B5] Read one byte from tape (native format)
+CMWRBYTE1        = 0x619F @ 5 ; [B5] Write one byte without adding it to the checksum
+CMWRBYTE         = 0x61A5 @ 5 ; [B5] Write one byte and add its 1 bits to the checksum F19BH
+CMNOP            = 0x61C6 @ 5 ; [B5] Return at once
+CMSYNCC          = 0x61C7 @ 5 ; [B5] Wait for the data leader and its sync mark
+CMSYNC           = 0x61CA @ 5 ; [B5] Wait for the header leader and its sync mark
+CMLEADERS        = 0x621A @ 5 ; [B5] Write the data leader
+CMLEADER         = 0x6224 @ 5 ; [B5] Write the header leader
+CMGAP1           = 0x625B @ 5 ; [B5] Write the gap after a header (F19EH)
+CMGAP2           = 0x6260 @ 5 ; [B5] Write the gap after the data (F1A7H)
+CMGAP            = 0x6265 @ 5 ; [B5] Write the gap before a header (F19DH)
+CMWRBLOCK        = 0x6288 @ 5 ; [B5] Write BC bytes from HL, adding them to the checksum
+CMVFYBLOCK       = 0x629D @ 5 ; [B5] Verify a block against memory (unreferenced)
+CMLDBLOCK        = 0x62A1 @ 5 ; [B5] Read a block to memory
+CMRDBLOCK        = 0x62A4 @ 5 ; [B5] Read BC bytes to HL, or compare them with memory
+CM1500BIT        = 0x62BD @ 5 ; [B5] Read one nibble in PC-1500 format
+CM1500BYTE1      = 0x6395 @ 5 ; [B5] Read one byte in PC-1500 format, not added to the checksum
+CM1500BYTE       = 0x639A @ 5 ; [B5] Read one byte in PC-1500 format
+CM1500SYNC       = 0x63BE @ 5 ; [B5] Wait for the PC-1500 header start
+CM1500VFYBLK     = 0x63DD @ 5 ; [B5] Verify a PC-1500 block against memory (unreferenced)
+CM1500LDBLK      = 0x63E1 @ 5 ; [B5] Read a PC-1500 block to memory
+CM1500BLK        = 0x63E4 @ 5 ; [B5] Read BC bytes in PC-1500 format to HL, or compare them with memory
+CM1500CHK        = 0x6409 @ 5 ; [B5] Read the final checksum of a PC-1500 data block
+CM1500CSUM       = 0x6413 @ 5 ; [B5] Read the PC-1500 checksum (2 bytes, high first) and compare with F19BH
+CASMOTOR         = 0x642E @ 5 ; [B5] Cassette IOCS 02H / 03H: remote off / on
+DELAYF0          = 0x644D @ 5 ; [B5] Delay F0H x 256 loops
+DELAYA           = 0x644F @ 5 ; [B5] Delay about A x 256 loops
+CMSEPARATOR      = 0x645E @ 5 ; [B5] Write a separator of F1AFH "0" cycles
+CMWRHDR          = 0x6476 @ 5 ; [B5] Cassette IOCS 04H: write a header
+CMRDHDR          = 0x64A5 @ 5 ; [B5] Cassette IOCS 05H: read a header
+CMSAVEDATA       = 0x64FC @ 5 ; [B5] Cassette IOCS 06H: write the data blocks
+CMVFYDATA        = 0x6538 @ 5 ; [B5] Cassette IOCS 08H: verify the data blocks against memory
+CMLOADDATA       = 0x6541 @ 5 ; [B5] Cassette IOCS 07H: read the data blocks to memory
+CMLOADDATA2      = 0x6546 @ 5 ; [B5] Read the data blocks of the list at FB98H
+CMSTART          = 0x65F5 @ 5 ; [B5] Start a tape operation
+CMCSUMCLR        = 0x65FB @ 5 ; [B5] Clear the tape checksum F19BH
+CMBANK           = 0x6604 @ 5 ; [B5] Select bank E in page 2 (port 31H b6-4)
+CMRETRY          = 0x660C @ 5 ; [B5] Decide whether a second copy follows (F1AEH)
+CMNEXTBLK        = 0x6619 @ 5 ; [B5] Get the next block of the block list
+CMSTOP           = 0x6627 @ 5 ; [B5] Stop a tape operation
+CMMOTORON        = 0x6637 @ 5 ; [B5] Output line high and remote on
+CMMODE           = 0x663D @ 5 ; [B5] Reset the copy flag, remote on unless RMT OFF
+CMINTOFF         = 0x6654 @ 5 ; [B5] Mask all interrupts, saving the mask at F1ADH
+CMINTON          = 0x665D @ 5 ; [B5] End a tape operation: CMSTOP, then restore the interrupt mask
+IS1500MODE       = 0x6668 @ 5 ; [B5] Test for PC-1500 mode (BMODE b6)
+CMWRCSUM         = 0x666E @ 5 ; [B5] Write the checksum and a closing "1" cycle
+CMRDCSUM         = 0x667F @ 5 ; [B5] Read the checksum (high byte first) and compare it with F19BH
+K_CSAVE          = 0x669C @ 5 ; [B5] CASSETTE KEYWORDS (TOKEN-TABLE OVERRIDES, BANK BYTE 0AH = BANK 5)
+CASSAVEFILE      = 0x66FE @ 5 ; [B5] Writes the header and the data of CSAVE, then ends the statement
+CASEXIT          = 0x671C @ 5 ; [B5] Common exit of the cassette commands
+CASTAPEERR       = 0x6728 @ 5 ; [B5] Tape error exit of the cassette commands (error 44)
+CSAVEMEM         = 0x6855 @ 5 ; [B5] CSAVE M ["name";]#bank,start,end[,exec]
+K_CHAIN          = 0x68FF @ 5 ; [B5] Basic command CHAIN ["name"][,line]
+CHAINLOAD        = 0x6948 @ 5 ; [B5] Keeps the start target and loads as CLOAD with F879H := 20H (CHAIN)
+K_MERGE          = 0x6969 @ 5 ; [B5] Basic command MERGE ["name"]
+K_CLOAD          = 0x6974 @ 5 ; [B5] Basic command CLOAD [-1]["name"][,R] / CLOAD? ["name"] / CLOAD M ...
+CLOADFLAGS       = 0x6975 @ 5 ; [B5] CLOAD with the command flags in A (MERGE enters here with A = 40H)
+CLOADSYNTAX      = 0x69B6 @ 5 ; [B5] Error 1 (syntax)
+CLOADFILE        = 0x69C7 @ 5 ; [B5] Loads the program file (CLOAD, MERGE, CHAIN)
+CASLOADERR       = 0x6B4C @ 5 ; [B5] Error exit: translates a tape / load code into the BASIC error
+CASVERIFYERR     = 0x6B5B @ 5 ; [B5] Verify mismatch exit (code 2: error 43)
+K_F2AF           = 0x6F31 @ 5 ; [B5] Data-file statement F2AFH [-1,]["name";]var[,var...] (read, INPUT# style)
+K_F2AE           = 0x6F35 @ 5 ; [B5] Data-file statement F2AEH [-1,]["name";]var[,var...] (write, PRINT# style)
+CASDATAFILE      = 0x6F3F @ 5 ; [B5] Writes or reads a data file (common part of the two data-file statements)
+K_RMT            = 0x7007 @ 5 ; [B5] Basic command RMT ON / OFF
+CASPRGBLKS       = 0x703D @ 5 ; [B5] Build the block list of the program in the TITLE slot (CSAVE, CLOAD?)
+CASRESERVEBLK    = 0x7042 @ 5 ; [B5] Block list of the RESERVE area: one block of BDH bytes at D:08H, bank C
+CASRANGEBLKS     = 0x70A6 @ 5 ; [B5] Builds the block list from the start FB90H to the end FB93H
 
 ; ---- RAM ----
 
@@ -2107,21 +2647,41 @@ LHPV             = 0xF00E     ; [P0-B0] CALLH: b0 = PV bank
 S1DESC           = 0xF015     ; [P0-B0] slot S1 descriptor (page byte of program-area base)
 S1MTB            = 0xF016     ; [P0-B0] first ADTBL index of S1 (program module)
 S1MBB            = 0xF018     ; [P0-B0] last ADTBL index of S1
+S1BASSTART       = 0xF019     ; [P0-B0] S1 program start (lo, hi), F01BH bank
+S1BASEND         = 0xF01C     ; [P0-B0] S1 program end (lo, hi), F01EH bank
 S2DESC           = 0xF01F     ; [P0-B0] slot S2 descriptor
 S2MTB            = 0xF020     ; [P0-B0] first ADTBL index of S2
 S2MBB            = 0xF022     ; [P0-B0] last ADTBL index of S2
+S2BASSTART       = 0xF023     ; [P0-B0] S2 program start (lo, hi), F025H bank
+S2BASEND         = 0xF026     ; [P0-B0] S2 program end (lo, hi), F028H bank
 S0DESC           = 0xF029     ; [P0-B0] S0 program-area base page (b6-0), b7 flag
 S0MTB            = 0xF02A     ; [P0-B0] ADTBL index where S0 bank list starts
 PRGBANKS         = 0xF02B     ; [P0-B0] bank index of BASIC program start
 PRGBANKE         = 0xF02C     ; [P0-B0] bank index of BASIC program end
 FBNO             = 0xF02D     ; [P0-B0] MAXFILES value
-PTRTAB           = 0xF02E     ; [P0-B0] PTR1..PTRG pointer table (17 words)
+PTRTAB           = 0xF02E     ; [P0-B0] area pointer table, 17 words: entry 0, then PTR1 (F030H) .. PTRG (F04EH)
+PTR1             = 0xF030     ; [P0-B0] start of the EXROM1 work area
+PTR2             = 0xF032     ; [P0-B0] start of the EXROM2 work area
+PTR3             = 0xF034     ; [P0-B0] start of the EXROM3 work area (CE-1F01A)
+PTR4             = 0xF036     ; [P0-B0] start of the EXROM4 work area
+PTR5             = 0xF038     ; [P0-B0] start of the EXROM5 work area (CE-1600F floppy)
+PTR6             = 0xF03A     ; [P0-B0] start of the EXROM6 work area
+PTR7             = 0xF03C     ; [P0-B0] start of the EXROM7 work area
+PTR8             = 0xF03E     ; [P0-B0] start of the EXROM8 work area
+PTR9             = 0xF040     ; [P0-B0] start of the EXROM9 work area
+PTRA             = 0xF042     ; [P0-B0] start of the EXROMA work area
+PTRB             = 0xF044     ; [P0-B0] start of the EXROMB work area
+PTRC             = 0xF046     ; [P0-B0] start of the EXROMC work area
+PTRD             = 0xF048     ; [P0-B0] start of the EXROMD work area
+PTRE             = 0xF04A     ; [P0-B0] start of the EXROME work area = end of the communication buffer
 FBBP             = 0xF04C     ; [P0-B0] communication-buffer start address
 FCBPTR           = 0xF04E     ; [P0-B0] FCB (file) buffer start address
 S1EPROM          = 0xF050     ; [P0-B0] S1: EPROM / write-protected area
 S1RAM            = 0xF054     ; [P0-B0] S1: RAM only
+S1RAMSIZ         = 0xF055     ; [P0-B0] S1: RAM size in 2 KB units
 S2EPROM          = 0xF056     ; [P0-B0] S2: EPROM / write-protected area
 S2RAM            = 0xF05A     ; [P0-B0] S2: RAM only
+S2RAMSIZ         = 0xF05B     ; [P0-B0] S2: RAM size in 2 KB units
 DSPLPTR          = 0xF05C     ; [P0-B0] LCD display start line
 LCDWK1           = 0xF05D     ; [P0-B0] LCD work 1 (b2 CG mode 1500, b3 ctrl-char display, b4 blink speed)
 LCDWK2           = 0xF05E     ; [P0-B0] LCD work 2 (b0 cursor visible, b1 suppress LCD access in ISR)
@@ -2182,7 +2742,8 @@ SAVESP           = 0xF0DA     ; [P0-B0] SP saved at auto power off
 BOOTBK           = 0xF0DC     ; [P0-B0] boot bank
 BOOTAD           = 0xF0DD     ; [P0-B0] boot address
 KEYBUF           = 0xF0DF     ; [P0-B0] keyboard buffer (64 bytes)
-KTNORM           = 0xF11F     ; [P0-B0] bank/address of normal key-code table
+KTNORM           = 0xF11F     ; [P0-B0] normal key-code table: bank, then the address (KEYCDA)
+KEYCDA           = 0xF120     ; [P0-B0] address of the normal key-code table
 MODCFG           = 0xF122     ; [P0-B0] coded module configuration (F122-F126)
 MODCFG1          = 0xF123     ; [P0-B0] module config words, compared at reset
 MODCFG2          = 0xF125     ; [P0-B0]
@@ -2210,7 +2771,9 @@ CMDTOK           = 0xF35F     ; [P0-B0] command token
 LROMBIT          = 0xF3BF     ; [P0-B0] last ROM-bit (for reset)
 COMVEC           = 0xF3C1     ; [P0-B0] COM-command entry point
 STAT2            = 0xF3C6     ; [P0-B0] status-symbol byte 2 image: b7 KBII, b3 S, b2, b1 CTRL, b0 BATT
+DEFAULT_FCB      = 0xF3C7     ; [P0-B0] default FCB (LOAD, SAVE, BLOAD, BSAVE), 313 bytes
 LINEINFO         = 0xF3C8     ; [P0-B0] editor: line segment records
+S0OLD            = 0xF424     ; [P0-B0] INIT: S0DESC / S0MTB before the change
 ROWTAB           = 0xF449     ; [P0-B0] editor: 3 bytes per display row (line start / flags), 4 rows
 SYMB0            = 0xF64E     ; [P0-B0] status-symbol byte 0 image: b7 DEF, b6-b4 RESERVE set I/II/III, b2 SML, b1 SHIFT
 SYMB1            = 0xF64F     ; [P0-B0] status-symbol byte 1 image: b6 RUN, b5 PRO, b4 RESERVE mode
@@ -2218,6 +2781,7 @@ VARPTRL          = 0xF864     ; [P0-B0]
 PRGSTART         = 0xF865     ; [P0-B0] BASIC program start (H,L)
 PRGEND           = 0xF867     ; [P0-B0] BASIC program end (H,L)
 EDITHEAD         = 0xF869     ; [P0-B0] edit/merge head (H,L)
+MODEF            = 0xF86B     ; [P0-B0] b7 RMT OFF (remote relay held on), b0 BEEP OFF
 EDFLG            = 0xF880     ; [P0-B0] editor mode flags (b0, b2, b4 insert-line, b6 no-echo / program input)
 ELEMKIND         = 0xF881     ; [P0-B0] evaluator: kind of the last element / type of the last value
 INTFLG           = 0xF88A     ; [P0-B0]
@@ -2260,7 +2824,9 @@ RNDSEED          = 0xFB00     ; [P0-B0] random-number state
 CASHDR           = 0xFB60     ; [P0-B0] cassette header buffer
 LISTBUF          = 0xFBB0     ; [P0-B0] tokenized line / listing work buffer
 RDSKS1           = 0xFC00     ; [P0-B0] RAM-disk S1 work
+S1RDBASE         = 0xFC06     ; [P0-B0] RAM-disk S1: 16 KB bank offset of the header, b7 = write-protected
 RDSKS2           = 0xFC08     ; [P0-B0] RAM-disk S2 work
+S2RDBASE         = 0xFC0E     ; [P0-B0] RAM-disk S2: as S1RDBASE
 DEVNAME          = 0xFC16     ; [P0-B0] device code for file ops
 EDMARK2          = 0xFDF7     ; [P0-B0] editor: second mark (FFH = none)
 PROCPTR          = 0xFE00     ; [P0-B0] interpreter processing pointer (next byte of the program/line)
@@ -2317,8 +2883,29 @@ P_CL1            = 0x36       ; [P0-B0] read ADRS / write CL1
 P_CGC            = 0x37       ; [P0-B0] read: keyboard / write: CGC (b4 LCD clock CK0; 11H = PCTRL power-off step)
 P_CPUSW          = 0x38       ; [P0-B0] CPU switch trigger (-> LH-5803)
 P_IVEC           = 0x39       ; [P0-B0] IM2 vector low byte
+P_KA             = 0x3A       ; [P0-B0] KA of the SC-7852: not used
+P_KS             = 0x3B       ; [P0-B0] KS of the SC-7852: not used
 P_SLOT           = 0x3C       ; [P0-B0] slot map (b6 LHS remap), mirror F08DH
 P_ROMSEL         = 0x3D       ; [P0-B0] b2=1 bank 3 normal, 0 = hidden bank 3b; b0-2 latched to A14A-A16A (mirror F07DH)
-P_LCD1C          = 0x50       ; [P0-B0] HD61202 command port (both drivers via A2-A5)
-P_LCD1S          = 0x55       ; [P0-B0] HD61202 (IC2) status, b7 busy
-P_LCD2S          = 0x59       ; [P0-B0] HD61202 (IC3) status, b7 busy
+P_LCD12_CMD      = 0x50       ; [P0-B0] LCD drivers I and II together, write: command
+P_LCD12_DATA     = 0x52       ; [P0-B0] LCD drivers I and II together, write: display data
+P_LCD2_CMD       = 0x54       ; [P0-B0] LCD driver II (IC3: x 64-127, status symbols), write: command
+P_LCD2_STAT      = 0x55       ; [P0-B0] LCD driver II (IC3), read: status, b7 busy
+P_LCD2_DATA      = 0x56       ; [P0-B0] LCD driver II (IC3), write: display data
+P_LCD2_RDATA     = 0x57       ; [P0-B0] LCD driver II (IC3), read: display data (one dummy read after a command)
+P_LCD1_CMD       = 0x58       ; [P0-B0] LCD driver I (IC2: x 0-63, 128-155), write: command
+P_LCD1_STAT      = 0x59       ; [P0-B0] LCD driver I (IC2), read: status, b7 busy
+P_LCD1_DATA      = 0x5A       ; [P0-B0] LCD driver I (IC2), write: display data
+P_LCD1_RDATA     = 0x5B       ; [P0-B0] LCD driver I (IC2), read: display data (one dummy read after a command)
+P_FDD2_CMD       = 0x70       ; [P0-B0] floppy Y:, write: command / read: status, as P_FDD1_CMD
+P_FDD2_SECT      = 0x71       ; [P0-B0] floppy Y:, sector register
+P_FDD2_MOTOR     = 0x72       ; [P0-B0] floppy Y:, write: motor / read: status, as P_FDD1_MOTOR
+P_FDD2_DATA      = 0x73       ; [P0-B0] floppy Y:, data
+P_FDD1_CMD       = 0x78       ; [P0-B0] floppy X:, write: command (40H read, 60H write, A0H format) / read: b7 not up to speed, b6 not write-protected, b3 disk in
+P_FDD1_SECT      = 0x79       ; [P0-B0] floppy X:, sector register
+P_FDD1_MOTOR     = 0x7A       ; [P0-B0] floppy X:, write: b7 motor on / read: b6 disk changed, b1 ready, b0 = 0 command ended
+P_FDD1_DATA      = 0x7B       ; [P0-B0] floppy X:, data
+P_CE1600P_MASK   = 0x80       ; [P0-B0] CE-1600P interrupt enables
+P_CE1600P_STAT   = 0x81       ; [P0-B0] CE-1600P, read: interrupt causes, keys and switches / write: b0 = 0 resets the floppy
+P_CE1600P_CTRL   = 0x82       ; [P0-B0] CE-1600P pen (Z) motor, remote, cassette input
+P_CE1600P_MOTOR  = 0x83       ; [P0-B0] CE-1600P motor coils: b7-b4 Y, b3-b0 X
