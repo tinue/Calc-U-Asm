@@ -3,6 +3,7 @@
 ## [0.9.5] - work in progress
 - **`PC1403.inc`:** `LDX_LCD_AA` (129D) is now `LDX_NUMTEXT`: it points into the number text, not at displayed LCD RAM.
   **Breaking:** a program that uses the old name must change it.
+- **`PC1403.inc`:** every banked routine has its interface described; 36 new names, none removed or moved.
 - **PC-1600 includes:** the CE-1600P (banks 4 and 5) is in, and the names that banks 3 and 6 shared have one name each
   (`LCDRDY_B3` …), so they are in too; more routine, port and RAM names; shorter descriptions. The LCD ports follow Sharp's numbering.
   **Breaking:** `P_LCD1C` is now `P_LCD12_CMD`, `P_LCD1S` `P_LCD2_STAT`, `P_LCD2S` `P_LCD1_STAT`.

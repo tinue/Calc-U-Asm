@@ -15,7 +15,6 @@
 ;     Error conditions: those of the target
 ;   The target is entered with J = 01 (J cannot carry an argument) and returns NZ (a Z result is lost).
 ;   At most 7 far calls can be nested (bank stack FF74-FF88, no depth check).
-; '(contract not documented)': the routine's own registers are not yet worked out in the listing.
 ;
 ; The names are those of these ROM images (the PC-1403 and PC-1403H have the same ROM):
 ;   PC1403-INTROM  MD5 ebc6b1f075881394720d70aa72043c9b
@@ -28,32 +27,32 @@
 
 FN_POWER         = 0x1D36   ; FAR_FN_POWER -> B08:5466 (V08_00)
 EVAL_LOOP        = 0x1D3A   ; FAR_EVAL_LOOP -> B08:5BF3 (V08_02)
-DO_DECI          = 0x1D3E   ; FAR_DO_DECI -> B08:4AB6 (V08_04) (contract not documented)
-DECI_PLAIN       = 0x1D42   ; FAR_DECI_PLAIN -> B08:4AAF (V08_0A) (contract not documented)
+DO_DECI          = 0x1D3E   ; FAR_DO_DECI -> B08:4AB6 (V08_04)
+DECI_PLAIN       = 0x1D42   ; FAR_DECI_PLAIN -> B08:4AAF (V08_0A)
 LINE_CLEAR       = 0x1D46   ; FAR_LINE_CLEAR -> B08:5A4E (V08_25)
 LCD_DRAW_CURSOR  = 0x1D54   ; FAR_LCD_DRAW_CURSOR -> B09:450E (V09_00)
 PROMPT_LCD       = 0x1D58   ; FAR_PROMPT_LCD -> B09:457A (V09_02)
 FMT_VALUE        = 0x1D5C   ; FAR_FMT_VALUE -> B09:4FD4 (V09_0B)
 FDD_SEND45       = 0x1D6A   ; FAR_FDD_SEND45 -> B0A:7C5D (V0A_2F)
 DO_POWER         = 0x1E90   ; JT_DO_POWER -> B08:4A52 (V08_40)
-OP_AND           = 0x1EB4   ; JT_OP_AND -> B08:4CD6 (V08_2A) (contract not documented)
+OP_AND           = 0x1EB4   ; JT_OP_AND -> B08:4CD6 (V08_2A)
 OP_OR            = 0x1EB8   ; JT_OP_OR -> B08:4CD1 (V08_2B)
 DO_NOT           = 0x1EBC   ; JT_DO_NOT -> B08:4CBF (V08_2C)
-DO_EXP           = 0x1EC0   ; JT_DO_EXP -> B08:4A70 (V08_2D) (contract not documented)
-DO_SIN           = 0x1EC4   ; JT_DO_SIN -> B08:4A7E (V08_2E) (contract not documented)
-DO_COS           = 0x1EC8   ; JT_DO_COS -> B08:4A85 (V08_2F) (contract not documented)
-DO_TAN           = 0x1ECC   ; JT_DO_TAN -> B08:4A8C (V08_30) (contract not documented)
-DO_ASN           = 0x1ED0   ; JT_DO_ASN -> B08:4A93 (V08_31) (contract not documented)
-DO_ACS           = 0x1ED4   ; JT_DO_ACS -> B08:4A9A (V08_32) (contract not documented)
-DO_ATN           = 0x1ED8   ; JT_DO_ATN -> B08:4AA1 (V08_33) (contract not documented)
-KW_DEG           = 0x1EDC   ; JT_KW_DEG -> B08:4AF9 (V08_34) (contract not documented)
-KW_DMS           = 0x1EE0   ; JT_KW_DMS -> B08:4B00 (V08_35) (contract not documented)
+DO_EXP           = 0x1EC0   ; JT_DO_EXP -> B08:4A70 (V08_2D)
+DO_SIN           = 0x1EC4   ; JT_DO_SIN -> B08:4A7E (V08_2E)
+DO_COS           = 0x1EC8   ; JT_DO_COS -> B08:4A85 (V08_2F)
+DO_TAN           = 0x1ECC   ; JT_DO_TAN -> B08:4A8C (V08_30)
+DO_ASN           = 0x1ED0   ; JT_DO_ASN -> B08:4A93 (V08_31)
+DO_ACS           = 0x1ED4   ; JT_DO_ACS -> B08:4A9A (V08_32)
+DO_ATN           = 0x1ED8   ; JT_DO_ATN -> B08:4AA1 (V08_33)
+KW_DEG           = 0x1EDC   ; JT_KW_DEG -> B08:4AF9 (V08_34)
+KW_DMS           = 0x1EE0   ; JT_KW_DMS -> B08:4B00 (V08_35)
 FN_ABS           = 0x1EE4   ; JT_FN_ABS -> B08:5177 (V08_36)
 FN_INT           = 0x1EE8   ; JT_FN_INT -> B08:5154 (V08_05)
-DO_SGN           = 0x1EEC   ; JT_DO_SGN -> B08:4B9D (V08_37) (contract not documented)
-DO_RND           = 0x1EF0   ; JT_DO_RND -> B08:4B07 (V08_38) (contract not documented)
-DO_SQR           = 0x1EF4   ; JT_DO_SQR -> B08:4A77 (V08_39) (contract not documented)
-DO_LOG           = 0x1EF8   ; JT_DO_LOG -> B08:4A69 (V08_3A) (contract not documented)
+DO_SGN           = 0x1EEC   ; JT_DO_SGN -> B08:4B9D (V08_37)
+DO_RND           = 0x1EF0   ; JT_DO_RND -> B08:4B07 (V08_38)
+DO_SQR           = 0x1EF4   ; JT_DO_SQR -> B08:4A77 (V08_39)
+DO_LOG           = 0x1EF8   ; JT_DO_LOG -> B08:4A69 (V08_3A)
 DO_LN            = 0x1EFC   ; JT_DO_LN -> B08:4A5A (V08_3B)
 FN_ASC           = 0x1F00   ; JT_FN_ASC -> B08:4D4E (V08_3C)
 FN_CHRS          = 0x1F04   ; JT_FN_CHRS -> B08:4D73 (V08_3D)
@@ -71,44 +70,46 @@ SIO_GETBYTE      = 0x1F38   ; JT_SIO_GETBYTE -> B0A:4919 (V0A_1B)
 SIO_SENDEOL      = 0x1F3C   ; JT_SIO_SENDEOL -> B0A:4875 (V0A_20)
 NUM_TO_ETEXT     = 0x1F40   ; JT_NUM_TO_ETEXT -> B0A:4833 (V0A_32)
 MAT_ADD          = 0x1F48   ; JT_MAT_ADD -> B0B:65FD (V0B_08)
-MAT_SUB          = 0x1F4C   ; JT_MAT_SUB -> B0B:6602 (V0B_09) (contract not documented)
-MAT_MUL          = 0x1F50   ; JT_MAT_MUL -> B0B:6607 (V0B_0A) (contract not documented)
-MAT_DIV          = 0x1F54   ; JT_MAT_DIV -> B0B:660C (V0B_0B) (contract not documented)
-MAT_INV          = 0x1F58   ; JT_MAT_INV -> B0B:6614 (V0B_0C) (contract not documented)
-MAT_N_ADD        = 0x1F5C   ; JT_MAT_N_ADD -> B0B:661C (V0B_0D) (contract not documented)
-MAT_N_SUB        = 0x1F60   ; JT_MAT_N_SUB -> B0B:6624 (V0B_0E) (contract not documented)
-MAT_N_MUL        = 0x1F64   ; JT_MAT_N_MUL -> B0B:6629 (V0B_0F) (contract not documented)
-MAT_N_DIV        = 0x1F68   ; JT_MAT_N_DIV -> B0B:662E (V0B_10) (contract not documented)
-MAT_SWAP         = 0x1F6C   ; JT_MAT_SWAP -> B0B:6633 (V0B_11) (contract not documented)
-MAT_TRN          = 0x1F70   ; JT_MAT_TRN -> B0B:663B (V0B_12) (contract not documented)
-MAT_DET          = 0x1F74   ; JT_MAT_DET -> B0B:6640 (V0B_13) (contract not documented)
-MAT_NEG          = 0x1F78   ; JT_MAT_NEG -> B0B:6645 (V0B_14) (contract not documented)
-MAT_SQR          = 0x1F7C   ; JT_MAT_SQR -> B0B:664A (V0B_15) (contract not documented)
-MAT_X_TO_M       = 0x1F80   ; JT_MAT_X_TO_M -> B0B:664F (V0B_16) (contract not documented)
-MAT_M_TO_X       = 0x1F84   ; JT_MAT_M_TO_X -> B0B:6657 (V0B_17) (contract not documented)
-MAT_M_ADD        = 0x1F88   ; JT_MAT_M_ADD -> B0B:665C (V0B_18) (contract not documented)
+MAT_SUB          = 0x1F4C   ; JT_MAT_SUB -> B0B:6602 (V0B_09)
+MAT_MUL          = 0x1F50   ; JT_MAT_MUL -> B0B:6607 (V0B_0A)
+MAT_DIV          = 0x1F54   ; JT_MAT_DIV -> B0B:660C (V0B_0B)
+MAT_INV          = 0x1F58   ; JT_MAT_INV -> B0B:6614 (V0B_0C)
+MAT_N_ADD        = 0x1F5C   ; JT_MAT_N_ADD -> B0B:661C (V0B_0D)
+MAT_N_SUB        = 0x1F60   ; JT_MAT_N_SUB -> B0B:6624 (V0B_0E)
+MAT_N_MUL        = 0x1F64   ; JT_MAT_N_MUL -> B0B:6629 (V0B_0F)
+MAT_N_DIV        = 0x1F68   ; JT_MAT_N_DIV -> B0B:662E (V0B_10)
+MAT_SWAP         = 0x1F6C   ; JT_MAT_SWAP -> B0B:6633 (V0B_11)
+MAT_TRN          = 0x1F70   ; JT_MAT_TRN -> B0B:663B (V0B_12)
+MAT_DET          = 0x1F74   ; JT_MAT_DET -> B0B:6640 (V0B_13)
+MAT_NEG          = 0x1F78   ; JT_MAT_NEG -> B0B:6645 (V0B_14)
+MAT_SQR          = 0x1F7C   ; JT_MAT_SQR -> B0B:664A (V0B_15)
+MAT_X_TO_M       = 0x1F80   ; JT_MAT_X_TO_M -> B0B:664F (V0B_16)
+MAT_M_TO_X       = 0x1F84   ; JT_MAT_M_TO_X -> B0B:6657 (V0B_17)
+MAT_M_ADD        = 0x1F88   ; JT_MAT_M_ADD -> B0B:665C (V0B_18)
 MATA_ADD         = 0x1F8C   ; JT_MATA_ADD -> B0B:6661 (V0B_19)
-MATA_SUB         = 0x1F90   ; JT_MATA_SUB -> B0B:6666 (V0B_1A) (contract not documented)
-MATA_MUL         = 0x1F94   ; JT_MATA_MUL -> B0B:666B (V0B_1B) (contract not documented)
-MATA_DIV         = 0x1F98   ; JT_MATA_DIV -> B0B:6670 (V0B_1C) (contract not documented)
-MATA_INV         = 0x1F9C   ; JT_MATA_INV -> B0B:6678 (V0B_1D) (contract not documented)
-MATA_N_ADD       = 0x1FA0   ; JT_MATA_N_ADD -> B0B:6680 (V0B_1E) (contract not documented)
-MATA_N_SUB       = 0x1FA4   ; JT_MATA_N_SUB -> B0B:6688 (V0B_1F) (contract not documented)
-MATA_N_MUL       = 0x1FA8   ; JT_MATA_N_MUL -> B0B:668D (V0B_20) (contract not documented)
-MATA_N_DIV       = 0x1FAC   ; JT_MATA_N_DIV -> B0B:6692 (V0B_21) (contract not documented)
-MATA_SWAP        = 0x1FB0   ; JT_MATA_SWAP -> B0B:6697 (V0B_22) (contract not documented)
-MATA_TRN         = 0x1FB4   ; JT_MATA_TRN -> B0B:669F (V0B_23) (contract not documented)
-MATA_DET         = 0x1FB8   ; JT_MATA_DET -> B0B:66A4 (V0B_24) (contract not documented)
-MATA_NEG         = 0x1FBC   ; JT_MATA_NEG -> B0B:66A9 (V0B_25) (contract not documented)
-MATA_SQR         = 0x1FC0   ; JT_MATA_SQR -> B0B:66AE (V0B_26) (contract not documented)
-MATA_COPY        = 0x1FC4   ; JT_MATA_COPY -> B0B:66B3 (V0B_27) (contract not documented)
-MATA_COPY2       = 0x1FC8   ; JT_MATA_COPY2 -> B0B:66BB (V0B_28) (contract not documented)
-MATA_M_ADD       = 0x1FCC   ; JT_MATA_M_ADD -> B0B:66C0 (V0B_29) (contract not documented)
+MATA_SUB         = 0x1F90   ; JT_MATA_SUB -> B0B:6666 (V0B_1A)
+MATA_MUL         = 0x1F94   ; JT_MATA_MUL -> B0B:666B (V0B_1B)
+MATA_DIV         = 0x1F98   ; JT_MATA_DIV -> B0B:6670 (V0B_1C)
+MATA_INV         = 0x1F9C   ; JT_MATA_INV -> B0B:6678 (V0B_1D)
+MATA_N_ADD       = 0x1FA0   ; JT_MATA_N_ADD -> B0B:6680 (V0B_1E)
+MATA_N_SUB       = 0x1FA4   ; JT_MATA_N_SUB -> B0B:6688 (V0B_1F)
+MATA_N_MUL       = 0x1FA8   ; JT_MATA_N_MUL -> B0B:668D (V0B_20)
+MATA_N_DIV       = 0x1FAC   ; JT_MATA_N_DIV -> B0B:6692 (V0B_21)
+MATA_SWAP        = 0x1FB0   ; JT_MATA_SWAP -> B0B:6697 (V0B_22)
+MATA_TRN         = 0x1FB4   ; JT_MATA_TRN -> B0B:669F (V0B_23)
+MATA_DET         = 0x1FB8   ; JT_MATA_DET -> B0B:66A4 (V0B_24)
+MATA_NEG         = 0x1FBC   ; JT_MATA_NEG -> B0B:66A9 (V0B_25)
+MATA_SQR         = 0x1FC0   ; JT_MATA_SQR -> B0B:66AE (V0B_26)
+MATA_COPY        = 0x1FC4   ; JT_MATA_COPY -> B0B:66B3 (V0B_27)
+MATA_COPY2       = 0x1FC8   ; JT_MATA_COPY2 -> B0B:66BB (V0B_28)
+MATA_M_ADD       = 0x1FCC   ; JT_MATA_M_ADD -> B0B:66C0 (V0B_29)
 
 ; Internal ROM
 
-RESET            = 0x0000   ; Reset: test-input check, ROM bank check, cold start in bank 0A
+RESET            = 0x0000   ; Reset: test-input check, then ROM bank check and cold start
 PORTS_HI_RESET   = 0x0035   ; Sets all port lines high, waits for TEST 40 low, restarts at RESET
+PATTERN_TEST     = 0x004B   ; Display and RAM pattern test (TEST 40 set, IA = 01)
+BANK_CHECK       = 0x009F   ; Checks the markers of ROM banks 09 and 0B, then starts bank 0A
 FAULT_WAIT       = 0x00D5   ; Waits for the power switch or a timeout, then powers off
 ALLCLR_WAIT      = 0x00E4   ; Waits for the answer to MEMORY ALL CLEAR O.K.?
 MANT_SHR_W       = 0x010C   ; Shifts the mantissa of W one digit right
@@ -117,12 +118,16 @@ MANT_SHL_W       = 0x011B   ; Shifts the mantissa of W one digit left
 MANT_SHL_X       = 0x011E   ; Shifts the mantissa of X one digit left
 MANT_ZERO_X      = 0x012F   ; Tests whether the mantissa of X is zero
 CLR_Y            = 0x0143   ; Sets floatY (18-1F) to 0
+CLR_Y_KEEP       = 0x0146   ; Sets floatY (18-1F) to 0, sign flag kept
 CLR_Z            = 0x0149   ; Sets Z (20-27) to 0
 CLR_X            = 0x014F   ; Sets floatX (10-17) to 0
+CLR_X_KEEP       = 0x0152   ; Sets floatX (10-17) to 0, sign flag kept
+CLR_8_AT_P       = 0x0153   ; Sets 8 bytes of internal RAM from P to 00
 CLRMANT_Y        = 0x0159   ; Clears the mantissa of Y
 CLRMANT_W        = 0x015C   ; Clears the mantissa of W
 CLRMANT_X        = 0x015F   ; Clears the mantissa of X
 ONE_Y            = 0x0169   ; Sets floatY (18-1F) to 1
+ONE_Y_KEEP       = 0x016C   ; Sets floatY (18-1F) to 1, sign flag kept
 EXP_INC_X        = 0x0176   ; Adds 1 to the exponent of X
 EXP_DEC_Y        = 0x017E   ; Subtracts 1 from the exponent of Y
 EXP_DEC_X        = 0x0181   ; Subtracts 1 from the exponent of X
@@ -133,16 +138,25 @@ EXP_ADD_XY       = 0x01A1   ; Adds the exponent of Y to that of X
 MV_Y_TO_W        = 0x01B0   ; Copies Y to W with its sign flag
 MV_W_TO_Y        = 0x01BC   ; Copies W to Y with its sign flag
 MV_Y_TO_X        = 0x01CA   ; Copies floatY (18-1F) to floatX (10-17) with its sign flag
+MV_Y_TO_P        = 0x01D4   ; Copies floatY (18-1F) to the 8 bytes at P
 MV_W_TO_X        = 0x01D8   ; Copies W to X with its sign flag
+MV_W_TO_X_KEEP   = 0x01E1   ; Copies floatW (28-2F) to floatX (10-17), sign flag kept
+MV_W_TO_P        = 0x01E2   ; Copies floatW (28-2F) to the 8 bytes at P
 MV_X_TO_Y        = 0x01E6   ; Copies floatX (10-17) to floatY (18-1F) with its sign flag
+MV_X_TO_Y_KEEP   = 0x01EF   ; Copies floatX (10-17) to floatY (18-1F), sign flag kept
 MV_Z_TO_X        = 0x01F2   ; Copies Z to X with its sign flag
 MV_Y_TO_Z        = 0x0200   ; Copies Y to Z (no sign flag)
 MV_X_TO_Z        = 0x0203   ; Copies X to Z with its sign flag
+MV_X_TO_Z_KEEP   = 0x020C   ; Copies floatX (10-17) to floatZ (20-27), sign flag kept
 MV_X_TO_W        = 0x020F   ; Copies X to W with its sign flag
+MV_X_TO_W_KEEP   = 0x0218   ; Copies floatX (10-17) to floatW (28-2F), sign flag kept
+MV_X_TO_P        = 0x0219   ; Copies floatX (10-17) to the 8 bytes at P
+MV_Q_TO_P        = 0x021B   ; Copies the 8 bytes at Q to the 8 bytes at P
 EXP_X_TO_W       = 0x021F   ; Copies the exponent of X to W
 EXP_Y_TO_X       = 0x022C   ; Copies the exponent of Y to X
 EXP_X_TO_Y       = 0x0239   ; Copies the exponent of X to Y
 MANT_X_TO_Y      = 0x0246   ; Copies the mantissa of X to Y
+MANT_KEEP_EXP    = 0x024E   ; Puts the saved exponent digit back into byte 1 of a BCD register
 MANT_Y_TO_X      = 0x0254   ; Copies the mantissa of Y to X
 MANT_Y_TO_Z      = 0x025E   ; Copies the mantissa of Y to Z
 MANT_X_TO_Z      = 0x0268   ; Copies the mantissa of X to Z
@@ -174,6 +188,7 @@ LD_Y_FCFF        = 0x03B9   ; Points Y before the FD00 line buffer (Y := FCFF)
 LD_X_FBFF        = 0x03C0   ; Points X before the FC00 buffer (X := FBFF)
 LD_Y_FBFF        = 0x03CA   ; Points Y before the FC00 buffer (Y := FBFF)
 FY_SWAP_DP       = 0x03D4   ; Exchanges floatY (sign from (31) b1) with 8 bytes at DP
+EX8_P_DP         = 0x03E2   ; Exchanges the 8 bytes at P with the 8 bytes at DP
 FX_SWAP_DP       = 0x03E6   ; Exchanges floatX (sign from (31) b0) with 8 bytes at DP
 FX_TO_3090       = 0x03F6   ; Stores floatX in the scratch register 3090, X kept
 FX_FROM_3090     = 0x03FB   ; Loads floatX from the scratch register 3090
@@ -226,12 +241,14 @@ CALC_PAR_PTR     = 0x058B   ; Reads the parenthesis count of CAL-mode level n (F
 CALC_OP          = 0x0593   ; Gets the pending CAL-mode operator (A := (37) low nibble)
 CALC_DEPTH       = 0x0596   ; Gets the CAL-mode operand level n (A := (36) low nibble)
 CALC_NEWNUM      = 0x059B   ; Starts a new number entry in CAL mode (floatX := 0)
+RET_C            = 0x05B3   ; Returns C (shared exit)
 CALC_TST_36B4    = 0x05B5   ; Tests (36) b4 and (32) b3 (CAL mode)
 CALC_TST_32B3    = 0x05BA   ; Tests (32) b3: C if clear, NC if set
 FX_NORM          = 0x05C1   ; Normalises floatX and checks its exponent
 FX_NORM_NZ       = 0x05C5   ; Normalises floatX known not to be 0
 RND_SEED_SET     = 0x0605   ; Stores floatX as the RND seed, X := 0.mantissa of it
 RND_SEED_GET     = 0x060C   ; Loads the RND seed into floatX as 0.mantissa
+FRAC_FROM_DP     = 0x0610   ; Loads I + 1 bytes at DP into X from P on, exponent -1
 RND_KEYCNT       = 0x061A   ; Makes floatX = 0.CCCC from the key counter 30BC-30BD
 LD_06_Y          = 0x0624   ; Loads 0.6 into floatY
 SWAP_DIGITS      = 0x0630   ; Exchanges the last A + 1 mantissa digits of floatX and floatY
@@ -246,6 +263,7 @@ Y_SUB_ZSHR       = 0x06FC   ; Subtracts floatZ shifted right n digits from float
 ATN_CONST        = 0x074A   ; Loads the ATN table constant for step A into floatY
 LOG_CONST        = 0x0754   ; Loads the LOG table constant for step A into floatY
 LD_LOGE_Y        = 0x077E   ; Loads log10(e) = 0.4342944819 into floatY
+LD_ROM_Y         = 0x0782   ; Loads 8 bytes of internal ROM at BA into floatY, sign +
 LD_180PI_Y       = 0x078A   ; Loads 180/pi = 57.29577951 into floatY
 LD_PI_Y          = 0x0790   ; Loads pi = 3.14159265359 into floatY
 DP_FF00          = 0x0826   ; Points DP to the flags FF00
@@ -315,12 +333,15 @@ TAPE_WRBYTE2     = 0x0A05   ; Sends A low nibble first and one more stop bit
 TAPE_CKSUM       = 0x0A0A   ; Adds the byte in A to the tape checksum N
 TAPE_GAP         = 0x0A17   ; Sends 2 s of 1-bits, the gap between PRINT# blocks
 TAPE_LEAD        = 0x0A1B   ; Sends the 8 s leader of 1-bits
+TAPE_ONES        = 0x0A1D   ; Sends B+1 rounds of 500 ms of 1-bits
 CMP_NAME         = 0x0A37   ; Compares the 8 bytes at 18-1F with 20-27
 CMP_EXIT         = 0x0A48   ; Restores R from B and returns
 CMP_X_END        = 0x0A4E   ; Tests X against the end address in 0E-0F
 CLR_NAME         = 0x0A5E   ; Sets the file name buffer 20-27 to "no name"
 TST_ACK_HI       = 0x0A68   ; Tests ACK (11-pin pin 9) for high
+RTN_SC           = 0x0A77   ; Returns with C set
 TST_ACK_LO       = 0x0A79   ; Tests ACK (11-pin pin 9) for low
+RTN_RC           = 0x0A86   ; Returns with C cleared
 CHK_BRK          = 0x0A88   ; Checks ON/BRK and aborts the tape or port operation
 TAPE_BREAK       = 0x0A96   ; Aborts a tape or 11-pin operation after BRK
 TAPE_ABORT       = 0x0A98   ; Unwinds to the frame saved by SAVE_ABORT
@@ -357,6 +378,7 @@ EV_STRING        = 0x0C0F   ; Evaluator operand: a string constant in quotes
 EV_STR_END       = 0x0C2B   ; Completes a string operand built in the string buffer
 EV_HEX_INIT      = 0x0C38   ; Starts a hexadecimal constant after '&'
 READ_NUM         = 0x0C49   ; Reads a decimal number at X into floatX
+MANT_LALIGN      = 0x0D3D   ; Shifts the mantissa digits left until 10 are counted
 EX_X_R38         = 0x0D4A   ; Swaps X with (38-39)
 CHK_FF13B4       = 0x0D4F   ; Runs bank 08 vector 400C when FF13 b4 is set
 ERR_CALC         = 0x0D60   ; Raises ERROR 2 (calculation error) from inside the arithmetic
@@ -422,14 +444,17 @@ SUB_CORE         = 0x0FE0   ; floatX := floatY - floatX, signs in (31)
 ADD_CORE         = 0x0FE2   ; floatX := floatY + floatX, signs in (31)
 SQUARE_CORE      = 0x1046   ; floatX := floatX * floatX, signs in (31)
 MUL_CORE         = 0x1048   ; floatX := floatX * floatY, signs in (31)
+MULDIV_END       = 0x1079   ; Shared exit of MUL_CORE and DIV_CORE
 RECIP_CORE       = 0x107E   ; floatX := 1 / floatX, signs in (31)
 DIV_CORE         = 0x1080   ; floatX := floatY / floatX, signs in (31)
 OP_ADD           = 0x10BE   ; Operator +: numbers or strings
 BCD_ADD          = 0x10C2   ; BCD add: floatX := floatY + floatX
+STR_CONCAT       = 0x10C9   ; Joins the strings floatY and floatX
 OP_SUB           = 0x10D3   ; Operator -
 BCD_SUB          = 0x10D8   ; BCD subtract: floatX := floatY - floatX
 OP_MUL           = 0x10DF   ; Operator *
 BCD_MUL          = 0x10E1   ; BCD multiply: floatX := floatX * floatY
+ARITH_DONE       = 0x10E5   ; Puts the signs back after a two-operand operation
 OP_DIV           = 0x10E8   ; Operator /
 BCD_DIV          = 0x10EA   ; BCD divide: floatX := floatY / floatX
 BUF_INS_GAP      = 0x10F8   ; Opens a one-byte gap at X in page FE
@@ -461,6 +486,7 @@ COPY_UP_NEG      = 0x123D   ; Copies upward, count negated in KL
 LDBA_MERGE       = 0x1246   ; BA := (FF05)
 SKIP_BLOCK       = 0x124C   ; X -> the FF end mark of the program block
 NEXT_BLOCK       = 0x125A   ; Another merged block after X?
+NEXT_BLOCK_Y     = 0x125C   ; Checks for another merged block after the end mark at Y
 INC_P_TO_BA      = 0x126F   ; BA := (P) + 1
 MK_CALL_JP       = 0x1277   ; Builds the JP opcode at FF60 for BASIC CALL
 LDY_FORTOP       = 0x1281   ; Y := FE(FF35) - 1
@@ -479,10 +505,14 @@ LDX_FFF5_OFS     = 0x12F3   ; X := (FFF5) - 1 + (FFF7)
 CURS_IF_XL       = 0x1300   ; Sets the cursor position FF3E := K when XL = B
 DEVSEL0_PORTRST  = 0x130C   ; Sends device select 00 through bank 0A, then resets the ports
 PORTS_RESET      = 0x130E   ; Puts the CPU ports, the 11-pin outputs and the key strobes at rest
+PORTS_RESET2     = 0x1313   ; Sets BUSY, the EXT outputs, the IA latch and the key strobes low
+IA_KO_OFF        = 0x1321   ; Switches the key strobes off: IA latch and 3E00 := 00
 STR_DESC_FE      = 0x132E   ; Makes floatX a string descriptor for the string buffer at FE(FF39)
 VPOP_TO_Y        = 0x1345   ; Pops an 8-byte value from the FDxx stack into floatY
+VPOP_TO_B        = 0x1347
 VPOP_TO_X        = 0x135C   ; Pops an 8-byte value from the FDxx stack into floatX
 CHK_37_22        = 0x1364   ; Raises error 1 when (37) & 22 is not zero
+ERR1_IF_NZ       = 0x1368
 CHK_37_26        = 0x136D   ; Raises error 1 when (37) & 26 is not zero
 CHK_37_1D        = 0x1373   ; Raises error 1 when (37) & 1D is not zero
 X_TO_R0C         = 0x1379   ; Copies X to (0C-0D)
@@ -498,7 +528,9 @@ KEY_SET07        = 0x13E0   ; Marks key code 07 as held in the key flags
 SIO_PARM_ST      = 0x13EC   ; Stores the serial parameters (0D-0F) in FF9D-FF9F
 SIO_PARM_LD      = 0x13F3   ; Loads the serial parameters FF9D-FF9F into (0D-0F)
 SIO_WAIT_CS      = 0x13FB   ; Waits for serial input CS (IB b2) high; BRK aborts
+SIO_READY_RET    = 0x1406   ; Returns with NC: the serial line is high
 SIO_WAIT_CD      = 0x1410   ; Waits for serial input CD (IB b0) high; BRK aborts
+SIO_BRK_RET      = 0x141F   ; Sets the BREAK flag (35) b5 and returns with C
 SIO_RS_ON        = 0x1424   ; Raises serial output RS (IB b1)
 SIO_RS_OFF       = 0x142A   ; Drops serial output RS (IB b1)
 SIO_RR_OFF       = 0x1430   ; Drops serial output RR (FO b1)
@@ -534,7 +566,9 @@ BCD_TO_W0C       = 0x15FA   ; Converts floatX to binary with range mode 0C
 BCD_TO_W0A       = 0x15FE   ; Converts floatX to binary with range mode 0A
 BCD_TO_LINENO    = 0x1602   ; Converts floatX to a line number (mode 01, 1-65279)
 BCD_TO_W16       = 0x1609   ; Converts floatX to a 16-bit binary number (mode 08, 0-65535)
+BCD_TO_W_A       = 0x160B   ; Converts floatX to a 16-bit binary number, mode in A
 BCD_TO_WMODE     = 0x160F   ; Converts floatX to binary with the mode already in (32) b0-b3
+BCD_TO_W_NUM     = 0x1617   ; Converts floatX to binary without the string test, mode in (32) b0-b3
 DIGITS_TO_TEXT   = 0x16D5   ; Writes B BCD digits from (1A-1E) as text at ++Y
 SET_M_YLOW       = 0x16DD   ; Stores the low byte of Y in M
 SET_N_YLOW       = 0x16E2   ; Stores the low byte of Y in N
@@ -601,6 +635,7 @@ FARCALL_09       = 0x1D5E   ; Far call into bank 09: calls 40jj there and return
 FAR_FDD_SEND45   = 0x1D6A   ; Far call B0A:FDD_SEND45 (V0A_2F)
 FARCALL_0A       = 0x1D6E   ; Far call into bank 0A: calls 40jj there and returns to the caller's bank
 FARCALL_0B       = 0x1D7A   ; Far call into bank 0B: calls 40jj there and returns to the caller's bank
+FARCALL_BANK_A   = 0x1D80   ; Far call into bank A: calls 40jj there; the caller's A is in 30B9
 FARCALL_CORE     = 0x1D84   ; Far-call core: switches to BANK_NEXT, calls 40jj, switches back
 FARJUMP_08       = 0x1DED   ; Far jump into bank 08, vector 40(J) (unreferenced)
 FARJUMP_09       = 0x1DF9   ; Far jump into bank 09, vector 40(J) (unreferenced)
