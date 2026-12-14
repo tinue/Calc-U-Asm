@@ -140,9 +140,6 @@ pub fn lex_line_ext(line: &str, internal: bool) -> Result<Vec<Token>, LexError> 
             }
             Tok::Ident(name)
         } else if c.is_ascii_digit() {
-            if let Some(e) = amp_hex(line, i) {
-                return Err(e);
-            }
             let (v, end) = lex_number(line, i)?;
             i = end;
             Tok::Num(v)
@@ -251,22 +248,13 @@ fn lex_ident(s: &[u8], start: usize, internal: bool) -> Result<usize, LexError> 
     Ok(i)
 }
 
-/// `&7C`: another assembler's hex whose digits are no decimal number, so the parser never sees its `&`. In
-/// `MASK&7C` the `&` joins two operands, and `7C` alone is wrong.
-fn amp_hex(line: &str, digits: usize) -> Option<LexError> {
-    let s = line.as_bytes();
-    let amp = digits.checked_sub(1).filter(|&a| s[a] == b'&')?;
-    if amp > 0 && (is_ident_char(s[amp - 1]) || matches!(s[amp - 1], b')' | b'\'' | b'"' | b'$' | b'&')) {
-        return None;
+/// Whether the `&` before `digits` starts an operand (`&7C`, another assembler's hex), not joins two (`MASK&7C`).
+fn amp_prefix(s: &[u8], digits: usize) -> bool {
+    match s[..digits] {
+        [.., before, b'&'] => !is_ident_char(before) && !matches!(before, b')' | b'\'' | b'"' | b'$' | b'&'),
+        [b'&'] => true,
+        _ => false,
     }
-    let word = &line[digits..digits + s[digits..].iter().take_while(|&&c| is_ident_char(c)).count()];
-    if !word.bytes().all(|c| c.is_ascii_hexdigit())
-        || word.bytes().all(|c| c.is_ascii_digit())
-        || lex_number(line, digits).is_ok()
-    {
-        return None;
-    }
-    err::<()>(amp, digits + word.len(), format!("hex is written 0x{word} here (not `&{word}`)")).err()
 }
 
 fn lex_number(line: &str, start: usize) -> Result<(i64, usize), LexError> {
@@ -302,6 +290,10 @@ fn lex_number(line: &str, start: usize) -> Result<(i64, usize), LexError> {
                 end,
                 format!("hex is written 0x{} here (not `{word}`)", if h.is_empty() { "0" } else { h }.to_uppercase()),
             );
+        }
+        // The digits are no number, so the parser, which names cuasm's form for `&70`, never sees this `&`.
+        if word.bytes().all(|c| c.is_ascii_hexdigit()) && amp_prefix(s, start) {
+            return err(start - 1, end, format!("hex is written 0x{word} here (not `&{word}`)"));
         }
         return err(start, end, format!("invalid number `{word}`"));
     }
