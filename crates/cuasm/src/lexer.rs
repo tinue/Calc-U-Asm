@@ -140,6 +140,9 @@ pub fn lex_line_ext(line: &str, internal: bool) -> Result<Vec<Token>, LexError> 
             }
             Tok::Ident(name)
         } else if c.is_ascii_digit() {
+            if let Some(e) = amp_hex(line, i) {
+                return Err(e);
+            }
             let (v, end) = lex_number(line, i)?;
             i = end;
             Tok::Num(v)
@@ -246,6 +249,24 @@ fn lex_ident(s: &[u8], start: usize, internal: bool) -> Result<usize, LexError> 
         return err(start, i + 1, "a name has at most one `.`: `Global.local`");
     }
     Ok(i)
+}
+
+/// `&7C`: another assembler's hex whose digits are no decimal number, so the parser never sees its `&`. In
+/// `MASK&7C` the `&` joins two operands, and `7C` alone is wrong.
+fn amp_hex(line: &str, digits: usize) -> Option<LexError> {
+    let s = line.as_bytes();
+    let amp = digits.checked_sub(1).filter(|&a| s[a] == b'&')?;
+    if amp > 0 && (is_ident_char(s[amp - 1]) || matches!(s[amp - 1], b')' | b'\'' | b'"' | b'$' | b'&')) {
+        return None;
+    }
+    let word = &line[digits..digits + s[digits..].iter().take_while(|&&c| is_ident_char(c)).count()];
+    if !word.bytes().all(|c| c.is_ascii_hexdigit())
+        || word.bytes().all(|c| c.is_ascii_digit())
+        || lex_number(line, digits).is_ok()
+    {
+        return None;
+    }
+    err::<()>(amp, digits + word.len(), format!("hex is written 0x{word} here (not `&{word}`)")).err()
 }
 
 fn lex_number(line: &str, start: usize) -> Result<(i64, usize), LexError> {
@@ -374,6 +395,15 @@ mod tests {
         assert_eq!(lex_err("7C01H"), "hex is written 0x7C01 here (not `7C01H`)");
         assert_eq!(lex_err("0FFH"), "hex is written 0xFF here (not `0FFH`)");
         assert_eq!(lex_err("$7C01"), "hex is written 0x7C01 here; `$` is the current address");
+        assert_eq!(lex_err(".db &7C"), "hex is written 0x7C here (not `&7C`)");
+        assert_eq!(lex_err("lda (&7C01)"), "hex is written 0x7C01 here (not `&7C01`)");
+        let e = lex_line(".db 1, &7C01").unwrap_err();
+        assert_eq!((e.col, e.len), (8, 5));
+        // A binary `&`, and digits that are no hex either.
+        for (s, word) in [("MASK&7C", "7C"), ("(A)&7C", "7C"), ("1 && 7C", "7C"), ("1 &&7C", "7C"), ("&7G", "7G")] {
+            assert_eq!(lex_err(s), format!("invalid number `{word}`"), "{s}");
+        }
+        assert_eq!(toks("&70"), vec![Tok::Punct(P::Amp), Tok::Num(70)]);
         assert_eq!(lex_err("12AB"), "invalid number `12AB`");
         assert_eq!(lex_err("0x"), "invalid number `0x`");
         // `_` only between two digits.

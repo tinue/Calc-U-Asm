@@ -81,7 +81,7 @@ pub fn available_names() -> Vec<&'static str> {
 }
 
 /// Why `name` is no machine, or None when it is one.
-pub(crate) fn check_name(name: &str) -> Option<String> {
+pub fn check_name(name: &str) -> Option<String> {
     match find(name) {
         Some(_) => None,
         None => Some(format!("unknown machine `{name}`; known: {}", available_names().join(", "))),
@@ -98,7 +98,7 @@ pub(crate) fn check(name: &str, cpu: Option<&str>) -> Option<String> {
 }
 
 /// Why `module` does not fit `slot`, or None when it does.
-pub(crate) fn check_module(slot: Slot, module: &str) -> Option<String> {
+pub fn check_module(slot: Slot, module: &str) -> Option<String> {
     if slot.modules().contains(&module) {
         return None;
     }

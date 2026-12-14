@@ -153,12 +153,25 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             "--raw" => {}
             _ if arg.starts_with("-f") => cuasm::check_formats(&value(&mut i, "-f", &arg[2..])?)?,
             _ if arg == "--name" || arg.starts_with("--name=") => return Err(format!("{arg}: {}", cuasm::NO_LOADABLE)),
-            _ if flag == "--cpu" => a.opts.cpu = Some(long_value(&mut i)?),
+            _ if flag == "--cpu" => {
+                let name = long_value(&mut i)?;
+                if cuasm::cpu::by_name(&name).is_none() {
+                    return Err(cuasm::cpu::unknown(&name));
+                }
+                a.opts.cpu = Some(name);
+            }
             _ if flag == "--machine" || slot.is_some() => {
-                let names = Some(cuasm::machine::parse_names(&long_value(&mut i)?));
+                let names = cuasm::machine::parse_names(&long_value(&mut i)?);
+                let wrong = |n: &String| match slot {
+                    Some(s) => cuasm::machine::check_module(s, n),
+                    None => cuasm::machine::check_name(n),
+                };
+                if let Some(e) = names.iter().find_map(wrong) {
+                    return Err(format!("{flag}: {e}"));
+                }
                 match slot {
-                    Some(s) => a.opts.mems[s.index()] = names,
-                    None => a.opts.machines = names,
+                    Some(s) => a.opts.mems[s.index()] = Some(names),
+                    None => a.opts.machines = Some(names),
                 }
             }
             _ if flag == "--max-errors" => {
@@ -277,6 +290,9 @@ fn convert(argv: &[String]) -> Result<ExitCode, Fail> {
     }
     let from =
         from.ok_or_else(|| format!("convert: --from DIALECT is needed ({})", cuasm::convert::DIALECTS.join(", ")))?;
+    if !cuasm::convert::DIALECTS.contains(&from.as_str()) {
+        return Err(cuasm::convert::unknown(&from).into());
+    }
     let input = input.ok_or("no source file given")?;
     let bytes = std::fs::read(&input).map_err(|e| Fail::Input(format!("cannot read {input}: {e}")))?;
     let text = String::from_utf8(bytes).map_err(|_| Fail::Input(format!("{input} is not UTF-8 text")))?;

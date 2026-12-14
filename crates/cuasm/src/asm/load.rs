@@ -670,7 +670,7 @@ impl Asm<'_> {
 
     pub(super) fn set_cpu(&mut self, name: &str, name_span: Span, span: Span) {
         let Some(c) = cpu::by_name(name) else {
-            self.diags.error(name_span, unknown_cpu(name));
+            self.diags.error(name_span, cpu::unknown(name));
             return;
         };
         if let Some(prev) = self.cpu_span {

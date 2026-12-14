@@ -62,10 +62,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
         match flag {
             "--cpu" => {
                 let c = value()?;
-                cpu =
-                    Some(cuasm::cpu::by_name(&c).ok_or_else(|| {
-                        format!("disasm: unknown cpu `{c}`; known: {}", cuasm::cpu::KNOWN.join(", "))
-                    })?);
+                cpu = Some(cuasm::cpu::by_name(&c).ok_or_else(|| format!("disasm: {}", cuasm::cpu::unknown(&c)))?);
                 echo.extend(["--cpu".to_string(), c]);
             }
             "--org" | "--from" | "--to" => {

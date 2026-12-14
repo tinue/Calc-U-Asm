@@ -88,6 +88,22 @@ fn usage_errors_exit_2() {
     let (code, err) = cuasm(&d, &["-W", "size", "a.asm"]);
     assert_eq!(code, 2);
     assert!(err.contains("unknown warning -Wsize; known: cross-bank, no-cross-bank"), "{err}");
+    // A name the option does not know is the command line's error; one that does not go with the source, the source's.
+    std::fs::write(d.join("a.asm"), "\t.cpu z80\n\tnop\n").unwrap();
+    for (args, text) in [
+        (&["--cpu", "foo", "a.asm"][..], "unknown cpu `foo`; known: none, sc61860"),
+        (&["--machine", "pc1600,foo", "a.asm"], "--machine: unknown machine `foo`; known: pc1401"),
+        (&["--mem=foo", "a.asm"], "--mem: unknown module `foo` for `.mem`; known: ce151"),
+        (&["--mem1", "cus256", "a.asm"], "--mem1: unknown module `cus256` for `.mem1`"),
+    ] {
+        let (code, err) = cuasm(&d, args);
+        assert_eq!(code, 2, "{args:?}: {err}");
+        assert!(err.starts_with(&format!("cuasm: error: {text}")), "{args:?}: {err}");
+        assert_eq!(err.lines().count(), 1, "{args:?}: {err}");
+    }
+    assert!(!d.join("a.bin").exists());
+    assert_eq!(cuasm(&d, &["--machine", "pc1403", "a.asm"]).0, 1);
+    assert_eq!(cuasm(&d, &["--cpu", "Z80", "--mem1", "none", "a.asm"]).0, 0);
     let (code, err) = cuasm(&d, &["missing.asm"]);
     assert_eq!(code, 1);
     assert!(err.contains("cannot read missing.asm"), "{err}");
@@ -135,7 +151,7 @@ fn convert_from_sc61_then_assemble() {
     assert!(err.contains("    2 |         DS 3\n      |         ^\n"), "{err}");
     assert!(!d.join("bad2.asm").exists());
     let (code, err) = cuasm(&d, &["convert", "--from", "masm", "old.asm"]);
-    assert_eq!((code, err.trim()), (1, "cuasm: error: unknown dialect `masm`; known: sc61, sdas, tasm, zasm"));
+    assert_eq!((code, err.trim()), (2, "cuasm: error: unknown dialect `masm`; known: sc61, sdas, tasm, zasm"));
 
     // zasm: `.cpu z80` comes with the first `org`; `defb 1234H` is two bytes, as zasm writes it.
     std::fs::write(d.join("z.asm"), "K:  equ 0FEH\n    org 0C0C5H\nTOP: ld a,K\n    jr TOP\n    defb 1234H\n").unwrap();

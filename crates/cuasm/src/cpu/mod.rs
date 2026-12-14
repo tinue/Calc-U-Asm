@@ -200,6 +200,11 @@ static NONE: NoCpu = NoCpu;
 /// The `.cpu` names this build knows (besides the test CPU).
 pub const KNOWN: &[&str] = &["none", "sc61860", "lh5801", "lh5803", "z80", "z80u"];
 
+/// The message for a name that is no CPU.
+pub fn unknown(name: &str) -> String {
+    format!("unknown cpu `{name}`; known: {}", KNOWN.join(", "))
+}
+
 /// The CPUs this build knows, by `.cpu` name.
 pub fn by_name(name: &str) -> Option<&'static dyn Cpu> {
     match name.to_ascii_lowercase().as_str() {

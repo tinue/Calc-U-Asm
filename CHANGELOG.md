@@ -1,6 +1,10 @@
 # Changelog
 
 ## [1.0.0] - work in progress
+- **First stable release:** the assembler's output and the built-in includes are those of 0.9.5.
+- **Exit code 2 for an unknown name** after `--cpu`, `--machine`, `--mem`, `--mem1`, `--mem2` or `convert --from`, as
+  for every wrong command line; it was 1.
+- **`&7C` and `&7C01`** give the error that names the cuasm form, `0x7C`, as `&70` already did; it said "invalid number".
 
 ## [0.9.5] - 2026-12-13
 - **`PC1403.inc`:** `LDX_LCD_AA` (129D) is now `LDX_NUMTEXT`: it points into the number text, not at displayed LCD RAM.
