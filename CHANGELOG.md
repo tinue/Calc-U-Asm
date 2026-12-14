@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.0] - work in progress
+## [1.0.0] - 2026-12-14
 - **First stable release:** the assembler's output and the built-in includes are those of 0.9.5.
 - **Exit code 2 for an unknown name** after `--cpu`, `--machine`, `--mem`, `--mem1`, `--mem2` or `convert --from`, as
   for every wrong command line; it was 1.
