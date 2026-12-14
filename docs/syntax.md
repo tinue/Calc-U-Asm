@@ -6,8 +6,9 @@ examples and describes the command line, `cuasm`.
 
 One syntax covers every CPU. Only the mnemonics and the operand forms differ.
 
-These names are case-insensitive: mnemonics, register names, directives, `.bank` options, CPU names, and machine
-names. `.CPU SC61860` is valid. Lower case is the convention. Symbols and macro names are case-sensitive.
+These names are case-insensitive: mnemonics, register names, directives, functions, `.bank` options, CPU names,
+machine names, and module names. `.CPU SC61860` is valid. Lower case is the convention. Symbols and macro names
+are case-sensitive.
 
 ## 1. Lines
 
@@ -17,6 +18,7 @@ NAME = expression [@ bank]             [; comment]
 NAME ?= expression                     [; comment]
 ```
 
+- A source is UTF-8 text. Characters outside ASCII can stand only in comments.
 - A **label** ends in a colon. A mnemonic can therefore start in column 0, and a label can stand alone on its line.
 - A **comment** runs from `;` to the end of the line. A `;` inside a string or a character literal does not start
   a comment.
@@ -36,6 +38,8 @@ the full name.
 
 - A local name above the first global label is an error.
 - A constant does not start a new scope. `.x = 3` defines the local constant `Global.x`.
+- The name of a directive (§5) cannot be a local name, in any case. The exceptions are `.mem`, `.mem1`, and `.mem2`:
+  they are directives only as the first word of a statement.
 
 ## 3. Literals
 
@@ -282,7 +286,8 @@ A constant can be defined again with the same value, as happens when an include 
 error. Calc-U-Asm compares the values after it evaluates them. `A = B + 1` twice is therefore valid wherever `B` is
 defined, and so is `A = 3` after `A = 1 + 2`.
 
-`-D NAME=…` for a constant defined with `=` is an error. A `-D` that no `?=` uses gives a warning.
+`-D NAME=…` for a constant defined with `=` is an error. A `-D` that no `?=` and no condition uses gives
+a warning (§10).
 
 ### Not in the language
 
@@ -299,6 +304,7 @@ relocation, `.end`, `.list`, `.nolist`, and `.align`.
 - An output starts at `base=`. Without `base=`, it starts at its lowest written byte.
 - An output ends at its start plus `size=`. Without `size=`, it ends after its highest written byte.
 - The fill byte fills the gaps. The default fill byte is 0xFF.
+- The ranges of the options are `size=` 1..0x10000, `base=` 0..0xFFFF, `fill=` −128..255, and `number=` 0 or more.
 - An output with no bytes and no `size=` is not written.
 
 **Bytes outside an output.** `.org` can set any address 0..0xFFFF, also inside a bank. The bytes must lie inside
@@ -366,7 +372,7 @@ same way. The diagnostic sorts by the call line.
 
 ```json
 {
-  "format": "calcu-asm-debug", "version": 1, "tool": "cuasm 0.1.0", "cpu": "none",
+  "format": "calcu-asm-debug", "version": 1, "tool": "cuasm 1.0.0", "cpu": "none",
   "machines": ["pc1500", "pc1500a"], "mem": {"mem": ["ce161"]},
   "entry": null, "entry_bank": null, "usage": [], "breakpoints": [],
   "sources": [{"id": 0, "path": "COUNT.asm", "md5": "…"}],
@@ -412,9 +418,10 @@ The metadata fields came after the first readers of version 1. A file without th
 **Phases.** `phases` has one record per `.phase` … `.dephase` pair. The record holds the output, the load address
 and the run address of the first byte, and the `size` in bytes. Two phases give two records.
 
-**Paths.** Every path in the file is relative to the folder of the `.dbg.json` file: `sources[].path`,
-`outputs[].file`, and `outputs[].loadable.file`. A reader therefore finds the files from the `.dbg.json` file
-alone, wherever the assembler ran. A source on another root, such as another drive, keeps its absolute path.
+**Paths.** Every path in the file is relative to the folder of the `.dbg.json` file: `sources[].path` and
+`outputs[].file`. A reader therefore finds the files from the `.dbg.json` file alone, wherever the assembler ran. A
+source on another root, such as another drive, keeps its absolute path. A built-in include keeps its name
+`<cuasm>/NAME.inc` (§5).
 
 ### 9.2 The symbol file
 
@@ -463,9 +470,9 @@ Calc-U-Asm cuts a longer name and gives a warning. Any other character is an err
   number, `.entry` goes into the output whose `number=` is that bank number.
 
 **Debug info.** `outputs[].loadable` is present when Calc-U-Asm wrote a loadable file beside the output. It has the form
-`{"file", "format", "header_len"}`. `format` is `pc1403-tap`, `ce158`, or `pc1600`. `header_len` is the length of
-the header in front of the unchanged bytes. It is `null` for the tape, because the tape interleaves checksums with
-the bytes.
+`{"file", "format", "header_len"}`. `file` is a path as in §9.1. `format` is `pc1403-tap`, `ce158`, or
+`pc1600`. `header_len` is the length of the header in front of the unchanged bytes. It is `null` for the tape, because
+the tape interleaves checksums with the bytes.
 
 ## 10. Conditional assembly
 
@@ -643,9 +650,10 @@ comment: `.db 0xED, 0x4C ; neg`. `data` is then set. When there is no instructio
 | `none` | Every byte. | |
 
 `undoc` marks an undocumented instruction. Such an instruction runs, but no manual lists it. `undoc` is set for
-every undocumented instruction under `z80u`. It is also set for the V-register rows of the LH5801 and for its vector
-calls `vej 0xF8` to `vej 0xFE`, which call through FFF8 to FFFE. The LH5801 rows follow the opcode tables of Jeff
-Birt. An instruction with `undoc` set still assembles.
+every undocumented instruction and every duplicate opcode of the Z80, and for a DD, FD, or ED prefix that the CPU
+ignores. It is set for the undocumented opcodes of the SC61860, such as `clra` (23). It is also set for the V-register
+rows of the LH5801 and for its vector calls `vej 0xF8` to `vej 0xFE`, which call through FFF8 to FFFE. The LH5801 rows
+follow the opcode tables of Jeff Birt. An instruction with `undoc` set still assembles, unless `data` is set too.
 
 **Spellings.**
 

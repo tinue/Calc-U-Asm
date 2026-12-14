@@ -84,10 +84,10 @@ Install Calc-U-Asm in one of these ways:
   otherwise. The
   [Calc-U Debugger Manual](https://github.com/tinue/Calc-U-SDK/blob/main/docs/debugger/manual.md#1-install) has
   the steps.
-- **From a release.** Each [release](https://github.com/tinue/Calc-U-Asm/releases) has `cuasm` for macOS on Apple
-  silicon, as a signed `.pkg` and as a tarball, and for Linux and Windows, each for x86-64 and for ARM. The `.pkg`
-  installs `cuasm` into `/usr/local/bin` for all users, or into `~/.local/bin` for you alone. From a tarball or a
-  zip file, put `cuasm` into a folder on your `PATH`.
+- **From a release.** Each [release](https://github.com/tinue/Calc-U-Asm/releases) has `cuasm` for macOS 15.8 or
+  later on Apple silicon, as a signed `.pkg` and as a tarball, and for Linux and Windows, each for x86-64 and for
+  ARM. The `.pkg` installs `cuasm` into `/usr/local/bin` for all users, or into `~/.local/bin` for you
+  alone. From a tarball or a zip file, put `cuasm` into a folder on your `PATH`.
 - **From source.** Install [Rust](https://rustup.rs). In a clone of the
   [repository](https://github.com/tinue/Calc-U-Asm), run `cargo build --release`. The program is
   `target/release/cuasm`.
@@ -99,7 +99,7 @@ cuasm --version
 ```
 
 ```text
-cuasm 0.9.2
+cuasm 1.0.0
 ```
 
 `cuasm --help` lists every option.
@@ -199,7 +199,7 @@ cuasm --list count.asm
 Open `count.lst`:
 
 ```text
-cuasm 0.9.2   count.asm   cpu sc61860
+cuasm 1.0.0   count.asm   cpu sc61860
 
   Line  Addr  Bytes        Source
      1                             .cpu     sc61860        ; the CPU, which chooses the mnemonics
@@ -766,7 +766,7 @@ before or after the source name.
 | `--sym` | Also write the symbol file `SOURCE.sym`. |
 | `--debug` | Also write the debug info `SOURCE.dbg.json`. |
 | `-Wno-cross-bank` | No warning for a reference to a label of another bank at the same addresses. `-Wcross-bank`, the default, turns it back on. Also `-W no-cross-bank`. |
-| `--max-errors N` | Stop reporting after N errors. The default is 100. A value below 1 counts as 1. |
+| `--max-errors N` | Stop reporting after N errors. The default is 100. 0 counts as 1. |
 | `--raw`, `-f bin` | Accepted for older scripts. They change nothing. |
 | `-f load`, `--name` | Errors: `cuasm` writes no loadable files ([Why](#36-why-calc-u-asm-writes-no-loadable-files)). |
 | `-h`, `--help` | Print the usage text and exit. |
@@ -813,9 +813,11 @@ listing.
   `; ---- back in hello.asm`. Its lines carry their own line numbers.
 - A bank starts with `; ==== bank ROM`.
 - A condition line shows its value, `=1` or `=0`, in the bytes column.
+- A `.ds` line shows one row of its fill byte, then how many bytes follow: `… 16 more`.
 - The lines of a macro expansion follow the call without a line number, each marked with `+`, one `+` per level.
 - In the symbol tables, each symbol has its value, its kind (`label`, `local` or `const`) and its place. A value
-  with a bank number shows as `3:4008`.
+  with a bank number shows as `3:4008`. The table by value lists the symbols without a bank number first, then those
+  of each bank.
 
 #### 18.3 The symbol file, `X.sym`
 
@@ -964,15 +966,15 @@ cuasm disasm --cpu z80 --org 0x8000 --json --at 0x8006 hi.bin
 | `addr`, `len`, `bytes` | The address, the length and the bytes, as numbers. |
 | `text` | The line as source. `mnem` and `ops` are its parts. |
 | `flow` | How the program goes on after the instruction (below). |
-| `target` | The static target of a jump or a call, or `null`. For `vector`, the address of the vector. |
-| `undoc` | `true` for an undocumented instruction: it needs `z80u`, or it is an undocumented LH5801 row. |
+| `target` | The static target of a jump or a call, or `null`. For an LH5801 vector call, the address of the vector. |
+| `undoc` | `true` for an undocumented instruction or opcode of any CPU, also when it became `.db`. |
 | `data` | `true` when the bytes became `.db`, because they would not reassemble as an instruction. |
 
 | `flow` | Meaning |
 |---|---|
 | `none` | The next instruction follows. |
 | `jump`, `cond_jump` | A jump, or a conditional jump. |
-| `call`, `cond_call` | A call, or a conditional call. |
+| `call`, `cond_call` | A call, or a conditional call, such as the LH5801 `vcr`. |
 | `vector` | An LH5801 `vej` or `vmj`. |
 | `return`, `cond_return` | A return, or a conditional return. |
 | `halt` | The CPU stops. |
@@ -1066,19 +1068,19 @@ cuasm include --export DIR      write all of them as DIR/MACHINE/include/NAME
 size:
 
 ```text
-pc1403   PC1403.inc               52460 bytes
-pc1500   CE150.inc                14839 bytes
-pc1500   CE158.inc                10795 bytes
-pc1500   PC1500.inc               37143 bytes
-pc1500   PC1500-A01.inc           36869 bytes
-pc1500   PC1500-A03.inc           37031 bytes
-pc1500   PC1500-A04.inc           37031 bytes
-pc1600   PC1600.inc               41849 bytes
-pc1600   PC1600-NEW.inc          160417 bytes
-pc1600   PC1600-OLD.inc          154130 bytes
-pc1600   PC1600-LH5803.inc        42887 bytes
-pc1600   PC1600-LH5803-NEW.inc    43026 bytes
-pc1600   PC1600-LH5803-OLD.inc    42580 bytes
+pc1403   PC1403.inc               53813 bytes
+pc1500   CE150.inc                17879 bytes
+pc1500   CE158.inc                37000 bytes
+pc1500   PC1500.inc               45347 bytes
+pc1500   PC1500-A01.inc           45348 bytes
+pc1500   PC1500-A03.inc           45356 bytes
+pc1500   PC1500-A04.inc           45273 bytes
+pc1600   PC1600.inc               90396 bytes
+pc1600   PC1600-NEW.inc          236017 bytes
+pc1600   PC1600-OLD.inc          231362 bytes
+pc1600   PC1600-LH5803.inc        43126 bytes
+pc1600   PC1600-LH5803-NEW.inc    43429 bytes
+pc1600   PC1600-LH5803-OLD.inc    42957 bytes
 ```
 
 `--export` writes the layout of Calc-U-SDK, `machines/<machine>/include/`. These are the files that the SDK has. An
@@ -1111,9 +1113,10 @@ COUNT = 10                      ; a constant
 - A **constant** stands alone on its line, with no label.
 - An **identifier** is letters, digits and `_`, and does not start with a digit. It has any length and holds at
   most one dot: `.loop`, `COPY.loop` ([Local labels](#232-local-labels)).
-- **Case.** Mnemonics, register names, directives, `.bank` options, CPU names and machine names take any case.
-  `LD A,1` is `ld a,1`. Lower case is the convention.
+- **Case.** Mnemonics, register names, directives, functions, `.bank` options, CPU names, machine names and
+  module names take any case. `LD A,1` is `ld a,1`. Lower case is the convention.
 - **Symbols and macro names are case-sensitive.** `Loop` and `loop` are two names.
+- A source is UTF-8 text. Characters outside ASCII can stand only in comments.
 - A register name of the current CPU cannot be a symbol, in any case. Under `.cpu z80`, neither `a` nor `A` can be
   a label, and neither can `l` or `m`, the condition.
 
@@ -1165,6 +1168,7 @@ FILL:   ld      b, 8
 
 - A local label above the first global label is an error.
 - A constant does not open a scope. `.x = 3` after `FILL:` is `FILL.x`.
+- The name of a directive, such as `.org`, cannot be a local name. `.mem`, `.mem1` and `.mem2` can.
 - Listings, the symbol file and the debug info show full names.
 - In a macro body, local labels belong to each expansion ([Macros](#29-macros)).
 
@@ -1175,7 +1179,7 @@ Normative rules: [syntax §2](https://github.com/tinue/Calc-U-Asm/blob/main/docs
 `NAME ?= expression` defines a constant whose value `-D NAME=value` replaces.
 
 - `-D` for a constant defined with `=` is an error.
-- A `-D` that no `?=` line and no condition uses gives a warning: `-D FOO: the source has no FOO ?= …`.
+- A `-D` that no `?=` line and no condition uses gives a warning: `` -D FOO: the source has no `FOO ?= …` ``.
 - `?=` takes no `@ bank`.
 - `-D` also reaches `.if` and `.ifdef` without a `?=` line ([Conditional assembly](#28-conditional-assembly)).
 
@@ -1706,8 +1710,8 @@ file:line:col: error|warning|note: message
 - Diagnostics are sorted by their place in the source as assembled. The lines of an included file stand where the
   file is included. Diagnostics without a place, such as an unused `-D`, come last and start with `cuasm:`.
 - A problem with the command line is one line, `cuasm: error: …`, with exit code 2.
-- An input that can't be read gives `cuasm: error: cannot read X: …`, then `cuasm: nothing written`, with exit
-  code 1.
+- An input that can't be read gives `cuasm: error: cannot read X: …`, with exit code 1. The last line is
+  `cuasm: 1 error; nothing written`, or `cuasm: nothing written` for `cuasm disasm` and `cuasm convert`.
 
 [Troubleshooting](#a-troubleshooting) lists the common messages and their fixes. Normative rules:
 [syntax §8](https://github.com/tinue/Calc-U-Asm/blob/main/docs/syntax.md#8-diagnostics).
@@ -1716,7 +1720,9 @@ file:line:col: error|warning|note: message
 
 | What | Limit |
 |---|---|
-| Addresses, `.org`, `.entry`, `.breakpoint` | 0..0xFFFF |
+| Addresses, `.org`, `.phase`, `base=`, `.entry`, `.breakpoint` | 0..0xFFFF |
+| `size=` | 1..0x10000 |
+| `number=` | 0 or more |
 | Values in expressions | 64-bit signed |
 | Byte fields, word fields | −128..255, −32768..65535 |
 | Shift count | 0..63 |
@@ -1759,7 +1765,7 @@ START:  lp      10              ; P = 10: internal RAM address
 ```
 
 - **Relative jumps** have a forward form (`…p`) and a backward form (`…m`). Without the letter, `jr`, `jrnz`,
-  `jrnc`, `jrz` and `jrc` take the direction from the target. The distance is one byte.
+  `jrnc`, `jrz` and `jrc` take the direction from the target. The distance is one byte. `loop` only jumps backward.
 - **Ranges.** `lp` takes 0..63, which is folded into the opcode. `cal` takes 0..0x1FFF.
 - **Jump tables.** `ptc K, ADDR` gives the number of entries and the address of the default. `dtc` follows. Then
   come K `.case KEY, ADDR` lines, each a byte and a big-endian word, and the default as `.dw`. `.case` exists only
@@ -1817,7 +1823,7 @@ START:  ldi     a, 0x41         ; a byte
 - **Memory.** `(x)` and `(0x7A00)` address the memory, ME0. `#(x)` and `#(0xF00A)` address the second address
   space, ME1, where the PC-1500 has its I/O. A disassembly never prints an ME1 address by name.
 - **Branches** such as `bch`, `bzr` and `bzs` have no direction in their name. Calc-U-Asm picks forward or backward
-  from the target. The distance is one byte.
+  from the target. The distance is one byte. `lop` only branches backward.
 - **Vector calls.** `vej 0xC0` to `vej 0xFE` take an even value. The opcode is the vector itself, and the call goes
   through FFC0 to FFFE. `0xF8` to `0xFE` are undocumented. `vmj N` and the conditional `vcr` call through FFxx.
 - **Machines.** `.machine pc1500` and `pc1500a` with `.cpu lh5801`, and `.machine pc1600` with `.cpu lh5801` or
@@ -2037,7 +2043,7 @@ The messages are shown as `cuasm` prints them, after `file:line:col:` or `cuasm:
 
 ### B Coming from another assembler
 
-Calc-U-Asm has one spelling for each thing. For the spellings of other assemblers, the error message names the
+Calc-U-Asm has one spelling for each thing. For most spellings of other assemblers, the error message names the
 Calc-U-Asm spelling. `cuasm convert` rewrites sc61, sdas, TASM and zasm sources
 ([Convert a source](#14-convert-a-source-from-another-assembler)).
 

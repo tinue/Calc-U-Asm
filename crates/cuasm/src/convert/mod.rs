@@ -23,6 +23,11 @@ pub struct Conversion {
 /// The dialects `convert` knows, by `--from` name.
 pub const DIALECTS: [&str; 4] = ["sc61", "sdas", "tasm", "zasm"];
 
+/// The message for a name that is no dialect.
+pub fn unknown(from: &str) -> String {
+    format!("unknown dialect `{from}`; known: {}", DIALECTS.join(", "))
+}
+
 /// Converts `text` from the dialect `from`. On refusal, every refused line is reported, at its place in source 0
 /// (the input); a refusal of the whole input has no place.
 pub fn convert(from: &str, text: &str) -> Result<Conversion, Vec<Diagnostic>> {
@@ -42,7 +47,7 @@ pub fn convert_with(
         "sc61" => sc61::convert(text),
         "sdas" => sdas::convert(text),
         "zasm" => zasm::convert(text, read),
-        _ => Err(vec![Diagnostic::error(None, format!("unknown dialect `{from}`; known: {}", DIALECTS.join(", ")))]),
+        _ => Err(vec![Diagnostic::error(None, unknown(from))]),
     }
 }
 

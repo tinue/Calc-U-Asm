@@ -187,7 +187,7 @@ pub(crate) fn assemble(main: &str, resolver: &mut dyn Resolver, opts: &Options) 
     if let Some(name) = &opts.cpu {
         match cpu::by_name(name) {
             Some(c) => a.cpu = Some(c),
-            None => a.diags.push(Diagnostic::error(None, unknown_cpu(name))),
+            None => a.diags.push(Diagnostic::error(None, cpu::unknown(name))),
         }
     }
     a.given_names();
@@ -225,10 +225,6 @@ fn given(
         }
     }
     list
-}
-
-fn unknown_cpu(name: &str) -> String {
-    format!("unknown cpu `{name}`; known: {}", cpu::KNOWN.join(", "))
 }
 
 impl<'a> Asm<'a> {

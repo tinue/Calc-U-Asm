@@ -248,6 +248,15 @@ fn lex_ident(s: &[u8], start: usize, internal: bool) -> Result<usize, LexError> 
     Ok(i)
 }
 
+/// Whether the `&` before `digits` starts an operand (`&7C`, another assembler's hex), not joins two (`MASK&7C`).
+fn amp_prefix(s: &[u8], digits: usize) -> bool {
+    match s[..digits] {
+        [.., before, b'&'] => !is_ident_char(before) && !matches!(before, b')' | b'\'' | b'"' | b'$' | b'&'),
+        [b'&'] => true,
+        _ => false,
+    }
+}
+
 fn lex_number(line: &str, start: usize) -> Result<(i64, usize), LexError> {
     let s = line.as_bytes();
     let mut end = start;
@@ -281,6 +290,10 @@ fn lex_number(line: &str, start: usize) -> Result<(i64, usize), LexError> {
                 end,
                 format!("hex is written 0x{} here (not `{word}`)", if h.is_empty() { "0" } else { h }.to_uppercase()),
             );
+        }
+        // The digits are no number, so the parser, which names cuasm's form for `&70`, never sees this `&`.
+        if word.bytes().all(|c| c.is_ascii_hexdigit()) && amp_prefix(s, start) {
+            return err(start - 1, end, format!("hex is written 0x{word} here (not `&{word}`)"));
         }
         return err(start, end, format!("invalid number `{word}`"));
     }
@@ -374,6 +387,15 @@ mod tests {
         assert_eq!(lex_err("7C01H"), "hex is written 0x7C01 here (not `7C01H`)");
         assert_eq!(lex_err("0FFH"), "hex is written 0xFF here (not `0FFH`)");
         assert_eq!(lex_err("$7C01"), "hex is written 0x7C01 here; `$` is the current address");
+        assert_eq!(lex_err(".db &7C"), "hex is written 0x7C here (not `&7C`)");
+        assert_eq!(lex_err("lda (&7C01)"), "hex is written 0x7C01 here (not `&7C01`)");
+        let e = lex_line(".db 1, &7C01").unwrap_err();
+        assert_eq!((e.col, e.len), (8, 5));
+        // A binary `&`, and digits that are no hex either.
+        for (s, word) in [("MASK&7C", "7C"), ("(A)&7C", "7C"), ("1 && 7C", "7C"), ("1 &&7C", "7C"), ("&7G", "7G")] {
+            assert_eq!(lex_err(s), format!("invalid number `{word}`"), "{s}");
+        }
+        assert_eq!(toks("&70"), vec![Tok::Punct(P::Amp), Tok::Num(70)]);
         assert_eq!(lex_err("12AB"), "invalid number `12AB`");
         assert_eq!(lex_err("0x"), "invalid number `0x`");
         // `_` only between two digits.
