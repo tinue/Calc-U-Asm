@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.0.0] - work in progress
+
 ## [0.9.5] - 2026-12-13
 - **`PC1403.inc`:** `LDX_LCD_AA` (129D) is now `LDX_NUMTEXT`: it points into the number text, not at displayed LCD RAM.
   **Breaking:** a program that uses the old name must change it.
