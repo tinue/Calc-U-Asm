@@ -26,9 +26,10 @@ The global rule (ReleaseIt `release`), then re-pin the consumers (SDK, sharpdx, 
 ## Where things are
 
 - Code: `files.rs` → `lexer.rs` → `parser.rs` → `asm/` (`mod.rs`, `symbols.rs`, `load.rs`, `pass1.rs`,
-  `pass2.rs`) → `listing.rs`, `json.rs`; `machine.rs`, `loadable.rs`; `cpu/`; `convert/`; `disasm`; `request`.
+  `pass2.rs`) → `listing.rs`, `json.rs`; `machine.rs`, `builtin.rs`; `cpu/`; `convert/`; `disasm`; `request`.
 - Built-in includes: `crates/cuasm/include/`, exported from the ROM-Dev projects, never edited here
   (docs/development.md, *Update the built-in includes*).
-- WASM: `cuasm-wasm`'s doc comment is the request/answer spec; the SDK extension's `cuasm.js` points to it.
+- WASM: the doc comment of `crates/cuasm/src/request.rs` is the request/answer spec; the SDK extension's
+  `cuasm.js` points to it.
 - Corpora the oracles read: SC61860 `~/Development/sharp/PC-1403/PC-1403-ROM-Dev/disasm/rom/**/*.asm`; LH5801 and
   Z80 `../Calc-U-SDK/machines/pc1500|pc1600/disasm/**`.
