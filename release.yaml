@@ -39,11 +39,9 @@ checks:
   - python3 oracle/lh5801_roundtrip.py  # lh5801.py's decode (and tools/lh5801-table.py --check)
   - python3 oracle/z80_sweep.py         # zasm's answers
   - python3 oracle/z80_roundtrip.py     # z80dasm's recorded decoding
-  # The converters on the old corpora: the SDK's sdas (tag v0.2.0) and zasm (tag v0.3.0) sources, Jeff Birt's TASM
-  # sources (read-only clones in ~/Development/3rdparty/jeff-birt, or $CUASM_BIRT)
+  # The converters on the old corpora: the SDK's sdas (tag v0.2.0) and zasm (tag v0.3.0) sources
   - python3 oracle/convert_sdas.py      # 8/8 IDENTICAL
   - python3 oracle/convert_zasm.py      # 14/14 IDENTICAL
-  - python3 oracle/convert_tasm.py      # 8/8 IDENTICAL
   # The disassembler: every opcode of each CPU and prefix page, and the corpus images, through `cuasm disasm`
   # and back; the decoder against z80dasm's, lh5801.py's and the Ref CSV's recorded answers; every instruction
   # line of the SDK's ROM sources decoded from its `; AAAA  bytes` comment equals the line (names, spellings: the

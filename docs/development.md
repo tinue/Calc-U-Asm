@@ -50,7 +50,6 @@ The scripts have these requirements:
 - `oracle/wasm.js` needs node.
 - The oracle scripts run the release build. They read the ROM-Dev checkouts from `CUASM_SHARP`, which defaults to
   `~/Development/sharp`. They read the SDK checkout from `CUASM_SDK`, which defaults to `../Calc-U-SDK`.
-- `oracle/convert_tasm.py` reads its clones from `CUASM_BIRT`, which defaults to `~/Development/3rdparty/jeff-birt`.
 - The Emscripten build in `release.yaml` needs the target `wasm32-unknown-emscripten` and `emcc` on the `PATH`.
 
 ## Try a change in the consumers before a release
