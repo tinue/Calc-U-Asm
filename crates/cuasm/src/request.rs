@@ -351,7 +351,7 @@ mod tests {
     #[test]
     fn capabilities_name_the_cpus_and_machines() {
         let c: Value = serde_json::from_str(&capabilities()).unwrap();
-        assert_eq!((c["cpus"][1].as_str(), c["machines"][0].as_str()), (Some("sc61860"), Some("pc1401")));
+        assert_eq!((c["cpus"][1].as_str(), c["machines"][0].as_str()), (Some("sc61860"), Some("pc1360")));
         assert_eq!(c["modules"]["mem2"][5].as_str(), Some("superramr4"));
         let m = c["syntax"]["cpus"]["sc61860"]["mnemonics"].as_array().unwrap();
         assert!(m.iter().any(|x| x == "lia") && m.iter().any(|x| x == "jrnz"), "{m:?}");

@@ -281,13 +281,13 @@ fn machines_and_modules() {
     assert_eq!(a.mems, [vec!["ce161".to_string(), "ce163f".into()], vec![], vec!["ce1601m".into()]]);
     assert!(a.debug_json().contains("  \"machines\": [\"pc1500\", \"pc1500a\", \"pc1600\"],\n"));
     assert!(a.debug_json().contains("  \"mem\": {\"mem\": [\"ce161\", \"ce163f\"], \"mem2\": [\"ce1601m\"]},\n"));
-    assert!(asm(".cpu sc61860\n.machine pc1401, pc1402, pc1403, pc1403h, pc1421").ok());
+    assert!(asm(".cpu sc61860\n.machine pc1360, pc1401, pc1402, pc1403, pc1403h, pc1421").ok());
 
     let e = |src: &str| first_error(&format!(".cpu lh5801\n{src}"));
     assert_eq!(e(".machine pc1401"), "`.machine pc1401` needs cpu sc61860");
     assert_eq!(e(".machine pc1500, pc1500"), "`.machine` names `pc1500` twice");
     assert_eq!(e(".machine pc1500\n.machine pc1500"), "`.machine` names `pc1500` twice");
-    assert!(e(".machine pc1350").starts_with("unknown machine `pc1350`; known: pc1401, pc1402,"));
+    assert!(e(".machine pc1350").starts_with("unknown machine `pc1350`; known: pc1360, pc1401, pc1402,"));
     assert_eq!(
         first_error(".cpu lh5803\n.machine pc1500"),
         "`.machine pc1500` needs cpu lh5801",
@@ -1155,7 +1155,7 @@ fn builtin_includes_come_last() {
     // Every built-in assembles on its own under its machine's CPU.
     for b in crate::builtin_includes() {
         let cpu = match b.machine {
-            "pc1403" => "sc61860",
+            "pc1360" | "pc1401" | "pc1403" | "pc1421" => "sc61860",
             "pc1600" if !b.name.contains("LH5803") => "z80",
             _ => "lh5801",
         };
