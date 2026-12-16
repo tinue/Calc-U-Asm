@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The built-in includes: cuasm's copy of the ROM-Dev includes is current, and a program needs no `-I` for them.
 
-- Every include the ROM-Dev projects generate (PC-1403-ROM-Dev `disasm/rom/pc1403/PC1403.inc`, PC-1600-ROM-Dev
+- Every include the ROM-Dev projects generate (PC-1403-ROM-Dev `disasm/rom/{pc1360,pc1401,pc1403,pc1421}/*.inc`, PC-1600-ROM-Dev
   `disasm/rom/{pc1500,ce150,ce158,pc1600}/*.inc`; release.yaml's ROM-Dev lines run first and make them current)
   is byte-identical to its file in `crates/cuasm/include/<machine>/` and to `cuasm include NAME`, and every
   built-in has such a source. A new or removed include needs a line in `crates/cuasm/src/builtin.rs`.
@@ -21,7 +21,7 @@ from pathlib import Path
 from common import CUASM, REPO, SDK, SHARP, run
 
 ROM_DEV = {
-    "pc1403": [SHARP / "PC-1403" / "PC-1403-ROM-Dev" / "disasm" / "rom" / "pc1403"],
+    **{m: [SHARP / "PC-1403" / "PC-1403-ROM-Dev" / "disasm" / "rom" / m] for m in ("pc1360", "pc1401", "pc1403", "pc1421")},
     "pc1500": [SHARP / "PC-1600" / "PC-1600-ROM-Dev" / "disasm" / "rom" / d for d in ("pc1500", "ce150", "ce158")],
     "pc1600": [SHARP / "PC-1600" / "PC-1600-ROM-Dev" / "disasm" / "rom" / "pc1600"],
 }

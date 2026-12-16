@@ -302,13 +302,14 @@ I/O of the machine. Include the file for your machine. `cuasm` finds it without 
 
 ```asm
         .cpu     z80
-        .include "PC1600.inc"           ; or PC1403.inc, PC1500.inc
+        .include "PC1600.inc"           ; or PC1403.inc, PC1500.inc, ...
         .org     0xC0C5
         call     CLS                    ; a ROM routine, by name
         ret
 ```
 
-- On the PC-1403, include `PC1403.inc`, with `.cpu sc61860`.
+- On the PC-1403 and PC-1403H, include `PC1403.inc`; on the PC-1401 and PC-1402 `PC1401.inc`; on the PC-1421
+  `PC1421.inc`; on the PC-1360 `PC1360.inc` (for both of its ROM versions). Each with `.cpu sc61860`.
 - On the PC-1500 and PC-1500A, include `PC1500.inc`, with `.cpu lh5801`. `CE150.inc` and `CE158.inc` add the
   names of those interfaces.
 - On the PC-1600, include `PC1600.inc` for the Z80, or `PC1600-LH5803.inc` for the LH5803.
@@ -419,6 +420,7 @@ What `sde` makes depends on the `.machine` of the source:
 | `.machine` | `sde` makes | The machine loads it |
 |---|---|---|
 | `pc1401` … `pc1421` | a `CSAVE M` tape, played through the audio output; as a file, `X.tap` | with `CLOAD M` |
+| `pc1360` | nothing yet: `sde` has no file format for the PC-1360 | |
 | `pc1500`, `pc1500a` | a CE-158 file, `X.ce158.bin` | through the CE-158 |
 | `pc1600`, `.cpu lh5801` or `lh5803` | a CE-158 file | on the PC-1500 side of the PC-1600 |
 | `pc1600`, `.cpu z80` | a PC-1600 file, `X.pc1600.bin` | over the serial port |
@@ -1068,7 +1070,10 @@ cuasm include --export DIR      write all of them as DIR/MACHINE/include/NAME
 size:
 
 ```text
+pc1360   PC1360.inc               41020 bytes
+pc1401   PC1401.inc               69084 bytes
 pc1403   PC1403.inc               53813 bytes
+pc1421   PC1421.inc               82293 bytes
 pc1500   CE150.inc                17879 bytes
 pc1500   CE158.inc                37000 bytes
 pc1500   PC1500.inc               45347 bytes
@@ -1305,7 +1310,7 @@ on several lines. A name given twice is an error.
 
 | `.machine` | `.cpu` |
 |---|---|
-| `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421` | `sc61860` |
+| `pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421` | `sc61860` |
 | `pc1500`, `pc1500a` | `lh5801` |
 | `pc1600` | `z80` or `z80u`. For the PC-1500 side, `lh5801` or `lh5803`. `lh5803` says that the program needs the PC-1600. |
 
@@ -1787,8 +1792,8 @@ DO_B:   rtn
 
 - **One opcode per mnemonic.** The CPU runs some mnemonics from several opcodes, such as `nopw`, `nopt` and `liih`.
   Calc-U-Asm writes the documented opcode. Write the others as `.db`.
-- **Machines.** `.machine pc1401`, `pc1402`, `pc1403`, `pc1403h` and `pc1421`. `sde` sends the program as a
-  `CSAVE M` tape ([Put the program on the machine](#8-put-the-program-on-the-machine)).
+- **Machines.** `.machine pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h` and `pc1421`. `sde` sends the program
+  for all but the PC-1360 as a `CSAVE M` tape ([Put the program on the machine](#8-put-the-program-on-the-machine)).
 
 ### 33 LH5801 and LH5803
 

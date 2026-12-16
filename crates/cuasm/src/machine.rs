@@ -59,6 +59,7 @@ const SC61860: &[&str] = &["sc61860"];
 const PC1500_SLOT: &[Slot] = &[Slot::Mem];
 
 const MACHINES: &[Machine] = &[
+    Machine { name: "pc1360", cpus: SC61860, slots: &[] },
     Machine { name: "pc1401", cpus: SC61860, slots: &[] },
     Machine { name: "pc1402", cpus: SC61860, slots: &[] },
     Machine { name: "pc1403", cpus: SC61860, slots: &[] },

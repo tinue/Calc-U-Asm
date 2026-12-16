@@ -82,11 +82,12 @@ A changed built-in include still needs the real re-pin of the SDK. The `tools/ch
 
 The ROM-Dev projects generate the include files of the machines from their annotated ROMs:
 
-- PC-1403-ROM-Dev: `disasm/tools/export-inc.py` writes `PC1403.inc`.
+- PC-1403-ROM-Dev: `disasm/tools/export-inc.py` writes `PC1360.inc`, `PC1401.inc`, `PC1403.inc` and `PC1421.inc`;
+  its `disasm/tools/export-asm.py` copies them here, with the listings it publishes.
 - PC-1600-ROM-Dev: `tools/export-inc-lh5801.py` and `tools/export-inc-pc1600.py` write the files for the PC-1500,
-  the CE-150, the CE-158, and the PC-1600.
+  the CE-150, the CE-158, and the PC-1600; run them with `--export`.
 
-To update the copies here, run these scripts with `--export`. They write into `crates/cuasm/include/<machine>/`.
+Either way they write into `crates/cuasm/include/<machine>/`.
 Never edit the copies here.
 
 - `oracle/includes.py`, which `release.yaml` runs, checks that the copies are current. It also checks that the
@@ -95,7 +96,7 @@ Never edit the copies here.
 
 The files travel one way, along the pins of the release train:
 
-1. From ROM-Dev to cuasm, through `--export`.
+1. From ROM-Dev to cuasm, through `--export` (PC-1403-ROM-Dev: `export-asm.py`).
 2. From cuasm to Calc-U-SDK. The pin `update` of the SDK runs `cuasm include --export machines`. The `tools/check`
    of the SDK compares `machines/*/include/` with the pinned cuasm.
 3. From cuasm to sde, and from sde to Calc-U, inside the cuasm library.
