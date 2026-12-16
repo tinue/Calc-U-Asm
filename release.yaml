@@ -16,7 +16,7 @@ version:
   preset: cargo
 
 next:
-  bump: patch
+  bump: minor
   after_bump: ["cargo check --quiet"]   # refreshes Cargo.lock
   extra_files: [Cargo.lock]
 
