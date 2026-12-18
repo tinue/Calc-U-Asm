@@ -5,20 +5,22 @@
 //!
 //! The module names repeat those of the emulators' module catalogues (Calc-U-1600's `cards/*.module.yaml`, their
 //! `compatible-hosts`), written without the dash and in lower case (`ce161` for the CE-161): a copy, kept by hand.
+//! The PC-1360's RAM cards go by their size alone, as in Calc-U-1403 (`card8k` is its `RAM card 8 KB`): Sharp made
+//! several cards of one size that differ only in their form.
 
 pub struct Machine {
     pub name: &'static str,
     /// The `.cpu` names it runs.
     pub cpus: &'static [&'static str],
-    /// The module directives its slots answer to (`.mem`, or `.mem1` and `.mem2`).
-    pub slots: &'static [Slot],
+    /// The module directives its slots answer to (`.mem`, or `.mem1` and `.mem2`), each with the modules it takes.
+    pub slots: &'static [(Slot, &'static [&'static str])],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
     /// `.mem`: the PC-1500's and PC-1500A's one memory slot.
     Mem,
-    /// `.mem1`, `.mem2`: the PC-1600's two slots.
+    /// `.mem1`, `.mem2`: the two slots of the PC-1600 and of the PC-1360.
     Mem1,
     Mem2,
 }
@@ -44,22 +46,38 @@ impl Slot {
         self as usize
     }
 
-    /// The modules that fit the slot.
-    pub fn modules(self) -> &'static [&'static str] {
-        match self {
-            Slot::Mem => &["ce151", "ce155", "ce161", "ce1638", "ce163f"],
-            Slot::Mem1 => &["ce151", "ce155", "ce161", "ce1638", "ce163f", "ce1600m"],
-            // cus256: the "256K custom" module, of no particular make.
-            Slot::Mem2 => &["ce161", "ce1638", "ce163f", "ce1600m", "ce1601m", "superramr4", "cus256"],
+    /// The modules that fit the slot in any machine, each once.
+    pub fn modules(self) -> Vec<&'static str> {
+        let mut all = Vec::new();
+        for m in MACHINES.iter().flat_map(|m| m.modules(self)) {
+            if !all.contains(m) {
+                all.push(*m);
+            }
         }
+        all
+    }
+}
+
+impl Machine {
+    /// The modules `slot` takes in this machine; none when it has no such slot.
+    pub fn modules(&self, slot: Slot) -> &'static [&'static str] {
+        self.slots.iter().find(|(s, _)| *s == slot).map_or(&[], |(_, modules)| modules)
     }
 }
 
 const SC61860: &[&str] = &["sc61860"];
-const PC1500_SLOT: &[Slot] = &[Slot::Mem];
+const PC1500_SLOT: &[(Slot, &[&str])] = &[(Slot::Mem, &["ce151", "ce155", "ce161", "ce1638", "ce163f"])];
+const PC1600_SLOTS: &[(Slot, &[&str])] = &[
+    (Slot::Mem1, &["ce151", "ce155", "ce161", "ce1638", "ce163f", "ce1600m"]),
+    // cus256: the "256K custom" module, of no particular make.
+    (Slot::Mem2, &["ce161", "ce1638", "ce163f", "ce1600m", "ce1601m", "superramr4", "cus256"]),
+];
+/// The RAM cards of the PC-1360, either slot.
+const PC1360_CARDS: &[&str] = &["card2k", "card4k", "card8k", "card16k", "card32k"];
+const PC1360_SLOTS: &[(Slot, &[&str])] = &[(Slot::Mem1, PC1360_CARDS), (Slot::Mem2, PC1360_CARDS)];
 
 const MACHINES: &[Machine] = &[
-    Machine { name: "pc1360", cpus: SC61860, slots: &[] },
+    Machine { name: "pc1360", cpus: SC61860, slots: PC1360_SLOTS },
     Machine { name: "pc1401", cpus: SC61860, slots: &[] },
     Machine { name: "pc1402", cpus: SC61860, slots: &[] },
     Machine { name: "pc1403", cpus: SC61860, slots: &[] },
@@ -68,7 +86,7 @@ const MACHINES: &[Machine] = &[
     Machine { name: "pc1500", cpus: &["lh5801"], slots: PC1500_SLOT },
     Machine { name: "pc1500a", cpus: &["lh5801"], slots: PC1500_SLOT },
     // lh5801 and lh5803: the PC-1600's PC-1500 side; lh5803 says the program needs the PC-1600.
-    Machine { name: "pc1600", cpus: &["lh5801", "lh5803", "z80", "z80u"], slots: &[Slot::Mem1, Slot::Mem2] },
+    Machine { name: "pc1600", cpus: &["lh5801", "lh5803", "z80", "z80u"], slots: PC1600_SLOTS },
 ];
 
 /// The machine by its `.machine` name.
@@ -98,12 +116,26 @@ pub(crate) fn check(name: &str, cpu: Option<&str>) -> Option<String> {
     Some(format!("`.machine {name}` needs cpu {}", m.cpus.join(" or ")))
 }
 
-/// Why `module` does not fit `slot`, or None when it does.
+/// Why `module` fits `slot` in no machine, or None when it fits in one.
 pub fn check_module(slot: Slot, module: &str) -> Option<String> {
     if slot.modules().contains(&module) {
         return None;
     }
     Some(format!("unknown module `{module}` for `.{}`; known: {}", slot.name(), slot.modules().join(", ")))
+}
+
+/// Why `module` fits `slot` in none of `machines`, or None when it fits in one. A module that is unknown, or a
+/// slot that none of them has, is reported apart.
+pub(crate) fn check_fit<'m>(slot: Slot, module: &str, machines: impl Iterator<Item = &'m str>) -> Option<String> {
+    let hosts: Vec<&Machine> = machines.filter_map(find).filter(|m| !m.modules(slot).is_empty()).collect();
+    if hosts.is_empty()
+        || hosts.iter().any(|m| m.modules(slot).contains(&module))
+        || check_module(slot, module).is_some()
+    {
+        return None;
+    }
+    let takes: Vec<String> = hosts.iter().map(|m| format!("{} takes {}", m.name, m.modules(slot).join(", "))).collect();
+    Some(format!("module `{module}` does not fit `.{}`: {}", slot.name(), takes.join("; ")))
 }
 
 /// The names of a `--machine` or `--mem` list (`pc1500, pc1500a`), lower case; `none` names nothing (no module).
@@ -113,5 +145,5 @@ pub fn parse_names(list: &str) -> Vec<String> {
 
 /// The machines that have `slot`.
 pub(crate) fn with_slot(slot: Slot) -> Vec<&'static str> {
-    MACHINES.iter().filter(|m| m.slots.contains(&slot)).map(|m| m.name).collect()
+    MACHINES.iter().filter(|m| !m.modules(slot).is_empty()).map(|m| m.name).collect()
 }

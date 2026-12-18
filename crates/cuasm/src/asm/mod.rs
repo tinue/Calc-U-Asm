@@ -253,9 +253,12 @@ impl<'a> Asm<'a> {
             }
         }
         for slot in machine::Slot::ALL {
-            if self.opts.mems[slot.index()].as_ref().is_some_and(|m| !m.is_empty())
-                && let Some(e) = self.slot_without_machine(slot)
-            {
+            let Some(modules) = self.opts.mems[slot.index()].as_ref().filter(|m| !m.is_empty()) else { continue };
+            let errors: Vec<String> = match self.slot_without_machine(slot) {
+                Some(e) => vec![e],
+                None => modules.iter().filter_map(|m| self.module_without_machine(slot, m)).collect(),
+            };
+            for e in errors {
                 self.diags.push(Diagnostic::error(None, format!("--{}: {e}", slot.name())));
             }
         }
@@ -269,6 +272,11 @@ impl<'a> Asm<'a> {
         }
         let hosts: Vec<String> = hosts.iter().map(|h| format!("`{h}`")).collect();
         Some(format!("`.{}` needs `.machine` {}", slot.name(), hosts.join(" or ")))
+    }
+
+    /// Why `module` fits `slot` in no machine named, or None.
+    pub(super) fn module_without_machine(&self, slot: machine::Slot, module: &str) -> Option<String> {
+        machine::check_fit(slot, module, self.machines.iter().map(|(m, _)| m.as_str()))
     }
 
     fn add_source(&mut self, t: crate::SourceText) -> SourceId {

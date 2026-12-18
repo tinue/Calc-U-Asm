@@ -76,7 +76,7 @@ struct Request {
 }
 
 /// What this build assembles: `{"version", "cpus": [...], "machines": [...], "modules", "syntax"}`, the `.cpu` and
-/// `.machine` names, and `"modules": {"mem": [...], "mem1": [...], "mem2": [...]}` the module names of each slot. The extension checks only sources that name one of them, so a new CPU reaches it with no change there.
+/// `.machine` names, and `"modules": {"mem": [...], "mem1": [...], "mem2": [...]}` the module names of each slot in any machine. The extension checks only sources that name one of them, so a new CPU reaches it with no change there.
 /// `"syntax": {"directives": [...], "functions": [...], "cpus": {"<cpu>": {"mnemonics": [...], "registers": [...]}}}`,
 /// all lower case, for the editor's highlighting grammar.
 pub fn capabilities() -> String {
@@ -352,7 +352,8 @@ mod tests {
     fn capabilities_name_the_cpus_and_machines() {
         let c: Value = serde_json::from_str(&capabilities()).unwrap();
         assert_eq!((c["cpus"][1].as_str(), c["machines"][0].as_str()), (Some("sc61860"), Some("pc1360")));
-        assert_eq!(c["modules"]["mem2"][5].as_str(), Some("superramr4"));
+        let mem2 = c["modules"]["mem2"].as_array().unwrap();
+        assert!(mem2.iter().any(|m| m == "superramr4") && mem2.iter().any(|m| m == "card8k"), "{mem2:?}");
         let m = c["syntax"]["cpus"]["sc61860"]["mnemonics"].as_array().unwrap();
         assert!(m.iter().any(|x| x == "lia") && m.iter().any(|x| x == "jrnz"), "{m:?}");
         assert!(c["syntax"]["directives"].as_array().unwrap().iter().any(|d| d == ".macro"));

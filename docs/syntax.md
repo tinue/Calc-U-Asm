@@ -209,11 +209,12 @@ A slot directive names the memory module that the program needs in a slot:
 | `.mem` | the slot of the PC-1500 and the PC-1500A | `ce151`, `ce155`, `ce161`, `ce1638`, `ce163f` |
 | `.mem1` | slot 1 of the PC-1600 | the `.mem` modules and `ce1600m` |
 | `.mem2` | slot 2 of the PC-1600 | `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4`, `cus256` |
+| `.mem1`, `.mem2` | slot 1 and slot 2 of the PC-1360 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k` |
 
-- A module name has no dash.
+- A module name has no dash. A RAM card of the PC-1360 is named by its size alone, whatever Sharp's number of the card.
 - Several modules for one slot mean that any of them is enough.
 - Without a directive for a slot, the program needs no module in that slot.
-- A slot directive needs a `.machine` that has the slot.
+- A slot directive needs a `.machine` that has the slot, and each module must fit the slot in one of the machines.
 - The lists hold the modules that the emulators know.
 
 A slot directive is metadata, like `.machine`. Calc-U-Asm checks the names and passes them on. A condition below a slot

@@ -30,7 +30,7 @@ target/release/cuasm --help
 cargo test                                   # unit and golden tests, and a 2-second fuzz run
 CUASM_BLESS=1 cargo test golden              # rewrites the golden files: review the diff
 CUASM_FUZZ_SECS=3600 cargo test --release fuzz -- --nocapture   # the one-hour fuzz run
-cargo build --release && python3 oracle/dumps.py   # 69 corpus dumps as data-only sources, all IDENTICAL
+cargo build --release && python3 oracle/dumps.py   # 78 corpus dumps as data-only sources, all IDENTICAL
 tools/build-wasm.sh && node oracle/wasm.js           # checks that the WASM build writes what the CLI writes
 ```
 

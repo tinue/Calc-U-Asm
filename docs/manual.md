@@ -411,7 +411,7 @@ sde put -d pc1500 --start-address 40C5 --run-address 40C5 prog.bin
 To keep the file instead of sending it, use `sde convert`. It writes the file beside the input:
 
 ```sh
-sde convert count.asm                                   # writes count.tap
+sde convert count.asm                                   # writes count.ce140f.bin
 sde convert -d pc1600 --start-address C0C5 hello.bin    # writes hello.pc1600.bin
 ```
 
@@ -419,8 +419,8 @@ What `sde` makes depends on the `.machine` of the source:
 
 | `.machine` | `sde` makes | The machine loads it |
 |---|---|---|
-| `pc1401` … `pc1421` | a `CSAVE M` tape, played through the audio output; as a file, `X.tap` | with `CLOAD M` |
-| `pc1360` | nothing yet: `sde` has no file format for the PC-1360 | |
+| `pc1360` … `pc1421` | `sde put`: a `CSAVE M` tape, played through the audio output | with `CLOAD M` |
+| | `sde convert`: a CE-140F disk file, `X.ce140f.bin` | PC-1360 and PC-1403: with `LOAD M` |
 | `pc1500`, `pc1500a` | a CE-158 file, `X.ce158.bin` | through the CE-158 |
 | `pc1600`, `.cpu lh5801` or `lh5803` | a CE-158 file | on the PC-1500 side of the PC-1600 |
 | `pc1600`, `.cpu z80` | a PC-1600 file, `X.pc1600.bin` | over the serial port |
@@ -759,7 +759,7 @@ before or after the source name.
 | `--cpu NAME` | The CPU, when the source has no `.cpu`: `sc61860`, `lh5801`, `lh5803`, `z80`, `z80u` or `none`. When the source has a `.cpu` too, the two must agree. |
 | `--machine LIST` | The machines, in place of every `.machine` line of the source: `--machine pc1500a`, `--machine pc1500,pc1500a`. `machine()` tests these names. |
 | `--mem LIST` | The modules of the PC-1500 slot, in place of `.mem`: `--mem ce155`. `none` means no module. |
-| `--mem1 LIST`, `--mem2 LIST` | The same for slot 1 and slot 2 of the PC-1600, in place of `.mem1` and `.mem2`. |
+| `--mem1 LIST`, `--mem2 LIST` | The same for slot 1 and slot 2 of the PC-1600 or the PC-1360, in place of `.mem1` and `.mem2`. |
 | `-I DIR` | Also look for `.include` and `.incbin` files in DIR, after the folder of the including file and before the built-in includes. Repeatable, searched in order. Also `-IDIR`. |
 | `-D NAME=VALUE` | Gives VALUE to `NAME ?= default`, and NAME to `.if`, `.ifdef` and `defined()`. `-D NAME` is `NAME=1`. Repeatable. Also `-DNAME=VALUE`. |
 | `-o FILE` | The file of the main output. The default is `SOURCE.bin`, beside the source. The listing, the symbol file and the debug info then go beside FILE. Also `-oFILE`. |
@@ -1315,18 +1315,21 @@ on several lines. A name given twice is an error.
 | `pc1600` | `z80` or `z80u`. For the PC-1500 side, `lh5801` or `lh5803`. `lh5803` says that the program needs the PC-1600. |
 
 `.mem`, `.mem1` and `.mem2` name the memory module that the program needs. `.mem` is for the slot of the PC-1500
-and the PC-1500A. `.mem1` and `.mem2` are for the two slots of the PC-1600.
+and the PC-1500A. `.mem1` and `.mem2` are for the two slots of the PC-1600, and for the two RAM card slots of the
+PC-1360.
 
-| Directive | Modules |
-|---|---|
-| `.mem` | `ce151`, `ce155`, `ce161`, `ce1638`, `ce163f` |
-| `.mem1` | the `.mem` modules and `ce1600m` |
-| `.mem2` | `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4`, `cus256` (the 256K custom module) |
+| Directive | Machine | Modules |
+|---|---|---|
+| `.mem` | PC-1500, PC-1500A | `ce151`, `ce155`, `ce161`, `ce1638`, `ce163f` |
+| `.mem1` | PC-1600 | the `.mem` modules and `ce1600m` |
+| `.mem2` | PC-1600 | `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4`, `cus256` (the 256K custom module) |
+| `.mem1`, `.mem2` | PC-1360 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k` |
 
-- A module name has no dash, and takes any case.
+- A module name has no dash, and takes any case. A RAM card of the PC-1360 is named by its size alone, whatever
+  Sharp's number of the card.
 - Several modules for one slot mean that any of them is enough.
 - Without a directive for a slot, the program needs no module in that slot.
-- A slot directive needs a `.machine` that has the slot.
+- A slot directive needs a `.machine` that has the slot, and each module must fit the slot in one of the machines.
 
 Calc-U-Asm checks only that the names exist and fit together, and writes the plain bytes as always. `sde` reads
 `.machine` to choose the form that the machine loads. An emulator or a debugger checks its model and its modules
@@ -1792,8 +1795,8 @@ DO_B:   rtn
 
 - **One opcode per mnemonic.** The CPU runs some mnemonics from several opcodes, such as `nopw`, `nopt` and `liih`.
   Calc-U-Asm writes the documented opcode. Write the others as `.db`.
-- **Machines.** `.machine pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h` and `pc1421`. `sde` sends the program
-  for all but the PC-1360 as a `CSAVE M` tape ([Put the program on the machine](#8-put-the-program-on-the-machine)).
+- **Machines.** `.machine pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h` and `pc1421`. `sde put` sends the program
+  as a `CSAVE M` tape ([Put the program on the machine](#8-put-the-program-on-the-machine)).
 
 ### 33 LH5801 and LH5803
 
@@ -1921,7 +1924,7 @@ flowchart LR
     asm[X.asm] --> lib["the Calc-U-Asm library:<br/>the plain bytes"]
     lib --> bin["cuasm: X.bin"]
     lib --> sde["sde: the header<br/>of .machine"]
-    sde --> load["X.tap · X.ce158.bin ·<br/>X.pc1600.bin"]
+    sde --> load["X.ce140f.bin · X.ce158.bin ·<br/>X.pc1600.bin"]
 ```
 
 The header is about the transfer, not about the program. It holds a file name, a run address and, on the PC-1600, a
