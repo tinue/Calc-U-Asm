@@ -1,8 +1,8 @@
 # Calc-U-Asm
 
 Calc-U-Asm is the assembler for the Sharp pocket computers of the 1980s. It uses one syntax for their three CPUs:
-the SC61860 (PC-1401, PC-1402, PC-1403, PC-1403H, PC-1421), the LH5801 and LH5803 (PC-1500, PC-1500A, and the
-second CPU of the PC-1600), and the Z80 (PC-1600). From a source file it writes the bytes of the program, a
+the SC61860 (PC-1360, PC-1401, PC-1402, PC-1403, PC-1403H, PC-1421), the LH5801 and LH5803 (PC-1500, PC-1500A, and
+the second CPU of the PC-1600), and the Z80 (PC-1600). From a source file it writes the bytes of the program, a
 listing, a symbol file and debug info. It also disassembles machine code into the same syntax, and converts sources
 written for other assemblers.
 

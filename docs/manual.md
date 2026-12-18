@@ -6,7 +6,7 @@ Calc-U-Asm is an assembler, a disassembler and a source converter for the Sharp 
 syntax for their three CPUs, and Calc-U-Asm turns it into the bytes of the program, a listing, a symbol file and
 debug info:
 
-- SC61860, in the PC-1401, PC-1402, PC-1403, PC-1403H and PC-1421.
+- SC61860, in the PC-1360, PC-1401, PC-1402, PC-1403, PC-1403H and PC-1421.
 - LH5801 and LH5803, in the PC-1500 and PC-1500A, and as the second CPU of the PC-1600.
 - Z80, in the PC-1600.
 
