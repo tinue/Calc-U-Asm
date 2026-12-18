@@ -281,13 +281,13 @@ fn machines_and_modules() {
     assert_eq!(a.mems, [vec!["ce161".to_string(), "ce163f".into()], vec![], vec!["ce1601m".into()]]);
     assert!(a.debug_json().contains("  \"machines\": [\"pc1500\", \"pc1500a\", \"pc1600\"],\n"));
     assert!(a.debug_json().contains("  \"mem\": {\"mem\": [\"ce161\", \"ce163f\"], \"mem2\": [\"ce1601m\"]},\n"));
-    assert!(asm(".cpu sc61860\n.machine pc1401, pc1402, pc1403, pc1403h, pc1421").ok());
+    assert!(asm(".cpu sc61860\n.machine pc1360, pc1401, pc1402, pc1403, pc1403h, pc1421").ok());
 
     let e = |src: &str| first_error(&format!(".cpu lh5801\n{src}"));
     assert_eq!(e(".machine pc1401"), "`.machine pc1401` needs cpu sc61860");
     assert_eq!(e(".machine pc1500, pc1500"), "`.machine` names `pc1500` twice");
     assert_eq!(e(".machine pc1500\n.machine pc1500"), "`.machine` names `pc1500` twice");
-    assert!(e(".machine pc1350").starts_with("unknown machine `pc1350`; known: pc1401, pc1402,"));
+    assert!(e(".machine pc1350").starts_with("unknown machine `pc1350`; known: pc1360, pc1401, pc1402,"));
     assert_eq!(
         first_error(".cpu lh5803\n.machine pc1500"),
         "`.machine pc1500` needs cpu lh5801",
@@ -299,10 +299,35 @@ fn machines_and_modules() {
     );
     assert_eq!(e(".machine pc1500\n.mem ce161, ce161"), "`.mem` names `ce161` twice");
     assert_eq!(e(".machine pc1600\n.mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
-    assert_eq!(e(".machine pc1500\n.mem1 ce161"), "`.mem1` needs `.machine` `pc1600`");
+    assert_eq!(e(".machine pc1500\n.mem1 ce161"), "`.mem1` needs `.machine` `pc1360` or `pc1600`");
     assert_eq!(e(".mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
     assert!(e(".machine pc1600\n.mem1 superramr4").starts_with("unknown module `superramr4` for `.mem1`"));
     assert_eq!(e(".machine"), "expected a machine name");
+    // The slots of the PC-1360 take its RAM cards only, the PC-1600's none of them.
+    let a = asm(
+        ".cpu sc61860\n.machine pc1360, pc1403\n.mem1 card8k, CARD32K\n.mem2 card2k\n.if mem1(card32k)\nnopw\n.endif",
+    );
+    assert!(a.ok(), "{}", a.render_diagnostics());
+    assert_eq!(a.mems, [vec![], vec!["card8k".to_string(), "card32k".into()], vec!["card2k".into()]]);
+    assert_eq!(a.outputs[0].bytes.len(), 1);
+    assert_eq!(
+        first_error(".cpu sc61860\n.machine pc1360\n.mem1 ce1600m"),
+        "module `ce1600m` does not fit `.mem1`: pc1360 takes card2k, card4k, card8k, card16k, card32k"
+    );
+    assert!(
+        e(".machine pc1600\n.mem2 card8k").starts_with("module `card8k` does not fit `.mem2`: pc1600 takes ce161,")
+    );
+    assert_eq!(
+        first_error(".cpu sc61860\n.machine pc1403\n.mem1 card8k"),
+        "`.mem1` needs `.machine` `pc1360` or `pc1600`"
+    );
+    assert_eq!(
+        first_error(".cpu sc61860\n.machine pc1360\n.mem ce155"),
+        "`.mem` needs `.machine` `pc1500` or `pc1500a`"
+    );
+    let opts = Options { mems: [None, Some(vec!["ce155".into()]), None], ..Default::default() };
+    let a = asm_with(&[("m.asm", ".cpu sc61860\n.machine pc1360\n.mem1 card8k\nnopw")], &opts);
+    assert!(a.render_diagnostics().contains("--mem1: module `ce155` does not fit `.mem1`: pc1360"));
     // The PC-1401's ROM sources have a local label `.mem`: it stays one.
     let a = asm(".cpu lh5801\nL: nop\nbch .mem\n.mem: nop\n.mem1: .dw .mem1");
     assert!(a.ok(), "{}", a.render_diagnostics());
@@ -1155,9 +1180,8 @@ fn builtin_includes_come_last() {
     // Every built-in assembles on its own under its machine's CPU.
     for b in crate::builtin_includes() {
         let cpu = match b.machine {
-            "pc1403" => "sc61860",
             "pc1600" if !b.name.contains("LH5803") => "z80",
-            _ => "lh5801",
+            m => crate::machine::find(m).unwrap().cpus[0],
         };
         let a = asm(&format!(".cpu {cpu}\n.include \"{}\"\n", b.name));
         assert!(a.ok(), "{}: {}", b.name, a.render_diagnostics());

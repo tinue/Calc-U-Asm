@@ -13,7 +13,7 @@ jumps that wrap around), the others at 0x4000. Each image is:
   decoded each opcode at its own address);
 - written by `cuasm disasm` as text and assembled again by `cuasm --raw`: the bytes must equal the image.
 
-Then the 69 corpus images (oracle/dumps.py's list) take the same round trip: plain, with their own ROM
+Then the corpus images (oracle/dumps.py's list) take the same round trip: plain, with their own ROM
 source as `--names` (where there is one), and the Z80 images under z80u as well.
 
 No oracle tool: the gate needs the release cuasm, and for the corpus part the dumps and sources dumps.py reads.

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The built-in includes: cuasm's copy of the ROM-Dev includes is current, and a program needs no `-I` for them.
 
-- Every include the ROM-Dev projects generate (PC-1403-ROM-Dev `disasm/rom/pc1403/PC1403.inc`, PC-1600-ROM-Dev
-  `disasm/rom/{pc1500,ce150,ce158,pc1600}/*.inc`; release.yaml's ROM-Dev lines run first and make them current)
-  is byte-identical to its file in `crates/cuasm/include/<machine>/` and to `cuasm include NAME`, and every
-  built-in has such a source. A new or removed include needs a line in `crates/cuasm/src/builtin.rs`.
+- Every include the ROM-Dev projects generate (`disasm/rom/<machine>/*.inc` in PC-1403-ROM-Dev and
+  PC-1600-ROM-Dev; release.yaml's ROM-Dev lines run first and make them current) is byte-identical to its file in
+  `crates/cuasm/include/<machine>/` and to `cuasm include NAME`, and every built-in has such a source. A new or
+  removed include needs a line in `crates/cuasm/src/builtin.rs`.
 - Each SDK template that includes one (`machines/*/templates/*/NAME.asm`) assembles without `-I` to the same
   bytes as with `-I <SDK>/machines/<machine>/include`.
 
@@ -20,11 +20,9 @@ from pathlib import Path
 
 from common import CUASM, REPO, SDK, SHARP, run
 
-ROM_DEV = {
-    "pc1403": [SHARP / "PC-1403" / "PC-1403-ROM-Dev" / "disasm" / "rom" / "pc1403"],
-    "pc1500": [SHARP / "PC-1600" / "PC-1600-ROM-Dev" / "disasm" / "rom" / d for d in ("pc1500", "ce150", "ce158")],
-    "pc1600": [SHARP / "PC-1600" / "PC-1600-ROM-Dev" / "disasm" / "rom" / "pc1600"],
-}
+ROM_DEV = [SHARP / "PC-1403" / "PC-1403-ROM-Dev", SHARP / "PC-1600" / "PC-1600-ROM-Dev"]
+# The peripherals whose includes belong to a machine; any other directory is named as its machine.
+MACHINE_OF = {"ce150": "pc1500", "ce158": "pc1500"}
 
 
 def main() -> int:
@@ -37,7 +35,8 @@ def main() -> int:
     if listed.returncode != 0:
         sys.exit(f"cuasm include: {listed.stderr.strip()}")
     built_in = {(m, n) for m, n, *_ in (line.split() for line in listed.stdout.splitlines())}
-    sources = {(m, f.name): f for m, dirs in ROM_DEV.items() for d in dirs for f in sorted(d.glob("*.inc"))}
+    sources = {(MACHINE_OF.get(f.parent.name, f.parent.name), f.name): f
+               for rom_dev in ROM_DEV for f in rom_dev.glob("disasm/rom/*/*.inc")}
     for missing in sorted(sources.keys() - built_in):
         fails.append(f"{missing[1]}: generated in {sources[missing].parent}, not built into cuasm")
     for extra in sorted(built_in - sources.keys()):
@@ -49,7 +48,7 @@ def main() -> int:
         copy = (REPO / "crates" / "cuasm" / "include" / m / n).read_bytes()
         out = run([cuasm, "include", n]).stdout.encode("latin-1")
         if copy != want or out != want:
-            fails.append(f"{n}: cuasm's copy differs from {src} (run its --export)")
+            fails.append(f"{n}: cuasm's copy differs from {src} (docs/development.md, Update the built-in includes)")
         else:
             print(f"  {n:<24} IDENTICAL")
 

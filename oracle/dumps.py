@@ -3,8 +3,8 @@
 
 The corpus is found through the generated sources that stand for it, whose headers name each dump and its MD5:
 
-- SC61860: PC-1403-ROM-Dev `disasm/rom/**/*.asm` (47 images): `; Image: roms/X.rom  (N bytes at AAAA), MD5 …`
-- LH5801 and Z80: the SDK's `machines/pc1500|pc1600/disasm/**/*.asm` (8 + 14):
+- SC61860: PC-1403-ROM-Dev `disasm/rom/**/*.asm`: `; Image: roms/X.rom  (N bytes at AAAA), MD5 …`
+- LH5801 and Z80: the SDK's `machines/pc1500|pc1600/disasm/**/*.asm`:
   `; ROM file: PC-1600-ROM/dumps/X.BIN  (MD5 …)`, load address from the first `org`.
 
 Each dump becomes a cuasm source that uses `.cpu none`, a constant and labels, `.bank` with `size=` and

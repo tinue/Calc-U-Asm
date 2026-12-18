@@ -203,9 +203,19 @@ impl Asm<'_> {
                 }
                 (true, 0, false)
             }
-            Dir::Mem(slot, _) => {
+            Dir::Mem(slot, modules) => {
                 if let Some(e) = self.slot_without_machine(*slot) {
                     self.diags.error(span, e);
+                    return fail;
+                }
+                let mut ok = true;
+                for (module, module_span) in modules {
+                    if let Some(e) = self.module_without_machine(*slot, module) {
+                        self.diags.error(*module_span, e);
+                        ok = false;
+                    }
+                }
+                if !ok {
                     return fail;
                 }
                 (true, 0, false)

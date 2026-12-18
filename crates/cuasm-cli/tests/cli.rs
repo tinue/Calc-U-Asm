@@ -92,7 +92,7 @@ fn usage_errors_exit_2() {
     std::fs::write(d.join("a.asm"), "\t.cpu z80\n\tnop\n").unwrap();
     for (args, text) in [
         (&["--cpu", "foo", "a.asm"][..], "unknown cpu `foo`; known: none, sc61860"),
-        (&["--machine", "pc1600,foo", "a.asm"], "--machine: unknown machine `foo`; known: pc1401"),
+        (&["--machine", "pc1600,foo", "a.asm"], "--machine: unknown machine `foo`; known: pc1360"),
         (&["--mem=foo", "a.asm"], "--mem: unknown module `foo` for `.mem`; known: ce151"),
         (&["--mem1", "cus256", "a.asm"], "--mem1: unknown module `cus256` for `.mem1`"),
     ] {
@@ -490,7 +490,7 @@ fn builtin_includes() {
     assert!(dbg.contains("\"path\": \"<cuasm>/PC1600.inc\""), "{dbg}");
     // `cuasm include` lists them, writes one, exports all in the SDK's layout.
     let (code, list, _) = cuasm_out(&d, &["include"]);
-    assert_eq!((code, list.lines().count()), (0, 13), "{list}");
+    assert_eq!((code, list.lines().count()), (0, cuasm::builtin_includes().len()), "{list}");
     assert!(list.lines().any(|l| l.starts_with("pc1600   PC1600.inc ")), "{list}");
     let (code, text, _) = cuasm_out(&d, &["include", "PC1403.inc"]);
     assert_eq!(code, 0);
@@ -500,6 +500,10 @@ fn builtin_includes() {
     assert_eq!(
         std::fs::read_to_string(d.join("sdk/pc1600/include/PC1600-NEW.inc")).unwrap(),
         cuasm::builtin_include("PC1600-NEW.inc").unwrap().text
+    );
+    assert_eq!(
+        std::fs::read_to_string(d.join("sdk/pc1360/include/PC1360.inc")).unwrap(),
+        cuasm::builtin_include("PC1360.inc").unwrap().text
     );
     let (code, _, err) = cuasm_out(&d, &["include", "PC9999.inc"]);
     assert_eq!(code, 2, "{err}");

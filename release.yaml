@@ -5,8 +5,8 @@
 # pre-release (the oracle checks need the sharp repositories and Calc-U-SDK
 # beside this one; no old assembler: they read recorded answers). The platform
 # binaries and cuasm-wasm.tar.gz are built only by .github/workflows/release.yml,
-# triggered by the "vX.Y.Z-pre" tag push, which also publishes the GitHub
-# pre-release. Its macOS job Developer-ID-signs and notarizes `cuasm` and builds
+# which only `release` starts and whose artifacts it publishes as the GitHub
+# pre-release. The macOS job Developer-ID-signs and notarizes `cuasm` and builds
 # a notarized .pkg; it needs the APPLE_* repository secrets of
 # .github/macos-signing.md.
 
@@ -16,7 +16,7 @@ version:
   preset: cargo
 
 next:
-  bump: patch
+  bump: minor
   after_bump: ["cargo check --quiet"]   # refreshes Cargo.lock
   extra_files: [Cargo.lock]
 
@@ -29,22 +29,20 @@ checks:
   - cargo test -p cuasm --features request --locked   # the request/answer API (cuasm-wasm, sharpdx's cuasm_assemble)
   - CUASM_FUZZ_SECS=60 cargo test --release --locked fuzz_no_panic
   - cargo build --release --locked
-  - python3 oracle/dumps.py             # the 69 corpus dumps as data-only sources: IDENTICAL
+  - python3 oracle/dumps.py             # the corpus dumps as data-only sources: IDENTICAL
   # The assembler: per CPU, a sweep of every instruction form with boundary operands against the old assembler's
   # recorded answers, and a round trip of every table row through a recorded or independent decoder (lh5801.py
   # needs PC-1600-ROM-Dev beside, or $LH5801_PY)
   - python3 oracle/sc61860_sweep.py     # sc61's answers, through `cuasm convert --from sc61`
-  - python3 oracle/sc61860_corpus.py    # PC-1403-ROM-Dev's 47 SC61860 sources: IDENTICAL
+  - python3 oracle/sc61860_corpus.py    # PC-1403-ROM-Dev's SC61860 sources: IDENTICAL
   - python3 oracle/lh5801_sweep.py      # sdaslh5801's answers
   - python3 oracle/lh5801_roundtrip.py  # lh5801.py's decode (and tools/lh5801-table.py --check)
   - python3 oracle/z80_sweep.py         # zasm's answers
   - python3 oracle/z80_roundtrip.py     # z80dasm's recorded decoding
-  # The converters on the old corpora: the SDK's sdas (tag v0.2.0) and zasm (tag v0.3.0) sources, Jeff Birt's TASM
-  # sources (read-only clones in ~/Development/3rdparty/jeff-birt, or $CUASM_BIRT)
+  # The converters on the old corpora: the SDK's sdas (tag v0.2.0) and zasm (tag v0.3.0) sources
   - python3 oracle/convert_sdas.py      # 8/8 IDENTICAL
   - python3 oracle/convert_zasm.py      # 14/14 IDENTICAL
-  - python3 oracle/convert_tasm.py      # 8/8 IDENTICAL
-  # The disassembler: every opcode of each CPU and prefix page, and the 69 corpus images, through `cuasm disasm`
+  # The disassembler: every opcode of each CPU and prefix page, and the corpus images, through `cuasm disasm`
   # and back; the decoder against z80dasm's, lh5801.py's and the Ref CSV's recorded answers; every instruction
   # line of the SDK's ROM sources decoded from its `; AAAA  bytes` comment equals the line (names, spellings: the
   # script's rule and allow-list)
@@ -70,7 +68,10 @@ checks:
   # assemble without -I
   - python3 oracle/includes.py
 
-# `release train local` (from Calc-U): the binary and the WASM build its downstreams take from this checkout
+# `release train` from here too, for all projects that pin each other
+train: ../Calc-U/release-train.yaml
+
+# `release --local`, `release train --local`: the binary and the WASM build its downstreams take from this checkout
 # (sde through a path patch of crates/cuasm, the SDK through CUASM_DIR and CUASM_WASM_DIR); the binary also
 # goes into ~/.local/bin, where `release` / `--rc` put the published one (release.install).
 local_build:
@@ -86,8 +87,18 @@ release:
       - { asset: cuasm-macos-arm64.tar.gz, path: cuasm-macos-arm64/cuasm }
 
 build:
-  - kind: github-tag-push
+  - kind: github-dispatch
     workflow: release.yml
+    artifacts:   # without `as:` an asset keeps its file name
+      - { artifact: cuasm-linux-x86_64.tar.gz,    file: cuasm-linux-x86_64.tar.gz }
+      - { artifact: cuasm-linux-aarch64.tar.gz,   file: cuasm-linux-aarch64.tar.gz }
+      - { artifact: cuasm-macos-arm64.tar.gz,     file: cuasm-macos-arm64.tar.gz }
+      - { artifact: cuasm-macos-pkg,              file: "cuasm-*.pkg" }
+      - { artifact: cuasm-windows-x86_64.zip,     file: cuasm-windows-x86_64.zip }
+      - { artifact: cuasm-windows-aarch64.zip,    file: cuasm-windows-aarch64.zip }
+      - { artifact: cuasm-wasm.tar.gz,            file: cuasm-wasm.tar.gz }
+      - { artifact: cuasm-manual.pdf,             file: cuasm-manual.pdf }
+      - { artifact: SHA256SUMS,                   file: SHA256SUMS }   # Calc-U-SDK checks its downloads against it
 
 # Developer ID certificates the macOS job signs with; rotated yearly with
 # ReleaseIt's `renew-certs` (see .github/macos-signing.md).

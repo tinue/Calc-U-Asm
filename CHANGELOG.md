@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.0] - 2026-12-18
+- **PC-1401/1402, PC-1421 and PC-1360:** their includes are built in, `PC1401.inc`, `PC1421.inc` and `PC1360.inc` (one
+  for both PC-1360 ROM versions), and `.machine pc1360` names the PC-1360.
+- **RAM cards of the PC-1360:** `.mem1` and `.mem2` name them by size for its two slots: `card2k`, `card4k`, `card8k`,
+  `card16k`, `card32k`. A module must fit the slot of a machine that `.machine` names.
+
 ## [1.0.0] - 2026-12-14
 - **First stable release:** the assembler's output and the built-in includes are those of 0.9.5.
 - **Exit code 2 for an unknown name** after `--cpu`, `--machine`, `--mem`, `--mem1`, `--mem2` or `convert --from`, as

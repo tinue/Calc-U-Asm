@@ -30,7 +30,7 @@ target/release/cuasm --help
 cargo test                                   # unit and golden tests, and a 2-second fuzz run
 CUASM_BLESS=1 cargo test golden              # rewrites the golden files: review the diff
 CUASM_FUZZ_SECS=3600 cargo test --release fuzz -- --nocapture   # the one-hour fuzz run
-cargo build --release && python3 oracle/dumps.py   # 69 corpus dumps as data-only sources, all IDENTICAL
+cargo build --release && python3 oracle/dumps.py   # the corpus dumps as data-only sources, all IDENTICAL
 tools/build-wasm.sh && node oracle/wasm.js           # checks that the WASM build writes what the CLI writes
 ```
 
@@ -50,14 +50,13 @@ The scripts have these requirements:
 - `oracle/wasm.js` needs node.
 - The oracle scripts run the release build. They read the ROM-Dev checkouts from `CUASM_SHARP`, which defaults to
   `~/Development/sharp`. They read the SDK checkout from `CUASM_SDK`, which defaults to `../Calc-U-SDK`.
-- `oracle/convert_tasm.py` reads its clones from `CUASM_BIRT`, which defaults to `~/Development/3rdparty/jeff-birt`.
 - The Emscripten build in `release.yaml` needs the target `wasm32-unknown-emscripten` and `emcc` on the `PATH`.
 
 ## Try a change in the consumers before a release
 
 The consumers get cuasm only through releases (see [Releases](#releases)). To try a change in them before a
-release, run the ReleaseIt command `release train local` in `../Calc-U`. Its `release-train.yaml` defines the
-train. The command builds the checkouts as they are, in pin order:
+release, run the ReleaseIt command `release train --local`. The `release-train.yaml` in `../Calc-U` defines the
+train (`train:` in `release.yaml`). The command builds the checkouts as they are, in pin order:
 
 1. cuasm: the binary and `target/cuasm-wasm` (`local_build` in `release.yaml`).
 2. sde, against this checkout. A cargo patch in its `target/train-local/` points sde here (`tools/pin-cuasm.sh
@@ -73,7 +72,7 @@ The local train has these properties:
 - Every override lives in a git-ignored place. No pin, manifest, lock file, or vendored library changes, so a local
   build cannot reach a release.
 - `--check` first requires every checkout to be clean.
-- `--strict` also requires every checkout to be pushed, as `release train run` does before it starts.
+- `--strict` also requires every checkout to be pushed, as the other `release train` commands do before they start.
 - `--only`, `--skip`, and `--from` select the members.
 
 A changed built-in include still needs the real re-pin of the SDK. The `tools/check` of the SDK reports it.
@@ -82,11 +81,12 @@ A changed built-in include still needs the real re-pin of the SDK. The `tools/ch
 
 The ROM-Dev projects generate the include files of the machines from their annotated ROMs:
 
-- PC-1403-ROM-Dev: `disasm/tools/export-inc.py` writes `PC1403.inc`.
+- PC-1403-ROM-Dev: `disasm/tools/export-inc.py` writes `PC1360.inc`, `PC1401.inc`, `PC1403.inc` and `PC1421.inc`;
+  its `disasm/tools/export-asm.py` copies them here, with the listings it publishes.
 - PC-1600-ROM-Dev: `tools/export-inc-lh5801.py` and `tools/export-inc-pc1600.py` write the files for the PC-1500,
-  the CE-150, the CE-158, and the PC-1600.
+  the CE-150, the CE-158, and the PC-1600; run them with `--export`.
 
-To update the copies here, run these scripts with `--export`. They write into `crates/cuasm/include/<machine>/`.
+Either way they write into `crates/cuasm/include/<machine>/`.
 Never edit the copies here.
 
 - `oracle/includes.py`, which `release.yaml` runs, checks that the copies are current. It also checks that the
@@ -95,7 +95,7 @@ Never edit the copies here.
 
 The files travel one way, along the pins of the release train:
 
-1. From ROM-Dev to cuasm, through `--export`.
+1. From ROM-Dev to cuasm, through `--export` (PC-1403-ROM-Dev: `export-asm.py`).
 2. From cuasm to Calc-U-SDK. The pin `update` of the SDK runs `cuasm include --export machines`. The `tools/check`
    of the SDK compares `machines/*/include/` with the pinned cuasm.
 3. From cuasm to sde, and from sde to Calc-U, inside the cuasm library.
@@ -119,7 +119,7 @@ Typst. mermaid-cli renders the Mermaid diagrams. `tools/manual-pdf/` is a copy o
 
 ## Releases
 
-`release.yaml` (ReleaseIt) lists the checks that run on the Mac before a pre-release. On the pre-release tag,
-`.github/workflows/release.yml` builds the platform binaries and `cuasm-wasm.tar.gz`, and it publishes the GitHub
-release. [macOS signing and notarization](../.github/macos-signing.md) describes how the release signs the macOS
-binary.
+`release.yaml` (ReleaseIt) lists the checks that run on the Mac before a pre-release. Then `release`
+starts `.github/workflows/release.yml`, which only builds the assets. `release` collects them and publishes the
+GitHub pre-release. Nothing else starts the workflow.
+[macOS signing and notarization](../.github/macos-signing.md) describes how the release signs the macOS binary.
