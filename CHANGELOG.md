@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.2.0] - work in progress
+
 ## [1.1.0] - 2026-12-18
 - **PC-1401/1402, PC-1421 and PC-1360:** their includes are built in, `PC1401.inc`, `PC1421.inc` and `PC1360.inc` (one
   for both PC-1360 ROM versions), and `.machine pc1360` names the PC-1360.
