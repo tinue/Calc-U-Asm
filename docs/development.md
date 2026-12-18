@@ -55,8 +55,8 @@ The scripts have these requirements:
 ## Try a change in the consumers before a release
 
 The consumers get cuasm only through releases (see [Releases](#releases)). To try a change in them before a
-release, run the ReleaseIt command `release train local` in `../Calc-U`. Its `release-train.yaml` defines the
-train. The command builds the checkouts as they are, in pin order:
+release, run the ReleaseIt command `release train --local`. The `release-train.yaml` in `../Calc-U` defines the
+train (`train:` in `release.yaml`). The command builds the checkouts as they are, in pin order:
 
 1. cuasm: the binary and `target/cuasm-wasm` (`local_build` in `release.yaml`).
 2. sde, against this checkout. A cargo patch in its `target/train-local/` points sde here (`tools/pin-cuasm.sh
@@ -72,7 +72,7 @@ The local train has these properties:
 - Every override lives in a git-ignored place. No pin, manifest, lock file, or vendored library changes, so a local
   build cannot reach a release.
 - `--check` first requires every checkout to be clean.
-- `--strict` also requires every checkout to be pushed, as `release train run` does before it starts.
+- `--strict` also requires every checkout to be pushed, as the other `release train` commands do before they start.
 - `--only`, `--skip`, and `--from` select the members.
 
 A changed built-in include still needs the real re-pin of the SDK. The `tools/check` of the SDK reports it.

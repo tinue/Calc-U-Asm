@@ -68,7 +68,10 @@ checks:
   # assemble without -I
   - python3 oracle/includes.py
 
-# `release train local` (from Calc-U): the binary and the WASM build its downstreams take from this checkout
+# `release train` from here too, for all projects that pin each other
+train: ../Calc-U/release-train.yaml
+
+# `release --local`, `release train --local`: the binary and the WASM build its downstreams take from this checkout
 # (sde through a path patch of crates/cuasm, the SDK through CUASM_DIR and CUASM_WASM_DIR); the binary also
 # goes into ~/.local/bin, where `release` / `--rc` put the published one (release.install).
 local_build:
