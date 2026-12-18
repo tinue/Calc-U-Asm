@@ -490,7 +490,7 @@ fn builtin_includes() {
     assert!(dbg.contains("\"path\": \"<cuasm>/PC1600.inc\""), "{dbg}");
     // `cuasm include` lists them, writes one, exports all in the SDK's layout.
     let (code, list, _) = cuasm_out(&d, &["include"]);
-    assert_eq!((code, list.lines().count()), (0, 16), "{list}");
+    assert_eq!((code, list.lines().count()), (0, cuasm::builtin_includes().len()), "{list}");
     assert!(list.lines().any(|l| l.starts_with("pc1600   PC1600.inc ")), "{list}");
     let (code, text, _) = cuasm_out(&d, &["include", "PC1403.inc"]);
     assert_eq!(code, 0);

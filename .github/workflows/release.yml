@@ -4,8 +4,7 @@ name: Release
 # "vX.Y.Z-pre" tag: no push, tag or pull request does. It tests and builds
 # `cuasm` for five platforms and publishes nothing: `release` waits for the run,
 # collects its artifacts (release.yaml, build) and publishes the GitHub
-# pre-release. Before that it runs the checks of release.yaml (gates 0-4
-# included) on the Mac.
+# pre-release. Before that it runs the checks of release.yaml on the Mac.
 #
 # The real "vX.Y.Z" release is never built here: `release --release` moves the
 # pre-release and its assets onto the real tag in place.

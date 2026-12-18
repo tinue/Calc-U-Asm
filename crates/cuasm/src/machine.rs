@@ -124,14 +124,11 @@ pub fn check_module(slot: Slot, module: &str) -> Option<String> {
     Some(format!("unknown module `{module}` for `.{}`; known: {}", slot.name(), slot.modules().join(", ")))
 }
 
-/// Why `module` fits `slot` in none of `machines`, or None when it fits in one. A module that is unknown, or a
-/// slot that none of them has, is reported apart.
+/// Why `module` fits `slot` in none of `machines`, or None when it fits in one (or is unknown: reported apart).
+/// The caller has checked that one of them has the slot.
 pub(crate) fn check_fit<'m>(slot: Slot, module: &str, machines: impl Iterator<Item = &'m str>) -> Option<String> {
     let hosts: Vec<&Machine> = machines.filter_map(find).filter(|m| !m.modules(slot).is_empty()).collect();
-    if hosts.is_empty()
-        || hosts.iter().any(|m| m.modules(slot).contains(&module))
-        || check_module(slot, module).is_some()
-    {
+    if hosts.iter().any(|m| m.modules(slot).contains(&module)) || check_module(slot, module).is_some() {
         return None;
     }
     let takes: Vec<String> = hosts.iter().map(|m| format!("{} takes {}", m.name, m.modules(slot).join(", "))).collect();

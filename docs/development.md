@@ -30,7 +30,7 @@ target/release/cuasm --help
 cargo test                                   # unit and golden tests, and a 2-second fuzz run
 CUASM_BLESS=1 cargo test golden              # rewrites the golden files: review the diff
 CUASM_FUZZ_SECS=3600 cargo test --release fuzz -- --nocapture   # the one-hour fuzz run
-cargo build --release && python3 oracle/dumps.py   # 78 corpus dumps as data-only sources, all IDENTICAL
+cargo build --release && python3 oracle/dumps.py   # the corpus dumps as data-only sources, all IDENTICAL
 tools/build-wasm.sh && node oracle/wasm.js           # checks that the WASM build writes what the CLI writes
 ```
 
@@ -120,6 +120,6 @@ Typst. mermaid-cli renders the Mermaid diagrams. `tools/manual-pdf/` is a copy o
 ## Releases
 
 `release.yaml` (ReleaseIt) lists the checks that run on the Mac before a pre-release. Then `release`
-starts `.github/workflows/release.yml`, which builds the platform binaries and `cuasm-wasm.tar.gz`, and publishes
-them as the GitHub pre-release. Nothing else starts the workflow.
+starts `.github/workflows/release.yml`, which only builds the assets. `release` collects them and publishes the
+GitHub pre-release. Nothing else starts the workflow.
 [macOS signing and notarization](../.github/macos-signing.md) describes how the release signs the macOS binary.
