@@ -119,7 +119,7 @@ Typst. mermaid-cli renders the Mermaid diagrams. `tools/manual-pdf/` is a copy o
 
 ## Releases
 
-`release.yaml` (ReleaseIt) lists the checks that run on the Mac before a pre-release. On the pre-release tag,
-`.github/workflows/release.yml` builds the platform binaries and `cuasm-wasm.tar.gz`, and it publishes the GitHub
-release. [macOS signing and notarization](../.github/macos-signing.md) describes how the release signs the macOS
-binary.
+`release.yaml` (ReleaseIt) lists the checks that run on the Mac before a pre-release. Then `release`
+starts `.github/workflows/release.yml`, which builds the platform binaries and `cuasm-wasm.tar.gz`, and publishes
+them as the GitHub pre-release. Nothing else starts the workflow.
+[macOS signing and notarization](../.github/macos-signing.md) describes how the release signs the macOS binary.

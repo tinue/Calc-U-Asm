@@ -5,8 +5,8 @@
 # pre-release (the oracle checks need the sharp repositories and Calc-U-SDK
 # beside this one; no old assembler: they read recorded answers). The platform
 # binaries and cuasm-wasm.tar.gz are built only by .github/workflows/release.yml,
-# triggered by the "vX.Y.Z-pre" tag push, which also publishes the GitHub
-# pre-release. Its macOS job Developer-ID-signs and notarizes `cuasm` and builds
+# which only `release` starts and whose artifacts it publishes as the GitHub
+# pre-release. The macOS job Developer-ID-signs and notarizes `cuasm` and builds
 # a notarized .pkg; it needs the APPLE_* repository secrets of
 # .github/macos-signing.md.
 
@@ -84,8 +84,18 @@ release:
       - { asset: cuasm-macos-arm64.tar.gz, path: cuasm-macos-arm64/cuasm }
 
 build:
-  - kind: github-tag-push
+  - kind: github-dispatch
     workflow: release.yml
+    artifacts:   # without `as:` an asset keeps its file name
+      - { artifact: cuasm-linux-x86_64.tar.gz,    file: cuasm-linux-x86_64.tar.gz }
+      - { artifact: cuasm-linux-aarch64.tar.gz,   file: cuasm-linux-aarch64.tar.gz }
+      - { artifact: cuasm-macos-arm64.tar.gz,     file: cuasm-macos-arm64.tar.gz }
+      - { artifact: cuasm-macos-pkg,              file: "cuasm-*.pkg" }
+      - { artifact: cuasm-windows-x86_64.zip,     file: cuasm-windows-x86_64.zip }
+      - { artifact: cuasm-windows-aarch64.zip,    file: cuasm-windows-aarch64.zip }
+      - { artifact: cuasm-wasm.tar.gz,            file: cuasm-wasm.tar.gz }
+      - { artifact: cuasm-manual.pdf,             file: cuasm-manual.pdf }
+      - { artifact: SHA256SUMS,                   file: SHA256SUMS }   # Calc-U-SDK checks its downloads against it
 
 # Developer ID certificates the macOS job signs with; rotated yearly with
 # ReleaseIt's `renew-certs` (see .github/macos-signing.md).

@@ -1,14 +1,14 @@
 name: Release
 
-# The repository's only workflow. Triggered by the "vX.Y.Z-pre" tag that
-# ReleaseIt's `release` pushes: tests and builds `cuasm` for five platforms and
-# publishes the GitHub *pre-release* (disposable, re-cut by every `release`).
-# There is no CI on push: `release` runs the checks of release.yaml (gates 0-4
-# included) on the Mac before it pushes the tag.
+# The repository's only workflow. Only ReleaseIt's `release` starts it, on the
+# "vX.Y.Z-pre" tag: no push, tag or pull request does. It tests and builds
+# `cuasm` for five platforms and publishes nothing: `release` waits for the run,
+# collects its artifacts (release.yaml, build) and publishes the GitHub
+# pre-release. Before that it runs the checks of release.yaml (gates 0-4
+# included) on the Mac.
 #
 # The real "vX.Y.Z" release is never built here: `release --release` moves the
-# pre-release and its assets onto the real tag in place. workflow_dispatch with
-# a tag only rebuilds (recovering from a botched promotion).
+# pre-release and its assets onto the real tag in place.
 #
 # Assets: cuasm-<platform>.tar.gz / .zip (the binary, LICENSE, README.md,
 # CHANGELOG.md, syntax.md, manual.md and its img/), the macOS cuasm-X.Y.Z.pkg,
@@ -26,14 +26,7 @@ name: Release
 #   APPLE_API_KEY_P8_BASE64  APPLE_API_KEY_ID  APPLE_API_ISSUER_ID
 
 on:
-  push:
-    tags:
-      - "v[0-9]+.[0-9]+.[0-9]+-pre"
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Existing tag to (re)build a release for, e.g. v0.1.0 or v0.1.0-pre"
-        required: true
+  workflow_dispatch: {}
 
 env:
   CARGO_TERM_COLOR: always
@@ -64,8 +57,6 @@ jobs:
             archive: cuasm-windows-aarch64.zip
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -110,8 +101,6 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -158,8 +147,6 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -185,7 +172,7 @@ jobs:
       - name: Resolve version
         id: ver
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="${{ github.ref_name }}"   # vX.Y.Z-pre, the tag `release` starts this on
           VERSION="${TAG#v}"; VERSION="${VERSION%-pre}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -307,8 +294,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
 
       # pandoc and typst at the versions the PDF was made with on the Mac (md2pdf); the fonts the style falls back to.
       - name: Install pandoc, typst, fonts
@@ -346,76 +331,26 @@ jobs:
           path: cuasm-manual.pdf
           if-no-files-found: error
 
-  publish:
-    name: publish release
+  checksums:
+    name: SHA256SUMS
     needs: [build, build-wasm, build-macos, build-manual]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      # download-artifact lists artifacts through the Actions API, which needs
-      # this once a job sets its own `permissions:`.
-      actions: read
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
 
       - name: SHA256SUMS
-        run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
-
-      - name: Resolve tag + notes
-        id: meta
-        shell: bash
-        run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          VERSION="${TAG#v}"; VERSION="${VERSION%-pre}"
-          echo "tag=$TAG"         >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if [[ "$TAG" == *-pre ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
-          # The version's CHANGELOG section.
-          notes=$(awk -v v="$VERSION" '
-            $0 ~ "^## \\[" v "\\]" { grab=1; next }
-            grab && (/^## / || /^\[[^][]+\]: /) { exit }
-            grab {
-              if (!started && $0 ~ /^[[:space:]]*$/) next
-              started = 1; buf = buf $0 "\n"
-            }
-            END { sub(/\n+$/, "\n", buf); printf "%s", buf }
-          ' CHANGELOG.md)
-          if [[ -z "${notes// }" ]]; then
-            notes="Release $TAG. See CHANGELOG.md."
-          fi
-          { echo "notes<<EOF"; echo "$notes"; echo "EOF"; } >> "$GITHUB_OUTPUT"
-
-      - name: Create / update GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          VERSION: ${{ steps.meta.outputs.version }}
-          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
-          NOTES: ${{ steps.meta.outputs.notes }}
-        shell: bash
         run: |
           set -euo pipefail
-          title="cuasm $VERSION"
-          [[ "$PRERELEASE" == "true" ]] && title="$title (pre-release)"
-          flag=""
-          [[ "$PRERELEASE" == "true" ]] && flag="--prerelease"
+          cd dist
+          sha256sum -- * > ../SHA256SUMS
+          cat ../SHA256SUMS
+          [ "$(wc -l < ../SHA256SUMS)" -eq 8 ] || { echo "::error::expected 8 assets"; exit 1; }
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            printf '%s\n' "$NOTES" | gh release edit "$TAG" --title "$title" --notes-file - $flag
-            gh release upload "$TAG" dist/* --clobber
-          else
-            printf '%s\n' "$NOTES" | gh release create "$TAG" dist/* \
-              --title "$title" --notes-file - $flag
-          fi
-          gh release view "$TAG" --json url -q .url
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SHA256SUMS
+          path: SHA256SUMS
+          if-no-files-found: error
