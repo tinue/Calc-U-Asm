@@ -15,8 +15,9 @@ are in TODO.md; docs/development.md says how to build and test.
 - **The consumers** see a change only after a release and their re-pin: Calc-U-SDK (`install.sh` pins the binary
   and cuasm-wasm), sharpdx (`~/Development/sharp/common/Sharp-Data-Exchange`, a Cargo git dependency) and
   through it Calc-U (libsharpdx). Check a change they will see there before releasing: `release train --local`
-  builds all of them from the checkouts (no release, no GitHub; overrides only in git-ignored
-  places), then the SDK's `tools/check`. `--check`/`--strict` first require clean/pushed checkouts.
+  builds cuasm, sharpdx and the SDK from the checkouts (no release, no GitHub; overrides only in git-ignored
+  places), then the SDK's `tools/check`. An emulator is built only by a train started in it:
+  `release -C ../Calc-U/products/calc-u-1600 train --local` (or `calc-u-1403`). `--check`/`--strict` first require clean/pushed checkouts.
 - Never run the SDK's `python/run_tests.sh` unasked (it opens about 14 emulator windows).
 
 ## Release
