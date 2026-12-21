@@ -21,6 +21,7 @@ next:
   extra_files: [Cargo.lock]
 
 checks:
+  - release winscan   # code that is likely to break on Windows (ReleaseIt's README): fix it, or `// windows: ok, <why>`
   - cargo fmt --check
   - cargo clippy --all-targets --locked -- -D warnings
   - cargo clippy --no-default-features -p cuasm --all-targets --locked -- -D warnings
