@@ -438,6 +438,17 @@ fn entry_and_usage_want_a_machine() {
     assert!(warnings(".cpu z80\n.machine pc1600\n.entry S\n.usage \"CALL &{S}\"\nS: nop").is_empty());
 }
 
+/// The run address is metadata of every SC61860 machine, one without a disk drive too.
+#[test]
+fn entry_on_every_sc61860_machine() {
+    for m in ["pc1360", "pc1401", "pc1402", "pc1403", "pc1403h", "pc1421"] {
+        let a = asm(&format!(".cpu sc61860\n.machine {m}\n.entry GO\n.org 0x3900\nrtn\nGO: rtn"));
+        assert!(a.ok() && a.diagnostics.is_empty(), "{m}: {}", a.render_diagnostics());
+        assert_eq!(a.entry.map(|(address, _)| address), Some(0x3901), "{m}");
+        assert!(a.debug_json().contains("\"entry\": 14593"), "{m}: {}", a.debug_json());
+    }
+}
+
 #[test]
 fn cross_bank_warning() {
     let src =

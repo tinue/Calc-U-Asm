@@ -420,7 +420,7 @@ What `sde` makes depends on the `.machine` of the source:
 | `.machine` | `sde` makes | The machine loads it |
 |---|---|---|
 | `pc1360` … `pc1421` | `sde put`: a `CSAVE M` tape, played through the audio output | with `CLOAD M` |
-| | `sde convert`: a CE-140F disk file, `X.ce140f.bin` | PC-1360 and PC-1403: with `LOAD M` |
+| | `sde convert`: a CE-140F disk file, `X.ce140f.bin`, with the run address of `.entry`; for `pc1401`, `pc1402` and `pc1421` a tape image, `X.tap`, or with `-f binary` the disk file | the disk file: PC-1360 and PC-1403 with `LOAD M`, and Calc-U-1403 for every machine |
 | `pc1500`, `pc1500a` | a CE-158 file, `X.ce158.bin` | through the CE-158 |
 | `pc1600`, `.cpu lh5801` or `lh5803` | a CE-158 file | on the PC-1500 side of the PC-1600 |
 | `pc1600`, `.cpu z80` | a PC-1600 file, `X.pc1600.bin` | over the serial port |

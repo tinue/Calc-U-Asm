@@ -374,7 +374,7 @@ pub struct Assembly {
     /// The `.mem`, `.mem1` and `.mem2` modules (by [`machine::Slot::index`]), in source order: metadata only.
     pub mems: [Vec<String>; 3],
     /// `.entry`: the run address, and the directive. Metadata only, for tools such as sde (the run address of the
-    /// header it adds; with `.machine pc1403`, whose tape has none, the address of its CALL hint).
+    /// header it adds; for a tape of the PC-1403 family, which has none, the address of its CALL hint).
     pub entry: Option<(u32, Span)>,
     /// `bank()` of the `.entry` symbol, when `.entry` names a symbol with a bank (the PC-1600 file's run bank).
     pub entry_bank: Option<i64>,

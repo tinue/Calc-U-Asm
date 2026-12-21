@@ -229,8 +229,10 @@ request do the same. The value `none` means no module.
 header. Tools such as `sde` put the run address into the header of the file that they make, so the machine starts the
 program after it loads it.
 
-- A PC-1403 tape has no run address. With `.machine pc1403`, `.entry` is only the address for the `CALL &XXXX` hint
-  of sde. The bytes of the tape do not change.
+- `.entry` is for every machine. For `pc1360` to `pc1421` the run address goes into the CE-140F header of `X.ce140f.bin`.
+  Calc-U-1403 reads it from there, for a PC-1401 too.
+- A tape of these machines has no run address. There, `.entry` is only the address for the `CALL &XXXX` hint of sde. The
+  bytes of the tape do not change.
 - Without `.machine`, `.entry` gives a warning.
 
 ### `.usage`
@@ -440,7 +442,7 @@ them.
 
 | File | Condition | Content |
 |---|---|---|
-| `X.tap`, `X-BANK.tap` | `.machine pc1401` to `pc1421`, and `-f load` | A `CSAVE M` tape image: the name, the start address, and the bytes with their checksums. sharpdx builds it. |
+| `X.ce140f.bin`, `X-BANK.ce140f.bin` | `.machine pc1360` to `pc1421`, and `-f load` | The 16-byte CE-140F header, then the bytes. The header holds the length, the start address, and the run address from `.entry`. The header has no name. sharpdx builds it. `sde put` plays it as a tape. |
 | `X.ce158.bin`, `X-BANK.ce158.bin` | `.machine pc1500` or `pc1500a`, or `pc1600` with `.cpu lh5801` or `lh5803`, and `-f load` | The 27-byte CE-158 header, then the bytes. The header holds the name, the start address, the length, and the run address from `.entry`. sharpdx builds it. `sde put` sends it. |
 | `X.pc1600.bin`, `X-BANK.pc1600.bin` | `.machine pc1600` with `.cpu z80` or `z80u`, and `-f load` | The 16-byte PC-1600 header, then the bytes. The header holds the length, the start address, and the run address. Each address has 24 bits, with the bank number in the top byte. The header has no name. sharpdx builds it. `sde put` sends it. |
 
@@ -450,14 +452,13 @@ image and stays a plain `.bin`. `-f bin`, `-f load`, and `-f bin,load` choose th
 info names it.
 
 **File names.** A loadable file keeps its extension. `-o FILE` chooses the name in front of the extension: `-o w.bin`
-gives `w.tap`. When the `-o` name already ends in the extension, it names the loadable file, and the plain file gets
+gives `w.ce140f.bin`. When the `-o` name already ends in the extension, it names the loadable file, and the plain file gets
 `.bin`.
 
 **The name in the header.** The name is `--name NAME`, else the stem of the source file, in upper case.
 
-- A PC-1403 tape name holds at most 7 characters of the PC-1403 character set.
 - A CE-158 file name holds at most 16 characters of printable ASCII.
-- The PC-1600 header has no name.
+- The CE-140F and PC-1600 headers have no name.
 
 Calc-U-Asm cuts a longer name and gives a warning. Any other character is an error.
 
@@ -465,15 +466,14 @@ Calc-U-Asm cuts a longer name and gives a warning. Any other character is an err
 
 - The load bank of a PC-1600 file is the `number=` of the output, at most 255. Without `number=`, the load bank is 0.
 - The run bank is `bank()` of the `.entry` symbol. Without a bank number, the run bank is the load bank.
-- Without `.entry`, the header says "no auto-start". The CE-158 header holds `0xFFFF`. The PC-1600 header holds
+- Without `.entry`, the header says "no auto-start". The CE-158 header holds `0xFFFF`. The CE-140F header holds `0`. The PC-1600 header holds
   `FFFF` in the load bank.
 - With several outputs, `.entry` goes into the output that holds the address. When ADDR is a symbol with a bank
   number, `.entry` goes into the output whose `number=` is that bank number.
 
 **Debug info.** `outputs[].loadable` is present when Calc-U-Asm wrote a loadable file beside the output. It has the form
-`{"file", "format", "header_len"}`. `file` is a path as in §9.1. `format` is `pc1403-tap`, `ce158`, or
-`pc1600`. `header_len` is the length of the header in front of the unchanged bytes. It is `null` for the tape, because
-the tape interleaves checksums with the bytes.
+`{"file", "format", "header_len"}`. `file` is a path as in §9.1. `format` is `ce140f`, `ce158`, or
+`pc1600`. `header_len` is the length of the header in front of the unchanged bytes.
 
 ## 10. Conditional assembly
 
