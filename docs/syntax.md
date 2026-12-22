@@ -190,12 +190,13 @@ one line or on several `.machine` lines. A name given twice is an error. Each na
 
 | Machine | `.cpu` |
 |---|---|
-| `pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421` | `sc61860` |
+| `pc1260`, `pc1261`, `pc1262`, `pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`, `pc1460` | `sc61860` |
 | `pc1500`, `pc1500a` | `lh5801` |
 | `pc1600` | `z80` or `z80u`. For the PC-1500 side of the PC-1600, `lh5801` or `lh5803`. `lh5803` says that the program needs the PC-1600. |
 
 `.machine` is metadata for the tools that load the program. Calc-U-Asm writes the plain bytes for every machine (§9).
-`sde` uses the machine to choose the file format that the machine loads. An emulator can check its model against the
+`sde` uses the machine to choose the file format that the machine loads; it has none for `pc1260`, `pc1261`, `pc1262`
+and `pc1460` yet. An emulator can check its model against the
 list. A condition below `.machine` can test it with `machine(NAME)` (§10).
 
 `--machine` and the `machine` field of a request replace every `.machine` line of the source.
