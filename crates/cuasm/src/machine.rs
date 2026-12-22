@@ -77,12 +77,16 @@ const PC1360_CARDS: &[&str] = &["card2k", "card4k", "card8k", "card16k", "card32
 const PC1360_SLOTS: &[(Slot, &[&str])] = &[(Slot::Mem1, PC1360_CARDS), (Slot::Mem2, PC1360_CARDS)];
 
 const MACHINES: &[Machine] = &[
+    Machine { name: "pc1260", cpus: SC61860, slots: &[] },
+    Machine { name: "pc1261", cpus: SC61860, slots: &[] },
+    Machine { name: "pc1262", cpus: SC61860, slots: &[] },
     Machine { name: "pc1360", cpus: SC61860, slots: PC1360_SLOTS },
     Machine { name: "pc1401", cpus: SC61860, slots: &[] },
     Machine { name: "pc1402", cpus: SC61860, slots: &[] },
     Machine { name: "pc1403", cpus: SC61860, slots: &[] },
     Machine { name: "pc1403h", cpus: SC61860, slots: &[] },
     Machine { name: "pc1421", cpus: SC61860, slots: &[] },
+    Machine { name: "pc1460", cpus: SC61860, slots: &[] },
     Machine { name: "pc1500", cpus: &["lh5801"], slots: PC1500_SLOT },
     Machine { name: "pc1500a", cpus: &["lh5801"], slots: PC1500_SLOT },
     // lh5801 and lh5803: the PC-1600's PC-1500 side; lh5803 says the program needs the PC-1600.

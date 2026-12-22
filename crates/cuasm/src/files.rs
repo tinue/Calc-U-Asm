@@ -130,6 +130,7 @@ mod tests {
         // A relative -o is taken from cwd; the debug info's paths are relative to its own directory.
         let opts = FileOptions { main_out: Some("out/x".into()), debug: true, ..Default::default() };
         let f = a.files("/w/p/main.asm", "/w", &opts).unwrap();
+        // windows: ok, these paths have / everywhere
         assert_eq!(names(&f), ["out/x", "out/x.dbg.json"]);
         let json = String::from_utf8(f.files[1].bytes.clone()).unwrap();
         assert!(json.contains(r#""path": "../p/main.asm""#) && json.contains(r#""file": "x""#), "{json}");

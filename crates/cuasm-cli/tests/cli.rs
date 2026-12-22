@@ -92,7 +92,7 @@ fn usage_errors_exit_2() {
     std::fs::write(d.join("a.asm"), "\t.cpu z80\n\tnop\n").unwrap();
     for (args, text) in [
         (&["--cpu", "foo", "a.asm"][..], "unknown cpu `foo`; known: none, sc61860"),
-        (&["--machine", "pc1600,foo", "a.asm"], "--machine: unknown machine `foo`; known: pc1360"),
+        (&["--machine", "pc1600,foo", "a.asm"], "--machine: unknown machine `foo`; known: pc1260"),
         (&["--mem=foo", "a.asm"], "--mem: unknown module `foo` for `.mem`; known: ce151"),
         (&["--mem1", "cus256", "a.asm"], "--mem1: unknown module `cus256` for `.mem1`"),
     ] {

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.0] - 2026-12-22
+- **PC-1460 and PC-1261 (also for the PC-1260 and PC-1262):** their includes are built in, `PC1460.inc` and `PC1261.inc`.
+  `.machine` names each model: `pc1260`, `pc1261`, `pc1262`, `pc1460`. sde makes no file for them yet.
+
 ## [1.1.0] - 2026-12-18
 - **PC-1401/1402, PC-1421 and PC-1360:** their includes are built in, `PC1401.inc`, `PC1421.inc` and `PC1360.inc` (one
   for both PC-1360 ROM versions), and `.machine pc1360` names the PC-1360.

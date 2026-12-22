@@ -281,13 +281,16 @@ fn machines_and_modules() {
     assert_eq!(a.mems, [vec!["ce161".to_string(), "ce163f".into()], vec![], vec!["ce1601m".into()]]);
     assert!(a.debug_json().contains("  \"machines\": [\"pc1500\", \"pc1500a\", \"pc1600\"],\n"));
     assert!(a.debug_json().contains("  \"mem\": {\"mem\": [\"ce161\", \"ce163f\"], \"mem2\": [\"ce1601m\"]},\n"));
-    assert!(asm(".cpu sc61860\n.machine pc1360, pc1401, pc1402, pc1403, pc1403h, pc1421").ok());
+    assert!(
+        asm(".cpu sc61860\n.machine pc1260, pc1261, pc1262, pc1360, pc1401, pc1402, pc1403, pc1403h, pc1421, pc1460")
+            .ok()
+    );
 
     let e = |src: &str| first_error(&format!(".cpu lh5801\n{src}"));
     assert_eq!(e(".machine pc1401"), "`.machine pc1401` needs cpu sc61860");
     assert_eq!(e(".machine pc1500, pc1500"), "`.machine` names `pc1500` twice");
     assert_eq!(e(".machine pc1500\n.machine pc1500"), "`.machine` names `pc1500` twice");
-    assert!(e(".machine pc1350").starts_with("unknown machine `pc1350`; known: pc1360, pc1401, pc1402,"));
+    assert!(e(".machine pc1350").starts_with("unknown machine `pc1350`; known: pc1260, pc1261, pc1262, pc1360,"));
     assert_eq!(
         first_error(".cpu lh5803\n.machine pc1500"),
         "`.machine pc1500` needs cpu lh5801",
@@ -436,6 +439,17 @@ fn entry_and_usage_want_a_machine() {
         ]
     );
     assert!(warnings(".cpu z80\n.machine pc1600\n.entry S\n.usage \"CALL &{S}\"\nS: nop").is_empty());
+}
+
+/// The run address is metadata of every SC61860 machine, one without a disk drive too.
+#[test]
+fn entry_on_every_sc61860_machine() {
+    for m in ["pc1260", "pc1261", "pc1262", "pc1360", "pc1401", "pc1402", "pc1403", "pc1403h", "pc1421", "pc1460"] {
+        let a = asm(&format!(".cpu sc61860\n.machine {m}\n.entry GO\n.org 0x3900\nrtn\nGO: rtn"));
+        assert!(a.ok() && a.diagnostics.is_empty(), "{m}: {}", a.render_diagnostics());
+        assert_eq!(a.entry.map(|(address, _)| address), Some(0x3901), "{m}");
+        assert!(a.debug_json().contains("\"entry\": 14593"), "{m}: {}", a.debug_json());
+    }
 }
 
 #[test]

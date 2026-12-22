@@ -204,8 +204,8 @@ impl Asm<'_> {
         }
     }
 
-    /// `.entry EXPR`: once, a 16-bit address. Where the loadable file has no run address (the PC-1403 tape) it is
-    /// metadata only, `Assembly::entry`, for tools such as sde's "CALL &XXXX" hint.
+    /// `.entry EXPR`: once, a 16-bit address, for every machine. Metadata, `Assembly::entry`: the tool that adds the
+    /// file header puts it there; on a tape of the PC-1403 family, which has no place for it, it is left to a hint.
     pub(super) fn pass2_entry(&mut self, e: &Expr, span: Span, cx: Ctx) {
         if let Some((_, prev)) = self.entry {
             self.diags.push(
