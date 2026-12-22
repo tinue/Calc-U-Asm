@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.0] - work in progress
+## [1.2.0] - 2026-12-22
 - **PC-1460 and PC-1261 (also for the PC-1260 and PC-1262):** their includes are built in, `PC1460.inc` and `PC1261.inc`.
   `.machine` names each model: `pc1260`, `pc1261`, `pc1262`, `pc1460`. sde makes no file for them yet.
 
