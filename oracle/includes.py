@@ -21,8 +21,8 @@ from pathlib import Path
 from common import CUASM, REPO, SDK, SHARP, run
 
 ROM_DEV = [SHARP / "PC-1403" / "PC-1403-ROM-Dev", SHARP / "PC-1600" / "PC-1600-ROM-Dev"]
-# The peripherals whose includes belong to a machine; any other directory is named as its machine.
-MACHINE_OF = {"ce150": "pc1500", "ce158": "pc1500"}
+# The directories not named as the machine their includes belong to: peripherals, and the PC-1260 family's listing.
+MACHINE_OF = {"ce150": "pc1500", "ce158": "pc1500", "pc1260": "pc1261"}
 
 
 def main() -> int:

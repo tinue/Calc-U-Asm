@@ -309,7 +309,8 @@ I/O of the machine. Include the file for your machine. `cuasm` finds it without 
 ```
 
 - On the PC-1403 and PC-1403H, include `PC1403.inc`; on the PC-1401 and PC-1402 `PC1401.inc`; on the PC-1421
-  `PC1421.inc`; on the PC-1360 `PC1360.inc` (for both of its ROM versions). Each with `.cpu sc61860`.
+  `PC1421.inc`; on the PC-1360 `PC1360.inc` (for both of its ROM versions); on the PC-1460 `PC1460.inc`; on the
+  PC-1260, PC-1261 and PC-1262 `PC1261.inc`. Each with `.cpu sc61860`. `.machine` does not name the last four machines.
 - On the PC-1500 and PC-1500A, include `PC1500.inc`, with `.cpu lh5801`. `CE150.inc` and `CE158.inc` add the
   names of those interfaces.
 - On the PC-1600, include `PC1600.inc` for the Z80, or `PC1600-LH5803.inc` for the LH5803.
@@ -1070,10 +1071,12 @@ cuasm include --export DIR      write all of them as DIR/MACHINE/include/NAME
 size:
 
 ```text
+pc1261   PC1261.inc               79099 bytes
 pc1360   PC1360.inc               41020 bytes
 pc1401   PC1401.inc               69084 bytes
 pc1403   PC1403.inc               53813 bytes
 pc1421   PC1421.inc               82293 bytes
+pc1460   PC1460.inc               53410 bytes
 pc1500   CE150.inc                17879 bytes
 pc1500   CE158.inc                37000 bytes
 pc1500   PC1500.inc               45347 bytes

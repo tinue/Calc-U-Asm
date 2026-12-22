@@ -1192,6 +1192,8 @@ fn builtin_includes_come_last() {
     for b in crate::builtin_includes() {
         let cpu = match b.machine {
             "pc1600" if !b.name.contains("LH5803") => "z80",
+            // Includes of machines that `.machine` does not name.
+            "pc1261" | "pc1460" => "sc61860",
             m => crate::machine::find(m).unwrap().cpus[0],
         };
         let a = asm(&format!(".cpu {cpu}\n.include \"{}\"\n", b.name));

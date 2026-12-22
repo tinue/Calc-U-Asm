@@ -1,6 +1,8 @@
 # Changelog
 
 ## [1.2.0] - work in progress
+- **PC-1460 and PC-1261 (also for the PC-1260 and PC-1262):** their includes are built in, `PC1460.inc` and `PC1261.inc`.
+  `.machine` does not name these machines yet.
 
 ## [1.1.0] - 2026-12-18
 - **PC-1401/1402, PC-1421 and PC-1360:** their includes are built in, `PC1401.inc`, `PC1421.inc` and `PC1360.inc` (one
