@@ -213,8 +213,7 @@ A slot directive names the memory module that the program needs in a slot:
 | `.mem1`, `.mem2` | slot 1 and slot 2 of the PC-1360 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k` |
 | `.mem1` | the slot of the PC-1460 | the RAM cards of the PC-1360 |
 
-- A module name has no dash. A RAM card of the PC-1350, PC-1360 or PC-1460 is named by its size alone, whatever
-  Sharp's number of the card.
+- A module name has no dash. A RAM card is named by its size alone, whatever Sharp's number of the card.
 - Several modules for one slot mean that any of them is enough.
 - Without a directive for a slot, the program needs no module in that slot.
 - A slot directive needs a `.machine` that has the slot, and each module must fit the slot in one of the machines.

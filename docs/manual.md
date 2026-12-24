@@ -443,8 +443,8 @@ describes the ports, the emulators and the other options.
 
 ### 9 Debug the program in VS Code
 
-The Calc-U Debugger, a VS Code extension of Calc-U-SDK, runs the program in Calc-U-1600 and steps
-through its source. It assembles the source itself. The
+The Calc-U Debugger, a VS Code extension of Calc-U-SDK, runs the program in Calc-U-1600 and steps through its
+source. It assembles the source itself. The
 [Calc-U Debugger Manual](https://github.com/tinue/Calc-U-SDK/blob/main/docs/debugger/manual.md#2-quick-start) has
 the setup.
 
@@ -763,7 +763,7 @@ before or after the source name.
 | `--cpu NAME` | The CPU, when the source has no `.cpu`: `sc61860`, `lh5801`, `lh5803`, `z80`, `z80u` or `none`. When the source has a `.cpu` too, the two must agree. |
 | `--machine LIST` | The machines, in place of every `.machine` line of the source: `--machine pc1500a`, `--machine pc1500,pc1500a`. `machine()` tests these names. |
 | `--mem LIST` | The modules of the PC-1500 slot, in place of `.mem`: `--mem ce155`. `none` means no module. |
-| `--mem1 LIST`, `--mem2 LIST` | The same for slot 1 and slot 2 of the PC-1600 or the PC-1360 (slot 1 also the PC-1350's and the PC-1460's), in place of `.mem1` and `.mem2`. |
+| `--mem1 LIST`, `--mem2 LIST` | The same for slot 1 and slot 2, in place of `.mem1` and `.mem2` ([the slots of each machine](#252-machine-and-mem)). |
 | `-I DIR` | Also look for `.include` and `.incbin` files in DIR, after the folder of the including file and before the built-in includes. Repeatable, searched in order. Also `-IDIR`. |
 | `-D NAME=VALUE` | Gives VALUE to `NAME ?= default`, and NAME to `.if`, `.ifdef` and `defined()`. `-D NAME` is `NAME=1`. Repeatable. Also `-DNAME=VALUE`. |
 | `-o FILE` | The file of the main output. The default is `SOURCE.bin`, beside the source. The listing, the symbol file and the debug info then go beside FILE. Also `-oFILE`. |
@@ -1322,9 +1322,8 @@ on several lines. A name given twice is an error.
 | `pc1500`, `pc1500a` | `lh5801` |
 | `pc1600` | `z80` or `z80u`. For the PC-1500 side, `lh5801` or `lh5803`. `lh5803` says that the program needs the PC-1600. |
 
-`.mem`, `.mem1` and `.mem2` name the memory module that the program needs. `.mem` is for the slot of the PC-1500
-and the PC-1500A. `.mem1` and `.mem2` are for the two slots of the PC-1600, and for the two RAM card slots of the
-PC-1360. The PC-1350 and the PC-1460 have one RAM card slot, `.mem1`.
+`.mem`, `.mem1` and `.mem2` name the memory module that the program needs. The table gives the slots of
+each machine:
 
 | Directive | Machine | Modules |
 |---|---|---|
@@ -1335,8 +1334,8 @@ PC-1360. The PC-1350 and the PC-1460 have one RAM card slot, `.mem1`.
 | `.mem1`, `.mem2` | PC-1360 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k` |
 | `.mem1` | PC-1460 | the RAM cards of the PC-1360 |
 
-- A module name has no dash, and takes any case. A RAM card of the PC-1350, PC-1360 or PC-1460 is named by its
-  size alone, whatever Sharp's number of the card.
+- A module name has no dash, and takes any case. A RAM card is named by its size alone, whatever Sharp's
+  number of the card.
 - Several modules for one slot mean that any of them is enough.
 - Without a directive for a slot, the program needs no module in that slot.
 - A slot directive needs a `.machine` that has the slot, and each module must fit the slot in one of the machines.

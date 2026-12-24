@@ -5,8 +5,8 @@
 //!
 //! The module names repeat those of the emulators' module catalogues (Calc-U-1600's `cards/*.module.yaml`, their
 //! `compatible-hosts`), written without the dash and in lower case (`ce161` for the CE-161): a copy, kept by hand.
-//! The RAM cards of the PC-1350, PC-1360 and PC-1460 go by their size alone, as in Calc-U-1600 (`card8k` is its `RAM card
-//! 8 KB`): Sharp made several cards of one size that differ only in their form.
+//! The RAM cards go by their size alone, as in Calc-U-1600 (`card8k` is its `RAM card 8 KB`): Sharp made several
+//! cards of one size that differ only in their form.
 
 pub struct Machine {
     pub name: &'static str,
