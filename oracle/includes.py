@@ -21,8 +21,14 @@ from pathlib import Path
 from common import CUASM, REPO, SDK, SHARP, run
 
 ROM_DEV = [SHARP / "PC-1403" / "PC-1403-ROM-Dev", SHARP / "PC-1600" / "PC-1600-ROM-Dev"]
-# The directories not named as the machine their includes belong to: peripherals, and the PC-1260 family's listing.
-MACHINE_OF = {"ce150": "pc1500", "ce158": "pc1500", "pc1260": "pc1261"}
+# The machine the peripherals' includes belong to.
+MACHINE_OF = {"ce150": "pc1500", "ce158": "pc1500"}
+
+
+def machine_of(inc: Path) -> str:
+    """The machine of an include: its file name up to the first dash (`PC1350-V0.inc`)."""
+    name = inc.stem.split("-")[0].lower()
+    return MACHINE_OF.get(name, name)
 
 
 def main() -> int:
@@ -35,7 +41,7 @@ def main() -> int:
     if listed.returncode != 0:
         sys.exit(f"cuasm include: {listed.stderr.strip()}")
     built_in = {(m, n) for m, n, *_ in (line.split() for line in listed.stdout.splitlines())}
-    sources = {(MACHINE_OF.get(f.parent.name, f.parent.name), f.name): f
+    sources = {(machine_of(f), f.name): f
                for rom_dev in ROM_DEV for f in rom_dev.glob("disasm/rom/*/*.inc")}
     for missing in sorted(sources.keys() - built_in):
         fails.append(f"{missing[1]}: generated in {sources[missing].parent}, not built into cuasm")

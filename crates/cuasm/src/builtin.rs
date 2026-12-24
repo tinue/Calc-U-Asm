@@ -35,6 +35,7 @@ macro_rules! includes {
 
 const INCLUDES: &[BuiltinInclude] = includes! {
     "pc1261": "PC1261.inc";
+    "pc1350": "PC1350.inc", "PC1350-V0.inc";
     "pc1360": "PC1360.inc";
     "pc1401": "PC1401.inc";
     "pc1403": "PC1403.inc";

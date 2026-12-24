@@ -63,7 +63,7 @@ train (`train:` in `release.yaml`). The command builds the checkouts as they are
    --local`, `tools/build-local.sh`).
 3. Calc-U-SDK. Its `toolchain/` takes the binary and the WASM build of this checkout (`CUASM_DIR`,
    `CUASM_WASM_DIR`).
-4. The Calc-U-1600 and Calc-U-1403 apps, against that libsharpdx, in `build/local-<n>`
+4. The Calc-U-1600 app, against that libsharpdx, in `build/local-<n>`
    (`tools/sharpdx/refresh.sh --local`, `tools/run_qt.sh <n> --local`).
 
 The local train has these properties:
@@ -81,9 +81,8 @@ A changed built-in include still needs the real re-pin of the SDK. The `tools/ch
 
 The ROM-Dev projects generate the include files of the machines from their annotated ROMs:
 
-- PC-1403-ROM-Dev: `disasm/tools/export-inc.py` writes `PC1261.inc`, `PC1360.inc`, `PC1401.inc`, `PC1403.inc`, `PC1421.inc`
-  and `PC1460.inc`;
-  its `disasm/tools/export-asm.py` copies them here, with the listings it publishes.
+- PC-1403-ROM-Dev: `disasm/tools/export-inc.py` writes the files of the SC61860 machines; its `disasm/tools/export-asm.py`
+  copies them here, with the listings it publishes.
 - PC-1600-ROM-Dev: `tools/export-inc-lh5801.py` and `tools/export-inc-pc1600.py` write the files for the PC-1500,
   the CE-150, the CE-158, and the PC-1600; run them with `--export`.
 
