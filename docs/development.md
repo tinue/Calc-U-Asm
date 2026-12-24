@@ -81,7 +81,7 @@ A changed built-in include still needs the real re-pin of the SDK. The `tools/ch
 
 The ROM-Dev projects generate the include files of the machines from their annotated ROMs:
 
-- PC-1403-ROM-Dev: `disasm/tools/export-inc.py` writes `PC1261.inc`, `PC1360.inc`, `PC1401.inc`, `PC1403.inc`, `PC1421.inc`
+- PC-1403-ROM-Dev: `disasm/tools/export-inc.py` writes `PC1261.inc`, `PC1350.inc`, `PC1360.inc`, `PC1401.inc`, `PC1403.inc`, `PC1421.inc`
   and `PC1460.inc`;
   its `disasm/tools/export-asm.py` copies them here, with the listings it publishes.
 - PC-1600-ROM-Dev: `tools/export-inc-lh5801.py` and `tools/export-inc-pc1600.py` write the files for the PC-1500,

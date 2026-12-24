@@ -282,7 +282,7 @@ fn machines_and_modules() {
     assert!(a.debug_json().contains("  \"machines\": [\"pc1500\", \"pc1500a\", \"pc1600\"],\n"));
     assert!(a.debug_json().contains("  \"mem\": {\"mem\": [\"ce161\", \"ce163f\"], \"mem2\": [\"ce1601m\"]},\n"));
     assert!(
-        asm(".cpu sc61860\n.machine pc1260, pc1261, pc1262, pc1360, pc1401, pc1402, pc1403, pc1403h, pc1421, pc1460")
+        asm(".cpu sc61860\n.machine pc1260, pc1261, pc1262, pc1350, pc1360, pc1401, pc1402, pc1403, pc1403h, pc1421, pc1460")
             .ok()
     );
 
@@ -290,7 +290,7 @@ fn machines_and_modules() {
     assert_eq!(e(".machine pc1401"), "`.machine pc1401` needs cpu sc61860");
     assert_eq!(e(".machine pc1500, pc1500"), "`.machine` names `pc1500` twice");
     assert_eq!(e(".machine pc1500\n.machine pc1500"), "`.machine` names `pc1500` twice");
-    assert!(e(".machine pc1350").starts_with("unknown machine `pc1350`; known: pc1260, pc1261, pc1262, pc1360,"));
+    assert!(e(".machine pc1450").starts_with("unknown machine `pc1450`; known: pc1260, pc1261, pc1262, pc1350,"));
     assert_eq!(
         first_error(".cpu lh5803\n.machine pc1500"),
         "`.machine pc1500` needs cpu lh5801",
@@ -302,7 +302,7 @@ fn machines_and_modules() {
     );
     assert_eq!(e(".machine pc1500\n.mem ce161, ce161"), "`.mem` names `ce161` twice");
     assert_eq!(e(".machine pc1600\n.mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
-    assert_eq!(e(".machine pc1500\n.mem1 ce161"), "`.mem1` needs `.machine` `pc1360` or `pc1600`");
+    assert_eq!(e(".machine pc1500\n.mem1 ce161"), "`.mem1` needs `.machine` `pc1350` or `pc1360` or `pc1600`");
     assert_eq!(e(".mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
     assert!(e(".machine pc1600\n.mem1 superramr4").starts_with("unknown module `superramr4` for `.mem1`"));
     assert_eq!(e(".machine"), "expected a machine name");
@@ -317,12 +317,18 @@ fn machines_and_modules() {
         first_error(".cpu sc61860\n.machine pc1360\n.mem1 ce1600m"),
         "module `ce1600m` does not fit `.mem1`: pc1360 takes card2k, card4k, card8k, card16k, card32k"
     );
+    // The PC-1350's one slot takes two of them.
+    assert!(asm(".cpu sc61860\n.machine pc1350\n.mem1 card8k, card16k\nnopw").ok());
+    assert_eq!(
+        first_error(".cpu sc61860\n.machine pc1350\n.mem1 card32k"),
+        "module `card32k` does not fit `.mem1`: pc1350 takes card8k, card16k"
+    );
     assert!(
         e(".machine pc1600\n.mem2 card8k").starts_with("module `card8k` does not fit `.mem2`: pc1600 takes ce161,")
     );
     assert_eq!(
         first_error(".cpu sc61860\n.machine pc1403\n.mem1 card8k"),
-        "`.mem1` needs `.machine` `pc1360` or `pc1600`"
+        "`.mem1` needs `.machine` `pc1350` or `pc1360` or `pc1600`"
     );
     assert_eq!(
         first_error(".cpu sc61860\n.machine pc1360\n.mem ce155"),
@@ -367,7 +373,7 @@ fn given_machine_and_modules_replace_the_directives() {
         let a = with(m, mem);
         assert!(a.diagnostics.iter().any(|d| d.message.starts_with(text)), "{text}: {}", a.render_diagnostics());
     };
-    says(Some("pc1350"), None, "--machine: unknown machine `pc1350`");
+    says(Some("pc1450"), None, "--machine: unknown machine `pc1450`");
     says(Some("pc1403"), None, "--machine: `.machine pc1403` needs cpu sc61860");
     says(None, Some("ce1601m"), "--mem: unknown module `ce1601m` for `.mem`");
     says(Some("pc1600"), Some("ce161"), "--mem: `.mem` needs `.machine` `pc1500` or `pc1500a`");
@@ -393,8 +399,8 @@ fn conditions_ask_for_machine_and_modules() {
     assert!(asm(".cpu lh5801\n.if machine(pc1500)\n.assert 0\n.endif\n.machine pc1500").ok());
     assert!(asm(".cpu lh5801\n.machine pc1600\n.mem2 ce161\n.if mem2(CE161) && !mem1(ce161)\nnop\n.endif").ok());
     assert_eq!(
-        first_error(".cpu none\n.if machine(pc1350)\n.endif").split(';').next(),
-        Some("unknown machine `pc1350`")
+        first_error(".cpu none\n.if machine(pc1450)\n.endif").split(';').next(),
+        Some("unknown machine `pc1450`")
     );
     assert!(first_error(".cpu none\n.if mem(ce1600m)\n.endif").starts_with("unknown module `ce1600m` for `.mem`"));
     assert_eq!(first_error(".cpu none\n.if machine(0x10)\n.endif"), "`machine()` takes a machine name");
@@ -444,7 +450,9 @@ fn entry_and_usage_want_a_machine() {
 /// The run address is metadata of every SC61860 machine, one without a disk drive too.
 #[test]
 fn entry_on_every_sc61860_machine() {
-    for m in ["pc1260", "pc1261", "pc1262", "pc1360", "pc1401", "pc1402", "pc1403", "pc1403h", "pc1421", "pc1460"] {
+    for m in
+        ["pc1260", "pc1261", "pc1262", "pc1350", "pc1360", "pc1401", "pc1402", "pc1403", "pc1403h", "pc1421", "pc1460"]
+    {
         let a = asm(&format!(".cpu sc61860\n.machine {m}\n.entry GO\n.org 0x3900\nrtn\nGO: rtn"));
         assert!(a.ok() && a.diagnostics.is_empty(), "{m}: {}", a.render_diagnostics());
         assert_eq!(a.entry.map(|(address, _)| address), Some(0x3901), "{m}");
