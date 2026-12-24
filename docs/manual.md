@@ -309,8 +309,9 @@ I/O of the machine. Include the file for your machine. `cuasm` finds it without 
 ```
 
 - On the PC-1403 and PC-1403H, include `PC1403.inc`; on the PC-1401 and PC-1402 `PC1401.inc`; on the PC-1421
-  `PC1421.inc`; on the PC-1350 `PC1350.inc` (its ROM version 1); on the PC-1360 `PC1360.inc` (for both of its ROM versions); on the PC-1460 `PC1460.inc`; on the
-  PC-1260, PC-1261 and PC-1262 `PC1261.inc`. Each with `.cpu sc61860`.
+  `PC1421.inc`; on the PC-1350 `PC1350.inc` (its ROM version 1); on the PC-1360 `PC1360.inc` (for both of its ROM
+  versions); on the PC-1460 `PC1460.inc`; on the PC-1260, PC-1261 and PC-1262 `PC1261.inc`. Each with
+  `.cpu sc61860`.
 - On the PC-1500 and PC-1500A, include `PC1500.inc`, with `.cpu lh5801`. `CE150.inc` and `CE158.inc` add the
   names of those interfaces.
 - On the PC-1600, include `PC1600.inc` for the Z80, or `PC1600-LH5803.inc` for the LH5803.
@@ -1073,7 +1074,7 @@ size:
 
 ```text
 pc1261   PC1261.inc               79099 bytes
-pc1350   PC1350.inc                    87791 bytes
+pc1350   PC1350.inc               87791 bytes
 pc1360   PC1360.inc               41020 bytes
 pc1401   PC1401.inc               69084 bytes
 pc1403   PC1403.inc               53813 bytes
@@ -1321,7 +1322,7 @@ on several lines. A name given twice is an error.
 
 `.mem`, `.mem1` and `.mem2` name the memory module that the program needs. `.mem` is for the slot of the PC-1500
 and the PC-1500A. `.mem1` and `.mem2` are for the two slots of the PC-1600, and for the two RAM card slots of the
-PC-1360; `.mem1` is also for the one of the PC-1350.
+PC-1360. The PC-1350 has one RAM card slot, `.mem1`.
 
 | Directive | Machine | Modules |
 |---|---|---|
@@ -1331,8 +1332,8 @@ PC-1360; `.mem1` is also for the one of the PC-1350.
 | `.mem1` | PC-1350 | the RAM cards `card8k` and `card16k` |
 | `.mem1`, `.mem2` | PC-1360 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k` |
 
-- A module name has no dash, and takes any case. A RAM card of the PC-1350 or PC-1360 is named by its size alone, whatever
-  Sharp's number of the card.
+- A module name has no dash, and takes any case. A RAM card of the PC-1350 or PC-1360 is named by its size
+  alone, whatever Sharp's number of the card.
 - Several modules for one slot mean that any of them is enough.
 - Without a directive for a slot, the program needs no module in that slot.
 - A slot directive needs a `.machine` that has the slot, and each module must fit the slot in one of the machines.
@@ -1801,9 +1802,8 @@ DO_B:   rtn
 
 - **One opcode per mnemonic.** The CPU runs some mnemonics from several opcodes, such as `nopw`, `nopt` and `liih`.
   Calc-U-Asm writes the documented opcode. Write the others as `.db`.
-- **Machines.** `.machine pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h` and `pc1421`: `sde put` sends the program
-  as a `CSAVE M` tape ([Put the program on the machine](#8-put-the-program-on-the-machine)). `pc1260`, `pc1261`,
-  `pc1262`, `pc1460` and, from sde 1.4.0 on, `pc1350` work the same way.
+- **Machines.** `sde put` sends the program as a `CSAVE M` tape, whichever SC61860 machine `.machine` names
+  ([Put the program on the machine](#8-put-the-program-on-the-machine)).
 
 ### 33 LH5801 and LH5803
 

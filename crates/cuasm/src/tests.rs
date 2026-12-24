@@ -450,9 +450,8 @@ fn entry_and_usage_want_a_machine() {
 /// The run address is metadata of every SC61860 machine, one without a disk drive too.
 #[test]
 fn entry_on_every_sc61860_machine() {
-    for m in
-        ["pc1260", "pc1261", "pc1262", "pc1350", "pc1360", "pc1401", "pc1402", "pc1403", "pc1403h", "pc1421", "pc1460"]
-    {
+    let sc61860 = |m: &&str| crate::machine::find(m).unwrap().cpus.contains(&"sc61860");
+    for m in crate::machine::available_names().into_iter().filter(sc61860) {
         let a = asm(&format!(".cpu sc61860\n.machine {m}\n.entry GO\n.org 0x3900\nrtn\nGO: rtn"));
         assert!(a.ok() && a.diagnostics.is_empty(), "{m}: {}", a.render_diagnostics());
         assert_eq!(a.entry.map(|(address, _)| address), Some(0x3901), "{m}");

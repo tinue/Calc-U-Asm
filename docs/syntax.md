@@ -212,7 +212,8 @@ A slot directive names the memory module that the program needs in a slot:
 | `.mem1` | the slot of the PC-1350 | the RAM cards `card8k` and `card16k` |
 | `.mem1`, `.mem2` | slot 1 and slot 2 of the PC-1360 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k` |
 
-- A module name has no dash. A RAM card of the PC-1350 or PC-1360 is named by its size alone, whatever Sharp's number of the card.
+- A module name has no dash. A RAM card of the PC-1350 or PC-1360 is named by its size alone, whatever Sharp's
+  number of the card.
 - Several modules for one slot mean that any of them is enough.
 - Without a directive for a slot, the program needs no module in that slot.
 - A slot directive needs a `.machine` that has the slot, and each module must fit the slot in one of the machines.
@@ -275,8 +276,8 @@ A file that includes itself, directly or through other open files, is an error.
 **Built-in includes.** Calc-U-Asm holds the include files of the machines, with the names from their ROMs. These are the
 files that Calc-U-SDK has in `machines/*/include/`:
 
-- `PC1261.inc` (also the PC-1260 and PC-1262), `PC1350.inc` (ROM version 1), `PC1360.inc`, `PC1401.inc` (also the PC-1402), `PC1403.inc` (also the
-  PC-1403H), `PC1421.inc`, `PC1460.inc`
+- `PC1261.inc` (also the PC-1260 and PC-1262), `PC1350.inc` (ROM version 1), `PC1360.inc`, `PC1401.inc` (also the
+  PC-1402), `PC1403.inc` (also the PC-1403H), `PC1421.inc`, `PC1460.inc`
 - `PC1500.inc`, `PC1500-A01.inc`, `PC1500-A03.inc`, `PC1500-A04.inc`, `CE150.inc`, `CE158.inc`
 - `PC1600.inc`, `PC1600-NEW.inc`, `PC1600-OLD.inc`, `PC1600-LH5803.inc`, `PC1600-LH5803-NEW.inc`,
   `PC1600-LH5803-OLD.inc`

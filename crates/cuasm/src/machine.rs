@@ -5,8 +5,8 @@
 //!
 //! The module names repeat those of the emulators' module catalogues (Calc-U-1600's `cards/*.module.yaml`, their
 //! `compatible-hosts`), written without the dash and in lower case (`ce161` for the CE-161): a copy, kept by hand.
-//! The RAM cards of the PC-1350 and PC-1360 go by their size alone, as in Calc-U-1600 (`card8k` is its `RAM card 8 KB`): Sharp made
-//! several cards of one size that differ only in their form.
+//! The RAM cards of the PC-1350 and PC-1360 go by their size alone, as in Calc-U-1600 (`card8k` is its `RAM card
+//! 8 KB`): Sharp made several cards of one size that differ only in their form.
 
 pub struct Machine {
     pub name: &'static str,
@@ -20,7 +20,7 @@ pub struct Machine {
 pub enum Slot {
     /// `.mem`: the PC-1500's and PC-1500A's one memory slot.
     Mem,
-    /// `.mem1`, `.mem2`: the two slots of the PC-1600 and of the PC-1360; `.mem1` also the PC-1350's one.
+    /// `.mem1`, `.mem2`: slot 1 (or the only RAM card slot) and slot 2; `MACHINES` says which machine has them.
     Mem1,
     Mem2,
 }
