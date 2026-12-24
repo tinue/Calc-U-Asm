@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.3.0] - work in progress
+## [1.3.0] - 2026-12-24
 - **PC-1350:** its include `PC1350.inc` is built in, `.machine pc1350` names it, and `.mem1` its RAM card (`card8k`, `card16k`).
 - **PC-1350 with ROM version 0** (`PEEK &FFF0` gives 206): its include is `PC1350-V0.inc`; `PC1350.inc` is version 1's.
 - **PC-1460:** `.mem1` names its RAM card, `card2k` to `card32k`.
