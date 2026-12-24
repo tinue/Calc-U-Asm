@@ -4,7 +4,7 @@
 ; ROM (8000-FFFF); both are always mapped, so CALL them from anywhere. Then the system RAM, the display
 ; RAM with the key strobe register, and the CPU's internal RAM.
 ; They hold for ROM version 1 (PEEK &FFF0 is 3). Version 0 (206) has the same internal ROM, but many
-; BASIC ROM routines elsewhere.
+; BASIC ROM routines elsewhere: PC1350-V0.inc has its addresses. Include only one of the two.
 ;
 ; The names are those of these ROM images (version 1):
 ;   PC1350-CPU  MD5 720d02aaf0c39aa36688b8b776a3f009

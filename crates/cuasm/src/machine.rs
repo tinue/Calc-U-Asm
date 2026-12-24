@@ -5,7 +5,7 @@
 //!
 //! The module names repeat those of the emulators' module catalogues (Calc-U-1600's `cards/*.module.yaml`, their
 //! `compatible-hosts`), written without the dash and in lower case (`ce161` for the CE-161): a copy, kept by hand.
-//! The RAM cards of the PC-1350 and PC-1360 go by their size alone, as in Calc-U-1600 (`card8k` is its `RAM card
+//! The RAM cards of the PC-1350, PC-1360 and PC-1460 go by their size alone, as in Calc-U-1600 (`card8k` is its `RAM card
 //! 8 KB`): Sharp made several cards of one size that differ only in their form.
 
 pub struct Machine {
@@ -74,9 +74,10 @@ const PC1600_SLOTS: &[(Slot, &[&str])] = &[
 ];
 /// The RAM cards the PC-1350's one slot takes.
 const PC1350_SLOT: &[(Slot, &[&str])] = &[(Slot::Mem1, &["card8k", "card16k"])];
-/// The RAM cards of the PC-1360, either slot.
-const PC1360_CARDS: &[&str] = &["card2k", "card4k", "card8k", "card16k", "card32k"];
-const PC1360_SLOTS: &[(Slot, &[&str])] = &[(Slot::Mem1, PC1360_CARDS), (Slot::Mem2, PC1360_CARDS)];
+/// The RAM cards of the PC-1360 (either slot) and of the PC-1460 (its one).
+const RAM_CARDS: &[&str] = &["card2k", "card4k", "card8k", "card16k", "card32k"];
+const PC1360_SLOTS: &[(Slot, &[&str])] = &[(Slot::Mem1, RAM_CARDS), (Slot::Mem2, RAM_CARDS)];
+const PC1460_SLOT: &[(Slot, &[&str])] = &[(Slot::Mem1, RAM_CARDS)];
 
 const MACHINES: &[Machine] = &[
     Machine { name: "pc1260", cpus: SC61860, slots: &[] },
@@ -89,7 +90,7 @@ const MACHINES: &[Machine] = &[
     Machine { name: "pc1403", cpus: SC61860, slots: &[] },
     Machine { name: "pc1403h", cpus: SC61860, slots: &[] },
     Machine { name: "pc1421", cpus: SC61860, slots: &[] },
-    Machine { name: "pc1460", cpus: SC61860, slots: &[] },
+    Machine { name: "pc1460", cpus: SC61860, slots: PC1460_SLOT },
     Machine { name: "pc1500", cpus: &["lh5801"], slots: PC1500_SLOT },
     Machine { name: "pc1500a", cpus: &["lh5801"], slots: PC1500_SLOT },
     // lh5801 and lh5803: the PC-1600's PC-1500 side; lh5803 says the program needs the PC-1600.
