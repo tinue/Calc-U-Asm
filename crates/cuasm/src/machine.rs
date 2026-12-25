@@ -77,6 +77,9 @@ const PC1350_SLOT: &[(Slot, &[&str])] = &[(Slot::Mem1, &["card8k", "card16k"])];
 /// The RAM cards of the PC-1360 (either slot) and of the PC-1460 (its one).
 const RAM_CARDS: &[&str] = &["card2k", "card4k", "card8k", "card16k", "card32k"];
 const PC1360_SLOTS: &[(Slot, &[&str])] = &[(Slot::Mem1, RAM_CARDS), (Slot::Mem2, RAM_CARDS)];
+/// Those of the PC-1475 (either slot).
+const PC1475_CARDS: &[&str] = &["card2k", "card4k", "card8k", "card16k", "card32k", "card64k"];
+const PC1475_SLOTS: &[(Slot, &[&str])] = &[(Slot::Mem1, PC1475_CARDS), (Slot::Mem2, PC1475_CARDS)];
 const PC1460_SLOT: &[(Slot, &[&str])] = &[(Slot::Mem1, RAM_CARDS)];
 
 const MACHINES: &[Machine] = &[
@@ -91,6 +94,7 @@ const MACHINES: &[Machine] = &[
     Machine { name: "pc1403h", cpus: SC61860, slots: &[] },
     Machine { name: "pc1421", cpus: SC61860, slots: &[] },
     Machine { name: "pc1460", cpus: SC61860, slots: PC1460_SLOT },
+    Machine { name: "pc1475", cpus: SC61860, slots: PC1475_SLOTS },
     Machine { name: "pc1500", cpus: &["lh5801"], slots: PC1500_SLOT },
     Machine { name: "pc1500a", cpus: &["lh5801"], slots: PC1500_SLOT },
     // lh5801 and lh5803: the PC-1600's PC-1500 side; lh5803 says the program needs the PC-1600.

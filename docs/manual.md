@@ -1083,6 +1083,7 @@ pc1401   PC1401.inc               69084 bytes
 pc1403   PC1403.inc               53813 bytes
 pc1421   PC1421.inc               82293 bytes
 pc1460   PC1460.inc               53410 bytes
+pc1475   PC1475.inc               53715 bytes
 pc1500   CE150.inc                17879 bytes
 pc1500   CE158.inc                37000 bytes
 pc1500   PC1500.inc               45347 bytes
@@ -1319,7 +1320,7 @@ on several lines. A name given twice is an error.
 
 | `.machine` | `.cpu` |
 |---|---|
-| `pc1260`, `pc1261`, `pc1262`, `pc1350`, `pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`, `pc1460` | `sc61860` |
+| `pc1260`, `pc1261`, `pc1262`, `pc1350`, `pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`, `pc1460`, `pc1475` | `sc61860` |
 | `pc1500`, `pc1500a` | `lh5801` |
 | `pc1600` | `z80` or `z80u`. For the PC-1500 side, `lh5801` or `lh5803`. `lh5803` says that the program needs the PC-1600. |
 
@@ -1332,7 +1333,7 @@ each machine:
 | `.mem1` | PC-1600 | the `.mem` modules and `ce1600m` |
 | `.mem2` | PC-1600 | `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4`, `cus256` (the 256K custom module) |
 | `.mem1` | PC-1350 | the RAM cards `card8k` and `card16k` |
-| `.mem1`, `.mem2` | PC-1360 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k` |
+| `.mem1`, `.mem2` | PC-1360, PC-1475 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k`; on the PC-1475 also `card64k` |
 | `.mem1` | PC-1460 | the RAM cards of the PC-1360 |
 
 - A module name has no dash, and takes any case. A RAM card is named by its size alone, whatever Sharp's
