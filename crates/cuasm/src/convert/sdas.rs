@@ -12,6 +12,7 @@
 //! - `.module`, `.title`, `.sbttl`, `.page`, `.list`, `.nlist`, `.globl`, `.local`, `.optsdcc` are dropped.
 //! - `.if`, `.else`, `.endif`, `.ifdef`, `.ifndef` stay; `.ifeq e` … `.ifle e` become `.if (e) == 0` …
 //! - `.macro N, a, ?b` becomes `.macro N a`, and `b` in the body the expansion's local `.b`; `.endm` stays.
+//!   A call is kept, also of a macro that an included file defines (read through `convert_with`'s reader).
 //! - In expressions: `.` becomes `$` (in a data list, `($+k)`: sdas's `.` moves on with every byte written),
 //!   `<x` / `>x` become `lo(x)` / `hi(x)`, `n$` becomes `.Ln`, `0h`/`0o`/`0q`/`0d`/`$$`/`$%`/`$&`/`$#` numbers
 //!   cuasm's, `'c` and `"ab` constants a character or a number. sdas ranks `^` above `&` (C the other way round),
@@ -22,7 +23,7 @@
 
 use std::collections::HashSet;
 
-use super::{Conversion, Line, finish, is_ident, is_name, layout};
+use super::{Conversion, Line, MAX_DEPTH, dot_macro, finish, is_ident, is_name, layout, unread_hint};
 use crate::cpu::{Cpu, lh5801::LH5801};
 
 /// A refusal: the column (0-based, in characters) and the message.
@@ -401,7 +402,10 @@ struct State {
     area: Option<String>,
     /// Inside a `.macro`: its `?x` names.
     locals: Option<Vec<String>>,
+    /// Macro names, here or in an include.
     macros: HashSet<String>,
+    /// Included files the converter could not read (their macros are unknown).
+    unread: Vec<String>,
 }
 
 const DROPPED: [&str; 9] = [".module", ".title", ".sbttl", ".page", ".list", ".nlist", ".globl", ".local", ".optsdcc"];
@@ -629,17 +633,39 @@ impl State {
         } else if self.macros.contains(op) {
             Out::Stmt(op.into(), self.operands(b, &items)?)
         } else {
-            return Err((ops.saturating_sub(op.len() + 1), format!("`{op}` is not an lh5801 instruction")));
+            let hint = unread_hint(&self.unread);
+            return Err((ops.saturating_sub(op.len() + 1), format!("`{op}` is not an lh5801 instruction{hint}")));
         };
         Ok((out, comment))
     }
 }
 
-pub(super) fn convert(text: &str) -> Result<Conversion, Vec<crate::Diagnostic>> {
+/// The macros that the files `src` includes (and what they include) define, in sdas's form or cuasm's.
+fn scan_includes(src: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, st: &mut State) {
+    for line in src.lines() {
+        let Some((word, rest)) = line.trim().split_once([' ', '\t']) else { continue };
+        if !word.eq_ignore_ascii_case(".include") {
+            continue;
+        }
+        let Some((f, _)) = rest.trim_start().strip_prefix('"').and_then(|r| r.split_once('"')) else { continue };
+        match read(f) {
+            Some(inc) => {
+                st.macros.extend(inc.lines().filter_map(dot_macro).map(str::to_string));
+                if depth < MAX_DEPTH {
+                    scan_includes(&inc, read, depth + 1, st);
+                }
+            }
+            None => st.unread.push(f.to_string()),
+        }
+    }
+}
+
+pub(super) fn convert(text: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<Conversion, Vec<crate::Diagnostic>> {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
     let mut out: Vec<String> = Vec::new();
-    let mut st = State { area: None, locals: None, macros: HashSet::new() };
+    let mut st = State { area: None, locals: None, macros: HashSet::new(), unread: Vec::new() };
+    scan_includes(text, read, 1, &mut st);
 
     for (n, raw) in text.lines().enumerate() {
         let mut ln = Line { no: n as u32 + 1, errors: &mut errors, warnings: &mut warnings };
@@ -759,7 +785,7 @@ fn line(st: &mut State, b: &[char], ln: &mut Line) -> Res<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::convert;
+    use super::super::{convert, convert_with};
 
     fn conv(s: &str) -> String {
         convert("sdas", s).unwrap_or_else(|e| panic!("{e:?}")).text
@@ -859,6 +885,31 @@ mod tests {
         let want = "\t.if   (X & 1) == 0\n\t.ifdef Y\n\t.else\n\t.endif\n\t.if   N > 0\n\t.endif\n\t.endif\n\
                     \t.macro TWICE r\n.l:\tinc r\n\tbch .l\n\t.endm\n\tTWICE a\n";
         assert_eq!(conv(src), want);
+    }
+
+    #[test]
+    fn macros_of_an_include() {
+        // sdas's form or cuasm's (the include already converted), also in an include of the include.
+        let src = "\t.include \"mac.inc\"\n\tTWICE a\nx:\tNONE ; c\n";
+        for inc in
+            ["\t.macro TWICE, r, ?l\n\tinc r\n\t.endm\n.macro NONE ; c\n\t.endm\n", ".macro TWICE r\n\t.macro  NONE\n"]
+        {
+            let read = |f: &str| (f == "mac.inc").then(|| inc.to_string());
+            assert_eq!(convert_with("sdas", src, &read).unwrap().text, src);
+            let nested = |f: &str| match f {
+                "mac.inc" => Some("\t.include \"deep.inc\" ; c\n".to_string()),
+                "deep.inc" => Some(inc.to_string()),
+                _ => None,
+            };
+            assert_eq!(convert_with("sdas", src, &nested).unwrap().text, src);
+        }
+        assert_eq!(
+            refused(src),
+            "2:2: `TWICE` is not an lh5801 instruction (or a macro of mac.inc, which the converter could not read \
+             beside the source)"
+        );
+        let e = convert_with("sdas", src, &|_| Some("X = 1\n".into())).unwrap_err();
+        assert_eq!(e[0].message, "`TWICE` is not an lh5801 instruction");
     }
 
     #[test]

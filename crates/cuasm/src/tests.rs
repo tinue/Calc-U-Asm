@@ -282,7 +282,7 @@ fn machines_and_modules() {
     assert!(a.debug_json().contains("  \"machines\": [\"pc1500\", \"pc1500a\", \"pc1600\"],\n"));
     assert!(a.debug_json().contains("  \"mem\": {\"mem\": [\"ce161\", \"ce163f\"], \"mem2\": [\"ce1601m\"]},\n"));
     assert!(
-        asm(".cpu sc61860\n.machine pc1260, pc1261, pc1262, pc1350, pc1360, pc1401, pc1402, pc1403, pc1403h, pc1421, pc1460")
+        asm(".cpu sc61860\n.machine pc1260, pc1261, pc1262, pc1350, pc1360, pc1401, pc1402, pc1403, pc1403h, pc1421, pc1460, pc1475")
             .ok()
     );
 
@@ -304,7 +304,7 @@ fn machines_and_modules() {
     assert_eq!(e(".machine pc1600\n.mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
     assert_eq!(
         e(".machine pc1500\n.mem1 ce161"),
-        "`.mem1` needs `.machine` `pc1350` or `pc1360` or `pc1460` or `pc1600`"
+        "`.mem1` needs `.machine` `pc1350` or `pc1360` or `pc1460` or `pc1475` or `pc1600`"
     );
     assert_eq!(e(".mem ce161"), "`.mem` needs `.machine` `pc1500` or `pc1500a`");
     assert!(e(".machine pc1600\n.mem1 superramr4").starts_with("unknown module `superramr4` for `.mem1`"));
@@ -326,18 +326,24 @@ fn machines_and_modules() {
         first_error(".cpu sc61860\n.machine pc1350\n.mem1 card32k"),
         "module `card32k` does not fit `.mem1`: pc1350 takes card8k, card16k"
     );
+    // The PC-1475's two take 64 KB too, the PC-1360's do not.
+    assert!(asm(".cpu sc61860\n.machine pc1475\n.mem1 card32k\n.mem2 card64k\nnopw").ok());
+    assert_eq!(
+        first_error(".cpu sc61860\n.machine pc1360\n.mem2 card64k"),
+        "module `card64k` does not fit `.mem2`: pc1360 takes card2k, card4k, card8k, card16k, card32k"
+    );
     // The PC-1460's one slot takes them all.
     assert!(asm(".cpu sc61860\n.machine pc1460\n.mem1 card2k, card4k, card8k, card16k, card32k\nnopw").ok());
     assert_eq!(
         first_error(".cpu sc61860\n.machine pc1460\n.mem2 card8k"),
-        "`.mem2` needs `.machine` `pc1360` or `pc1600`"
+        "`.mem2` needs `.machine` `pc1360` or `pc1475` or `pc1600`"
     );
     assert!(
         e(".machine pc1600\n.mem2 card8k").starts_with("module `card8k` does not fit `.mem2`: pc1600 takes ce161,")
     );
     assert_eq!(
         first_error(".cpu sc61860\n.machine pc1403\n.mem1 card8k"),
-        "`.mem1` needs `.machine` `pc1350` or `pc1360` or `pc1460` or `pc1600`"
+        "`.mem1` needs `.machine` `pc1350` or `pc1360` or `pc1460` or `pc1475` or `pc1600`"
     );
     assert_eq!(
         first_error(".cpu sc61860\n.machine pc1360\n.mem ce155"),

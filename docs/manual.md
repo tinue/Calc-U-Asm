@@ -1013,9 +1013,10 @@ bytes.
 - Comments stay as written, and in their column where the code still fits.
 - The sc61 and sdas converters write one line out per line in. The tasm and zasm converters can split a line, so
   line numbers can move.
-- The tasm converter reads the `#define`s of the files that the source includes, and the zasm converter their
-  far-call macros. Both look for those files beside the source. The tasm converter warns about a file it can't
-  read.
+- The tasm converter reads the `#define`s of the files that the source includes, and the sdas and zasm converters
+  the names of their macros. All three look for those files beside the source. The tasm converter warns about a
+  file it can't read. The other two name the file when they refuse a line that may call one of its macros.
+- An included file is not converted with the source. Convert it in a run of its own, before or after the source.
 
 The main rules of each converter follow. The source of each converter, in `crates/cuasm/src/convert/`, has the full
 list.
@@ -1082,6 +1083,7 @@ pc1401   PC1401.inc               69084 bytes
 pc1403   PC1403.inc               53813 bytes
 pc1421   PC1421.inc               82293 bytes
 pc1460   PC1460.inc               53410 bytes
+pc1475   PC1475.inc               53715 bytes
 pc1500   CE150.inc                17879 bytes
 pc1500   CE158.inc                37000 bytes
 pc1500   PC1500.inc               45347 bytes
@@ -1318,7 +1320,7 @@ on several lines. A name given twice is an error.
 
 | `.machine` | `.cpu` |
 |---|---|
-| `pc1260`, `pc1261`, `pc1262`, `pc1350`, `pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`, `pc1460` | `sc61860` |
+| `pc1260`, `pc1261`, `pc1262`, `pc1350`, `pc1360`, `pc1401`, `pc1402`, `pc1403`, `pc1403h`, `pc1421`, `pc1460`, `pc1475` | `sc61860` |
 | `pc1500`, `pc1500a` | `lh5801` |
 | `pc1600` | `z80` or `z80u`. For the PC-1500 side, `lh5801` or `lh5803`. `lh5803` says that the program needs the PC-1600. |
 
@@ -1331,7 +1333,7 @@ each machine:
 | `.mem1` | PC-1600 | the `.mem` modules and `ce1600m` |
 | `.mem2` | PC-1600 | `ce161`, `ce1638`, `ce163f`, `ce1600m`, `ce1601m`, `superramr4`, `cus256` (the 256K custom module) |
 | `.mem1` | PC-1350 | the RAM cards `card8k` and `card16k` |
-| `.mem1`, `.mem2` | PC-1360 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k` |
+| `.mem1`, `.mem2` | PC-1360, PC-1475 | the RAM cards by size: `card2k`, `card4k`, `card8k`, `card16k`, `card32k`; on the PC-1475 also `card64k` |
 | `.mem1` | PC-1460 | the RAM cards of the PC-1360 |
 
 - A module name has no dash, and takes any case. A RAM card is named by its size alone, whatever Sharp's
