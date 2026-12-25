@@ -1013,9 +1013,10 @@ bytes.
 - Comments stay as written, and in their column where the code still fits.
 - The sc61 and sdas converters write one line out per line in. The tasm and zasm converters can split a line, so
   line numbers can move.
-- The tasm converter reads the `#define`s of the files that the source includes, and the zasm converter their
-  far-call macros. Both look for those files beside the source. The tasm converter warns about a file it can't
-  read.
+- The tasm converter reads the `#define`s of the files that the source includes, and the sdas and zasm converters
+  the names of their macros. All three look for those files beside the source. The tasm converter warns about a
+  file it can't read. The other two name the file when they refuse a line that may call one of its macros.
+- An included file is not converted with the source. Convert it in a run of its own, before or after the source.
 
 The main rules of each converter follow. The source of each converter, in `crates/cuasm/src/convert/`, has the full
 list.

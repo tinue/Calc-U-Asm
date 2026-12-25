@@ -35,8 +35,8 @@ pub fn convert(from: &str, text: &str) -> Result<Conversion, Vec<Diagnostic>> {
 }
 
 /// [`convert`], with a reader of the files the source includes (by the name the source gives): the tasm
-/// converter reads the `#define`s in them (a file it cannot read is reported as a warning), the zasm converter
-/// their far-call macros (a call becomes `farcall NAME`).
+/// converter reads the `#define`s in them (a file it cannot read is reported as a warning), the sdas and zasm
+/// converters the names of their macros (a call of a zasm far-call macro becomes `farcall NAME`).
 pub fn convert_with(
     from: &str,
     text: &str,
@@ -45,7 +45,7 @@ pub fn convert_with(
     match from {
         "tasm" => tasm::convert(text, read),
         "sc61" => sc61::convert(text),
-        "sdas" => sdas::convert(text),
+        "sdas" => sdas::convert(text, read),
         "zasm" => zasm::convert(text, read),
         _ => Err(vec![Diagnostic::error(None, unknown(from))]),
     }
@@ -111,6 +111,24 @@ pub(super) fn is_ident(c: char) -> bool {
 /// Whether `w` is a cuasm name: letters, digits and `_`, not starting with a digit.
 pub(super) fn is_name(w: &str) -> bool {
     w.starts_with(is_ident_start) && w.chars().all(is_ident)
+}
+
+/// How deep includes are followed when looking for macros.
+pub(super) const MAX_DEPTH: usize = 8;
+
+/// The macro a line `.macro NAME …` defines (sdas's form and cuasm's).
+pub(super) fn dot_macro(line: &str) -> Option<&str> {
+    let (word, rest) = line.trim().split_once([' ', '\t'])?;
+    let name = rest.trim_start().split([' ', '\t', ',', ';']).next()?;
+    (word.eq_ignore_ascii_case(".macro") && is_name(name)).then_some(name)
+}
+
+/// The end of the message for an unknown operation, when an included file could not be read.
+pub(super) fn unread_hint(unread: &[String]) -> String {
+    match unread.first() {
+        Some(f) => format!(" (or a macro of {f}, which the converter could not read beside the source)"),
+        None => String::new(),
+    }
 }
 
 /// `b[s..e]` as a string.

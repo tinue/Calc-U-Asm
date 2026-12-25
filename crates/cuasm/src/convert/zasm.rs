@@ -26,7 +26,8 @@
 //! - **Instructions** keep zasm's operands; zasm's other spellings become Zilog's: `sub a, x` (and `and`, `xor`,
 //!   `or`, `cp`) → `sub x`, `ex hl, de` → `ex de, hl`, `rst 1` … `rst 7` → `rst 0x08` … `rst 0x38`.
 //! - **Macros.** `NAME macro a, b` … `endm` becomes `.macro NAME a, b` … `.endm`, with `&a` (any tag character)
-//!   `a` in the body; a call is kept.
+//!   `a` in the body; a call is kept, also of a macro that an included file defines (read through `convert_with`'s
+//!   reader: zasm's form or cuasm's).
 //! - **Far calls.** A far-call macro, as the zasm `PC1600*.inc` write a banked ROM routine (`NAME macro` /
 //!   `rst 20H` / `defb bank` / `defw address` / `endm`), becomes the banked constant `NAME = address @ bank` (its
 //!   body lines go), with the generic `.macro farcall` of cuasm's PC-1600 includes before the first,
@@ -45,7 +46,8 @@
 use std::collections::HashMap;
 
 use super::{
-    Conversion, Line, c_rank, char_lit, finish, is_ident, is_ident_start, is_name, layout, skip_ws, string_lit, text,
+    Conversion, Line, MAX_DEPTH, c_rank, char_lit, dot_macro, finish, is_ident, is_ident_start, is_name, layout,
+    skip_ws, string_lit, text, unread_hint,
 };
 use crate::cpu::{Cpu, z80::Z80};
 
@@ -535,11 +537,11 @@ struct State {
     ended: bool,
     /// Inside a macro: its tag character and parameters.
     mac: Option<(char, Vec<String>)>,
-    /// Macro names, lower case → as defined.
+    /// Macro names (here or in an include), lower case → as defined.
     macros: HashMap<String, String>,
     /// Far-call macro names (here or in an include), lower case → as defined: a call becomes `farcall NAME`.
     farcalls: HashMap<String, String>,
-    /// Included files the converter could not read (their far-call macros are unknown).
+    /// Included files the converter could not read (their macros are unknown).
     unread: Vec<String>,
 }
 
@@ -707,10 +709,7 @@ impl State {
                 if lower.starts_with('.') || matches!(d, "defl" | "align" | "macro" | "set") {
                     return Err((at, format!("zasm's `{op}` is not converted here")));
                 }
-                let hint = match self.unread.first() {
-                    Some(f) => format!(" (or a macro of {f}, which the converter could not read beside the source)"),
-                    None => String::new(),
-                };
+                let hint = unread_hint(&self.unread);
                 return Err((at, format!("`{op}` is not a z80 instruction{hint}")));
             }
         };
@@ -852,9 +851,6 @@ const FARCALL: [&str; 7] = [
     "",
 ];
 
-/// How deep `#include`s are followed when looking for far-call macros.
-const MAX_DEPTH: usize = 8;
-
 /// A far-call macro, as the zasm `PC1600*.inc` write a banked ROM routine:
 /// `NAME macro` / `rst 20H` / `defb bank` / `defw address` / `endm` (blank and comment lines between).
 struct FarMacro {
@@ -947,8 +943,17 @@ fn far_macros(lines: &[&str]) -> Vec<(usize, FarMacro)> {
     found
 }
 
-/// The far-call names an included file (and what it includes) defines: zasm's far-call macros, or cuasm's
-/// banked constants (`NAME = A @ B`, the cuasm `PC1600*.inc`). True when it defines the generic `farcall` or a
+/// The macro name of a line `NAME macro …`.
+fn macro_name(b: &[char]) -> Option<String> {
+    let we = word_end(b, 0, b.len());
+    let ms = skip_ws(b, we + b[we..].iter().take_while(|&&c| c == ':').count().min(2), b.len());
+    let name = text(b, 0, we);
+    let word = text(b, ms, word_end(b, ms, b.len())).to_ascii_lowercase();
+    (dot(&word) == "macro" && is_name(&name)).then_some(name)
+}
+
+/// The macros an included file (and what it includes) defines, in zasm's form or cuasm's, and its far-call names:
+/// zasm's far-call macros, or cuasm's banked constants (`NAME = A @ B`, the cuasm `PC1600*.inc`). True when it defines the generic `farcall` or a
 /// far-call macro (which becomes `farcall` when that file is converted).
 fn scan_include(src: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, st: &mut State) -> bool {
     let lines: Vec<&str> = src.lines().collect();
@@ -957,13 +962,16 @@ fn scan_include(src: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, 
     for (_, m) in fars {
         st.farcalls.insert(m.name.to_ascii_lowercase(), m.name);
     }
-    // (A far-call macro's body lines are indented `rst`/`defb`/`defw`/`endm`: none of them is read below.)
+    // (A far-call macro is registered below as a macro too: `farcalls` goes first.)
     for line in &lines {
         let b = code_of(line);
         let s = skip_ws(&b, 0, b.len());
         let t = text(&b, s, b.len());
         let lower = t.to_ascii_lowercase();
-        if let Some(rest) = lower.strip_prefix("#include").or_else(|| lower.strip_prefix(".include")) {
+        if let Some(name) = macro_name(&b).or_else(|| dot_macro(&t).map(str::to_string)) {
+            farcall |= name.eq_ignore_ascii_case("farcall");
+            st.macros.insert(name.to_ascii_lowercase(), name);
+        } else if let Some(rest) = lower.strip_prefix("#include").or_else(|| lower.strip_prefix(".include")) {
             let rest = &t[t.len() - rest.len()..];
             let name = rest.trim().trim_matches('"');
             if depth < MAX_DEPTH {
@@ -972,8 +980,6 @@ fn scan_include(src: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, 
                     None => st.unread.push(name.to_string()),
                 }
             }
-        } else if lower.split_whitespace().take(2).eq([".macro", "farcall"]) {
-            farcall = true;
         } else if s == 0
             && let Some((name, value)) = t.split_once('=')
         {
@@ -1004,7 +1010,7 @@ pub(super) fn convert(src: &str, read: &dyn Fn(&str) -> Option<String>) -> Resul
         unread: Vec::new(),
     };
     let lines: Vec<&str> = src.lines().collect();
-    // This file's far-call macros, and the far-call names of what it includes.
+    // This file's far-call macros, and the macros and far-call names of what it includes.
     let mut fars = HashMap::new();
     for (k, m) in far_macros(&lines) {
         st.farcalls.insert(m.name.to_ascii_lowercase(), m.name.clone());
@@ -1448,6 +1454,28 @@ mod tests {
         let src = "PUT macro &r, v\n\tld &r,v\n\tendm\n\tPUT a, 1\n\tend\nnot assembled\n; c\n";
         let want = ".macro PUT r, v\n\tld r,v\n\t.endm\n\tPUT a, 1\n\n;not assembled\n; c\n";
         assert_eq!(conv(src), want);
+    }
+
+    #[test]
+    fn macros_of_an_include() {
+        // zasm's form or cuasm's (the include already converted), also in an include of the include.
+        let zasm_inc = "BEEP MACRO\n\tld a,1\n\tENDM\nSHOW: macro &T ; c\n\tld de,&T\n\tendm\n";
+        let cuasm_inc = ".macro BEEP\n\tld a,1\n\t.endm\n\t.macro  SHOW T\n\tld de,T\n\t.endm\n";
+        let src = "#include \"mac.asm\"\n\torg 0\n\tBEEP\nx:\tshow 0C000H ; c\n";
+        let want = ".include \"mac.asm\"\n\t.cpu z80\n\t.org 0\n\tBEEP\nx:\tSHOW 0xC000 ; c\n";
+        for inc in [zasm_inc, cuasm_inc] {
+            let read = |f: &str| (f == "mac.asm").then(|| inc.to_string());
+            assert_eq!(convert_with("zasm", src, &read).unwrap().text, want);
+            let nested = |f: &str| match f {
+                "mac.asm" => Some("#include \"deep.asm\"\n".to_string()),
+                "deep.asm" => Some(inc.to_string()),
+                _ => None,
+            };
+            assert_eq!(convert_with("zasm", src, &nested).unwrap().text, want);
+        }
+        // A readable include without the macro: a plain refusal.
+        let e = convert_with("zasm", src, &|_| Some("X equ 1\n".into())).unwrap_err();
+        assert_eq!(e[0].message, "`BEEP` is not a z80 instruction");
     }
 
     #[test]
