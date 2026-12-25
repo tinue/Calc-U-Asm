@@ -872,14 +872,8 @@ fn code_of(line: &str) -> Vec<char> {
 /// The far-call macro that starts at line `k`, if one does.
 fn far_macro(lines: &[&str], k: usize) -> Option<FarMacro> {
     let b = code_of(lines[k]);
-    let we = word_end(&b, 0, b.len());
-    if we == 0 || !b[0].is_ascii_alphabetic() && b[0] != '_' {
-        return None;
-    }
-    let colons = b[we..].iter().take_while(|&&c| c == ':').count().min(2);
-    let ms = skip_ws(&b, we + colons, b.len());
-    let me = word_end(&b, ms, b.len());
-    if !dot(&text(&b, ms, me).to_ascii_lowercase()).eq("macro") || skip_ws(&b, me, b.len()) != b.len() {
+    let (name, me) = macro_head(&b)?;
+    if !name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') || skip_ws(&b, me, b.len()) != b.len() {
         return None;
     }
     let (mut bank, mut addr) = (None, None);
@@ -916,8 +910,7 @@ fn far_macro(lines: &[&str], k: usize) -> Option<FarMacro> {
             "defb" if single => bank = Some((j, vs, ve)),
             "defw" if single => addr = Some((j, vs, ve)),
             "endm" if vs == b.len() => {
-                let head = code_of(lines[k]);
-                return Some(FarMacro { name: text(&head, 0, we), end: j, bank: bank?, addr: addr? });
+                return Some(FarMacro { name, end: j, bank: bank?, addr: addr? });
             }
             _ => return None,
         }
@@ -943,18 +936,18 @@ fn far_macros(lines: &[&str]) -> Vec<(usize, FarMacro)> {
     found
 }
 
-/// The macro name of a line `NAME macro …`.
-fn macro_name(b: &[char]) -> Option<String> {
+/// The first word of a line `NAME macro …` (not checked to be a name), and where its `macro` ends.
+fn macro_head(b: &[char]) -> Option<(String, usize)> {
     let we = word_end(b, 0, b.len());
     let ms = skip_ws(b, we + b[we..].iter().take_while(|&&c| c == ':').count().min(2), b.len());
-    let name = text(b, 0, we);
-    let word = text(b, ms, word_end(b, ms, b.len())).to_ascii_lowercase();
-    (dot(&word) == "macro" && is_name(&name)).then_some(name)
+    let me = word_end(b, ms, b.len());
+    (dot(&text(b, ms, me).to_ascii_lowercase()) == "macro").then(|| (text(b, 0, we), me))
 }
 
-/// The macros an included file (and what it includes) defines, in zasm's form or cuasm's, and its far-call names:
-/// zasm's far-call macros, or cuasm's banked constants (`NAME = A @ B`, the cuasm `PC1600*.inc`). True when it defines the generic `farcall` or a
-/// far-call macro (which becomes `farcall` when that file is converted).
+/// Registers what an included file (and what it includes) defines: its macros, in zasm's form or cuasm's, and its
+/// far-call names (zasm's far-call macros, or cuasm's banked constants `NAME = A @ B`, the cuasm `PC1600*.inc`).
+/// True when it defines the generic `farcall` or a far-call macro (which becomes `farcall` when that file is
+/// converted).
 fn scan_include(src: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, st: &mut State) -> bool {
     let lines: Vec<&str> = src.lines().collect();
     let fars = far_macros(&lines);
@@ -968,7 +961,11 @@ fn scan_include(src: &str, read: &dyn Fn(&str) -> Option<String>, depth: usize, 
         let s = skip_ws(&b, 0, b.len());
         let t = text(&b, s, b.len());
         let lower = t.to_ascii_lowercase();
-        if let Some(name) = macro_name(&b).or_else(|| dot_macro(&t).map(str::to_string)) {
+        if let Some(name) = macro_head(&b)
+            .map(|(name, _)| name)
+            .filter(|name| is_name(name))
+            .or_else(|| dot_macro(&t).map(str::to_string))
+        {
             farcall |= name.eq_ignore_ascii_case("farcall");
             st.macros.insert(name.to_ascii_lowercase(), name);
         } else if let Some(rest) = lower.strip_prefix("#include").or_else(|| lower.strip_prefix(".include")) {

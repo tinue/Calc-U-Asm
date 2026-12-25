@@ -113,7 +113,7 @@ pub(super) fn is_name(w: &str) -> bool {
     w.starts_with(is_ident_start) && w.chars().all(is_ident)
 }
 
-/// How deep includes are followed when looking for macros.
+/// How deep the sdas and zasm converters follow includes when looking for macros.
 pub(super) const MAX_DEPTH: usize = 8;
 
 /// The macro a line `.macro NAME …` defines (sdas's form and cuasm's).

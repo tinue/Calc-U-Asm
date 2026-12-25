@@ -77,10 +77,10 @@ const PC1350_SLOT: &[(Slot, &[&str])] = &[(Slot::Mem1, &["card8k", "card16k"])];
 /// The RAM cards of the PC-1360 (either slot) and of the PC-1460 (its one).
 const RAM_CARDS: &[&str] = &["card2k", "card4k", "card8k", "card16k", "card32k"];
 const PC1360_SLOTS: &[(Slot, &[&str])] = &[(Slot::Mem1, RAM_CARDS), (Slot::Mem2, RAM_CARDS)];
-/// Those of the PC-1475 (either slot).
+const PC1460_SLOT: &[(Slot, &[&str])] = &[(Slot::Mem1, RAM_CARDS)];
+/// The RAM cards of the PC-1475 (either slot): those of the PC-1360, and 64 KB.
 const PC1475_CARDS: &[&str] = &["card2k", "card4k", "card8k", "card16k", "card32k", "card64k"];
 const PC1475_SLOTS: &[(Slot, &[&str])] = &[(Slot::Mem1, PC1475_CARDS), (Slot::Mem2, PC1475_CARDS)];
-const PC1460_SLOT: &[(Slot, &[&str])] = &[(Slot::Mem1, RAM_CARDS)];
 
 const MACHINES: &[Machine] = &[
     Machine { name: "pc1260", cpus: SC61860, slots: &[] },
