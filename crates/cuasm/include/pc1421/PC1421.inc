@@ -340,7 +340,7 @@ UINT_TO_BCD      = 0x13C1   ; Converts the unsigned 16-bit number in 18-19 to BC
 INT_TO_BCD       = 0x13C8   ; Converts the signed 16-bit number in 18-19 to BCD in floatX
 KEY_WAIT_RUN     = 0x1411   ; Waits for a key in RUN mode and goes on at BASIC vector 8018
 KEY_NEXT_RUN     = 0x1415   ; Waits for the next key in RUN mode, which goes to BASIC vector 8018
-INP_KEY          = 0x141B   ; Waits for a key with the display on
+WAIT_KEY_DISP    = 0x141B   ; Waits for a key with the display on
 KEY_WAIT         = 0x1421   ; Waits for a debounced key and returns its value from the key tables
 LD_X_CONT        = 0x15CE   ; Loads X and (38-39) from CONT_PTR (4702-4703)
 LD_X_R38         = 0x15D3   ; Copies (38-39) to X
@@ -1075,7 +1075,7 @@ VAR_ADDR_Y_B     = 0xECE4   ; Locates a variable named in the text; Y -> the byt
 VAR_LOCATE_B     = 0xECE9   ; Locates the variable whose name is already parsed into M:N and (33)
 KEY_WAIT_RUN_B   = 0xED24   ; Waits for a key in RUN mode and goes on at BASIC vector 8018
 KEY_NEXT_RUN_B   = 0xED28   ; Waits for the next key in RUN mode, which goes to BASIC vector 8018
-INP_KEY_B        = 0xED2E   ; Waits for a key with the display on (BASIC ROM copy of INP_KEY)
+WAIT_KEY_DISP_B  = 0xED2E   ; Waits for a key with the display on (BASIC ROM copy of WAIT_KEY_DISP)
 KEY_WAIT_B       = 0xED34   ; Waits for a debounced key and returns its value from the key tables
 
 ; System RAM

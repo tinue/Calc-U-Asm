@@ -386,8 +386,8 @@ WAIT_TICKS_A     = 0x14CE   ; Waits A ticks of the 2 ms timer
 WAIT_TICK3       = 0x14D6   ; Waits for three 2 ms timer ticks
 WAIT_TICK2       = 0x14DA   ; Waits for two 2 ms timer ticks
 WAIT_TICK1       = 0x14DE   ; Waits for the next 2 ms timer tick
-DISP_OFF         = 0x14E3   ; Turns the LCD off (control port := 00)
-DISP_ON          = 0x14E7   ; Turns the LCD on (control port := 01)
+LCD_OFF          = 0x14E3   ; Turns the LCD off (control port := 00)
+LCD_ON           = 0x14E7   ; Turns the LCD on (control port := 01)
 SET_CTRL         = 0x14E9   ; Writes A to the control port
 TEXT_INIT        = 0x14EE   ; Clears the text screen and puts the prompt in the first row
 TEXT_ROW0        = 0x1502   ; Sets the input position to the start of row 0 and shows the screen
@@ -539,8 +539,8 @@ JT_BCD_SUB       = 0x1E84   ; Far call B02:BCD_SUB (V02_1F)
 JT_BCD_MUL       = 0x1E88   ; Far call B02:BCD_MUL (V02_20)
 JT_BCD_DIV       = 0x1E8C   ; Far call B02:BCD_DIV (V02_21)
 JT_BCD_POWER     = 0x1E90   ; Far call B02:BCD_POWER (V02_22)
-EXT_DISP_ON      = 0x1E94   ; Entry for machine programs: switches the LCD on (DISP_ON)
-EXT_DISP_OFF     = 0x1E98   ; Entry for machine programs: switches the LCD off (DISP_OFF)
+EXT_DISP_ON      = 0x1E94   ; Entry for machine programs: switches the LCD on (LCD_ON)
+EXT_DISP_OFF     = 0x1E98   ; Entry for machine programs: switches the LCD off (LCD_OFF)
 EXT_KEY_SCAN     = 0x1E9C   ; Entry for machine programs: scans the keyboard once (KEY_SCAN)
 EXT_SIO_CS       = 0x1EA0   ; Entry for machine programs: waits for the serial input CS (SIO_WAIT_CS)
 EXT_SIO_CD       = 0x1EA4   ; Entry for machine programs: waits for the serial input CD (SIO_WAIT_CD)
@@ -707,7 +707,7 @@ RAMSIZE          = 0xFF1F   ; PC-1403: FF1F
 LAST_CALC        = 0xFF20   ; FF20-FF2D: last value, a number or a string descriptor, 14 bytes
 SIO_OPEN         = 0xFF30   ; flags of the serial port (as PC-1360): b1 text or line complete, b2 rest of an LPRINT line pending, b3 tokenize the received line, b4 LPRINT line left open, b5 bytes held from the last block, b6 text end code seen, b7 open
 PRT_WIDTH        = 0xFF34   ; PC-1360: FF34
-TEXT_TOP         = 0xFFD7   ; PC-1360: FFD7
+BAS_START        = 0xFFD7   ; PC-1360: FFD7
 TEXT_END         = 0xFFD9   ; PC-1360: FFD9
 MERGE_TOP        = 0xFFDB   ; PC-1360: FFDB
 VAR_PTR          = 0xFFDD   ; PC-1360: FFDD

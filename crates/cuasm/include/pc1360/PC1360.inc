@@ -338,8 +338,8 @@ RAMBANK_C1       = 0x13A9   ; Selects RAM-card bank C1 (slot 2) at 8000-FFFF
 WAIT_TICKS_A     = 0x13AF   ; Waits A ticks of the 2 ms timer
 WAIT_TICK3       = 0x13B7   ; Waits for three 2 ms timer ticks
 WAIT_TICK2       = 0x13BB   ; Waits for two 2 ms timer ticks
-DISP_OFF         = 0x13C4   ; Turns the LCD off (control port := 00)
-DISP_ON          = 0x13C8   ; Turns the LCD on (control port := 01)
+LCD_OFF          = 0x13C4   ; Turns the LCD off (control port := 00)
+LCD_ON           = 0x13C8   ; Turns the LCD on (control port := 01)
 SET_CTRL         = 0x13CA   ; Writes A to the control port
 TEXT_INIT        = 0x13CF   ; Clears the text screen and puts the prompt in the first row
 TEXT_ROW0        = 0x13E3   ; Sets the input position to the start of row 0 and shows the screen
@@ -560,7 +560,7 @@ CONT_PTR         = 0xFEF4
 CALL_JP          = 0xFF0D
 SIO_OPEN         = 0xFF30
 PRT_WIDTH        = 0xFF34
-TEXT_TOP         = 0xFFD7
+BAS_START        = 0xFFD7
 TEXT_END         = 0xFFD9
 MERGE_TOP        = 0xFFDB
 VAR_PTR          = 0xFFDD

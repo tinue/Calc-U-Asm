@@ -4,7 +4,7 @@
 // folders must then hold the same files with the same bytes (binaries, tapes, listings, symbols, debug info),
 // and the exit codes and diagnostics must be equal.
 //
-// Cases: the SDK's PC-1403 template and PC-1403 ROM sources, and this repo's golden sources (errors included).
+// Cases: the SDK's template for the SC61860 models, as a PC-1403H program with the built-in includes, and PC-1403 ROM sources, and this repo's golden sources (errors included).
 //
 // Usage: oracle/wasm.js [--cuasm PATH] [--wasm DIR]
 //   defaults: target/release/cuasm, target/cuasm-wasm (tools/build-wasm.sh)
@@ -24,13 +24,13 @@ const CUASM = arg('--cuasm', path.join(REPO, 'target', 'release', 'cuasm'));
 const WASM = arg('--wasm', path.join(REPO, 'target', 'cuasm-wasm'));
 const SDK = process.env.CALCU_SDK || path.join(REPO, '..', 'Calc-U-SDK');
 
-// [name, main source, {file name in the folder: path}, defines]
+// [name, main source, {file name in the folder: path, or its bytes}, defines]
 function cases() {
     const out = [];
     const pc1403 = path.join(SDK, 'machines', 'pc1403');
-    const inc = path.join(pc1403, 'include', 'PC1403.inc');
+    const template = path.join(SDK, 'machines', 'sc61860', 'templates', 'sc61860-program', 'NAME.asm');
     out.push(['sdk:template', 'main.asm',
-              { 'main.asm': path.join(pc1403, 'templates', 'pc1403h-program', 'NAME.asm'), 'PC1403.inc': inc }]);
+              { 'main.asm': Buffer.from(fs.readFileSync(template, 'utf8').replace('{{machine}}', 'pc1403h')) }]);
     const disasm = path.join(pc1403, 'disasm', 'pc1403h');
     for (const f of fs.readdirSync(disasm).filter(f => f.endsWith('.asm')).sort())
         out.push([`sdk:${f}`, f, { [f]: path.join(disasm, f) }]);
@@ -68,13 +68,13 @@ function main() {
     let bad = 0, n = 0;
     try {
         for (const [name, main, files, defines = []] of cases()) {
-            const missing = Object.values(files).filter(p => !fs.existsSync(p));
+            const missing = Object.values(files).filter(p => !Buffer.isBuffer(p) && !fs.existsSync(p));
             if (missing.length) { console.error(`missing: ${missing.join(', ')}`); return 2; }
             n++;
             const dirs = ['cli', 'wasm'].map(k => path.join(work, String(n), k));
             for (const d of dirs) {
                 fs.mkdirSync(d, { recursive: true });
-                for (const [f, src] of Object.entries(files)) fs.copyFileSync(src, path.join(d, f));
+                for (const [f, src] of Object.entries(files)) fs.writeFileSync(path.join(d, f), Buffer.isBuffer(src) ? src : fs.readFileSync(src));
             }
             const cli = spawnSync(CUASM, [...defines.flatMap(d => ['-D', d]), '--list', '--sym', '--debug', main],
                                   { cwd: dirs[0], encoding: 'utf8' });

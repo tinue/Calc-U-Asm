@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0] - 2026-12-26
+- **One include for every SC61860 model:** `SC61860.inc` includes the file of the model that `.machine` names, and adds
+  the program start `PROG_START`, which follows the RAM card in `.mem1`, and the macros `clear_screen`, `show_text` and
+  `wait_key`.
+- **Breaking, includes:** the same ROM routine has the same name on each SC61860 model. `INP_KEY` is `WAIT_KEY_DISP`
+  (`PC1401.inc`, `PC1421.inc`, `PC1261.inc`), `DISP_ON` and `DISP_OFF` are `LCD_ON` and `LCD_OFF`, `TEXT_TOP` is
+  `BAS_START` (`PC1360.inc`, `PC1475.inc`), `PRINT_DISP` is `DISP_BUF_DRAW` (`PC1261.inc`).
+
 ## [1.4.0] - 2026-12-25
 - **`cuasm convert --from zasm` and `--from sdas`** convert the call of a macro that an included file defines; they
   refused it as an unknown instruction.
