@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.5.0] - work in progress
+
 ## [1.4.0] - 2026-12-25
 - **`cuasm convert --from zasm` and `--from sdas`** convert the call of a macro that an included file defines; they
   refused it as an unknown instruction.
