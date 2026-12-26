@@ -1214,7 +1214,7 @@ fn builtin_includes_come_last() {
         assert!(!a.ok(), "{src}");
     }
     // Every built-in assembles on its own under its machine's CPU; the shared one needs a machine (next test).
-    for b in crate::builtin_includes().iter().filter(|b| b.name != "SC61860.inc") {
+    for b in crate::builtin_includes().iter().filter(|b| crate::machine::find(b.machine).is_some()) {
         let cpu = match b.machine {
             "pc1600" if !b.name.contains("LH5803") => "z80",
             m => crate::machine::find(m).unwrap().cpus[0],
@@ -1256,11 +1256,22 @@ fn the_shared_sc61860_include_follows_the_machine() {
             "{lines}"
         );
     }
+    // Every card a machine takes moves the start by its size; 64 KB is seen in halves of 32 KB.
+    for m in crate::machine::available_names().into_iter().filter_map(crate::machine::find) {
+        let base = if m.name == "pc1350" { 0x6030 } else { 0x10030 };
+        for card in m.modules(crate::machine::Slot::Mem1).iter().filter(|_| m.cpus == ["sc61860"]) {
+            let kb: u32 = card.trim_start_matches("card").trim_end_matches('k').parse().unwrap();
+            let a = program(&format!(".machine {}\n.mem1 {card}", m.name));
+            assert!(a.ok(), "{} {card}: {}", m.name, a.render_diagnostics());
+            assert_eq!(a.outputs[0].start, base - kb.min(32) * 1024, "{} {card}", m.name);
+        }
+    }
     for (lines, message) in [
         ("", "needs a .machine line"),
         (".machine pc1403, pc1403h", "needs one machine"),
         (".machine pc1360\n.mem1 card8k, card16k", "needs one card"),
         (".machine pc1260", "does not know the program start of the PC-1260"),
+        (".machine pc1262", "does not know the program start of the PC-1262"),
     ] {
         let a = program(lines);
         assert!(!a.ok() && a.render_diagnostics().contains(message), "{lines}: {}", a.render_diagnostics());
