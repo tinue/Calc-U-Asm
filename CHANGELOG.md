@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.5.0] - work in progress
+## [1.5.0] - 2026-12-26
 - **One include for every SC61860 model:** `SC61860.inc` includes the file of the model that `.machine` names, and adds
   the program start `PROG_START`, which follows the RAM card in `.mem1`, and the macros `clear_screen`, `show_text` and
   `wait_key`.
