@@ -6,14 +6,14 @@
   `crates/cuasm/include/<machine>/` and to `cuasm include NAME`, and every built-in has such a source. A new or
   removed include needs a line in `crates/cuasm/src/builtin.rs`.
 - Each SDK template that includes one (`machines/*/templates/*/NAME.asm`) assembles without `-I` to the same
-  bytes as with `-I <SDK>/machines/<machine>/include`.
+  bytes as with `-I <SDK>/machines/<machine>/include`. The SC61860 models' one template has `{{machine}}` for the
+  model: it is assembled for the PC-1403H, and its include takes PC1403.inc, so both folders are given.
 
 Usage: oracle/includes.py [--cuasm PATH]
 Env:   CUASM_SHARP (default ~/Development/sharp), CUASM_SDK (default ../Calc-U-SDK)
 """
 
 import argparse
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -63,8 +63,10 @@ def main() -> int:
         machine = t.parents[2].name
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            shutil.copy(t, d / "NAME.asm")
-            with_i = run([cuasm, "-I", SDK / "machines" / machine / "include", "-o", "with.bin", "NAME.asm"], d)
+            (d / "NAME.asm").write_text(t.read_text().replace("{{machine}}", "pc1403h"))
+            folders = [machine, "pc1403"] if machine == "sc61860" else [machine]
+            dirs = [a for m in folders for a in ("-I", SDK / "machines" / m / "include")]
+            with_i = run([cuasm, *dirs, "-o", "with.bin", "NAME.asm"], d)
             without = run([cuasm, "-o", "without.bin", "NAME.asm"], d)
             name = f"{machine}/{t.parent.name}"
             if with_i.returncode or without.returncode:

@@ -1213,13 +1213,56 @@ fn builtin_includes_come_last() {
         let a = asm(&format!(".cpu z80\n.org 0\n{src}"));
         assert!(!a.ok(), "{src}");
     }
-    // Every built-in assembles on its own under its machine's CPU.
-    for b in crate::builtin_includes() {
+    // Every built-in assembles on its own under its machine's CPU; the shared one needs a machine (next test).
+    for b in crate::builtin_includes().iter().filter(|b| b.name != "SC61860.inc") {
         let cpu = match b.machine {
             "pc1600" if !b.name.contains("LH5803") => "z80",
             m => crate::machine::find(m).unwrap().cpus[0],
         };
         let a = asm(&format!(".cpu {cpu}\n.include \"{}\"\n", b.name));
         assert!(a.ok(), "{}: {}", b.name, a.render_diagnostics());
+    }
+}
+
+/// `SC61860.inc` takes the machine's own include and start address by `.machine` and `.mem1`, and refuses what it has no
+/// one address for.
+#[test]
+fn the_shared_sc61860_include_follows_the_machine() {
+    let program = |lines: &str| {
+        asm(&format!(
+            ".cpu sc61860\n{lines}\n.include \"SC61860.inc\"\n.org PROG_START\nS: clear_screen\n show_text T, 2\n \
+             wait_key\n rtn\nT: .db \"HI\"\n"
+        ))
+    };
+    for (lines, include, start) in [
+        (".machine pc1403h", "PC1403.inc", 0x8030),
+        (".machine pc1403", "PC1403.inc", 0xE030),
+        (".machine pc1401", "PC1401.inc", 0x3800),
+        (".machine pc1402", "PC1401.inc", 0x2000),
+        (".machine pc1421", "PC1421.inc", 0x3800),
+        (".machine pc1261", "PC1261.inc", 0x4080),
+        (".machine pc1460\n.mem1 card16k", "PC1460.inc", 0xC030),
+        (".machine pc1360", "PC1360.inc", 0x8030),
+        (".machine pc1360\n.mem1 card8k\n.mem2 card32k", "PC1360.inc", 0xE030),
+        (".machine pc1475\n.mem1 card64k", "PC1475.inc", 0x8030),
+        (".machine pc1350", "PC1350.inc", 0x6030),
+        (".machine pc1350\n.mem1 card8k\nPC1350_V0 = 1", "PC1350-V0.inc", 0x4030),
+    ] {
+        let a = program(lines);
+        assert!(a.ok(), "{lines}: {}", a.render_diagnostics());
+        assert_eq!(
+            (a.sources[2].path.as_str(), a.outputs[0].start),
+            (format!("<cuasm>/{include}").as_str(), start),
+            "{lines}"
+        );
+    }
+    for (lines, message) in [
+        ("", "needs a .machine line"),
+        (".machine pc1403, pc1403h", "needs one machine"),
+        (".machine pc1360\n.mem1 card8k, card16k", "needs one card"),
+        (".machine pc1260", "does not know the program start of the PC-1260"),
+    ] {
+        let a = program(lines);
+        assert!(!a.ok() && a.render_diagnostics().contains(message), "{lines}: {}", a.render_diagnostics());
     }
 }

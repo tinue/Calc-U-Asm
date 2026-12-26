@@ -313,6 +313,26 @@ I/O of the machine. Include the file for your machine. `cuasm` finds it without 
   PC-1260, PC-1261 and PC-1262 `PC1261.inc`. Each with `.cpu sc61860`.
 - On the PC-1350, the file depends on the ROM version. Type `PEEK &FFF0`: for 3, include `PC1350.inc`; for 206,
   include `PC1350-V0.inc`. Both need `.cpu sc61860`.
+- For a program that runs on any of these SC61860 machines, include `SC61860.inc` below `.machine`. It includes the file
+  of the machine that `.machine` names. It also defines `PROG_START`, the start of the program area for that machine and
+  for the RAM card in `.mem1`, and the macros `clear_screen`, `show_text`, and `wait_key`:
+
+```asm
+        .cpu     sc61860
+        .machine pc1403h                ; to change the machine, change this line only
+        .include "SC61860.inc"
+        .org     PROG_START
+        .entry   START
+START:  clear_screen
+        show_text TEXT, TEXTEND-TEXT
+        wait_key
+        rtn
+TEXT:   .db      "HELLO"
+TEXTEND:
+```
+
+  The addresses are those of one machine. With several names in `.machine`, choose one with `--machine`. The header of
+  the file (`cuasm include SC61860.inc`) describes each name.
 - On the PC-1500 and PC-1500A, include `PC1500.inc`, with `.cpu lh5801`. `CE150.inc` and `CE158.inc` add the
   names of those interfaces.
 - On the PC-1600, include `PC1600.inc` for the Z80, or `PC1600-LH5803.inc` for the LH5803.
@@ -1081,9 +1101,9 @@ pc1350   PC1350-V0.inc            88107 bytes
 pc1360   PC1360.inc               41020 bytes
 pc1401   PC1401.inc               69084 bytes
 pc1403   PC1403.inc               53813 bytes
-pc1421   PC1421.inc               82293 bytes
+pc1421   PC1421.inc               82299 bytes
 pc1460   PC1460.inc               53410 bytes
-pc1475   PC1475.inc               53715 bytes
+pc1475   PC1475.inc               53713 bytes
 pc1500   CE150.inc                17879 bytes
 pc1500   CE158.inc                37000 bytes
 pc1500   PC1500.inc               45347 bytes
@@ -1096,6 +1116,7 @@ pc1600   PC1600-OLD.inc          231362 bytes
 pc1600   PC1600-LH5803.inc        43126 bytes
 pc1600   PC1600-LH5803-NEW.inc    43429 bytes
 pc1600   PC1600-LH5803-OLD.inc    42957 bytes
+sc61860  SC61860.inc              11046 bytes
 ```
 
 `--export` writes the layout of Calc-U-SDK, `machines/<machine>/include/`. These are the files that the SDK has. An

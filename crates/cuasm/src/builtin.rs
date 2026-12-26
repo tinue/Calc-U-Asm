@@ -45,6 +45,7 @@ const INCLUDES: &[BuiltinInclude] = includes! {
     "pc1500": "CE150.inc", "CE158.inc", "PC1500.inc", "PC1500-A01.inc", "PC1500-A03.inc", "PC1500-A04.inc";
     "pc1600": "PC1600.inc", "PC1600-NEW.inc", "PC1600-OLD.inc", "PC1600-LH5803.inc", "PC1600-LH5803-NEW.inc",
               "PC1600-LH5803-OLD.inc";
+    "sc61860": "SC61860.inc";
 };
 
 /// Every built-in include, by machine.

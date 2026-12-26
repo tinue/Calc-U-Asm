@@ -277,7 +277,10 @@ A file that includes itself, directly or through other open files, is an error.
 files that Calc-U-SDK has in `machines/*/include/`:
 
 - `PC1261.inc` (also the PC-1260 and PC-1262), `PC1350.inc` (ROM version 1), `PC1350-V0.inc` (ROM version 0),
-  `PC1360.inc`, `PC1401.inc` (also the PC-1402), `PC1403.inc` (also the PC-1403H), `PC1421.inc`, `PC1460.inc`
+  `PC1360.inc`, `PC1401.inc` (also the PC-1402), `PC1403.inc` (also the PC-1403H), `PC1421.inc`, `PC1460.inc`,
+  `PC1475.inc`
+- `SC61860.inc`, which includes the one of these files that fits `.machine`, and adds the start address of the program
+  area and macros for the display and the keyboard
 - `PC1500.inc`, `PC1500-A01.inc`, `PC1500-A03.inc`, `PC1500-A04.inc`, `CE150.inc`, `CE158.inc`
 - `PC1600.inc`, `PC1600-NEW.inc`, `PC1600-OLD.inc`, `PC1600-LH5803.inc`, `PC1600-LH5803-NEW.inc`,
   `PC1600-LH5803-OLD.inc`
